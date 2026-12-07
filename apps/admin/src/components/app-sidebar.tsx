@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronUp } from "lucide-react";
@@ -235,7 +235,22 @@ export function AppSidebar() {
   const studioId = useActiveStudioId();
   const access = useAdminAccess();
   const currentPath = useRouterState({ select: (router) => router.location.pathname });
-  const railKey = railSectionKey(currentPath);
+  // Шторка на телефоне: раздел рейки сначала только показывает своё меню
+  // (preview), страница открывается по пункту меню. Раньше нажатие на раздел
+  // грузило его первую страницу под открытой шторкой — лишняя загрузка и
+  // отрисовка перед каждым переходом. Закрыли шторку или перешли — меню
+  // снова раздела открытой страницы.
+  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  const pageRailKey = railSectionKey(currentPath);
+  const [preview, setPreview] = useState<{ key: RailSectionKey; path: string } | null>(null);
+  useEffect(() => {
+    if (!openMobile) setPreview(null);
+  }, [openMobile]);
+  const railKey = isMobile && preview && preview.path === currentPath ? preview.key : pageRailKey;
+  const previewRail = useCallback(
+    (key: RailSectionKey) => setPreview({ key, path: currentPath }),
+    [currentPath],
+  );
   const scriptsMenu = useScriptsMenu(railKey === "scripts");
   // База знаний: в меню — дерево открытой базы, панель шире.
   const kbBaseId = railKey === "kb" ? kbBaseIdOf(currentPath) : null;
@@ -387,9 +402,8 @@ export function AppSidebar() {
   // Шторка на телефоне сама не закрывается по переходу: страница менялась
   // под ней, и после каждого пункта меню шторку приходилось смахивать руками.
   // Закрывает её только пункт меню второго уровня (и логотип); раздел рейки
-  // шторку оставляет открытой — дальше выбирают пункт его меню (решение
-  // владельца 2026-10-13).
-  const { isMobile, setOpenMobile } = useSidebar();
+  // шторку оставляет открытой и показывает своё меню — дальше выбирают его
+  // пункт (решение владельца 2026-10-13).
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
   };
@@ -419,7 +433,7 @@ export function AppSidebar() {
         телефоне рейка тоже есть, переход по ней шторку не закрывает.
       */}
       <div className="flex h-full min-h-0">
-        <AppRail />
+        <AppRail activeKey={railKey} onPreview={isMobile ? previewRail : undefined} />
         <div className="relative flex min-w-0 flex-1 flex-col">
           {kbBaseId && !isMobile && <KbSidebarResize {...kbWidth} />}
           <SidebarHeader className="px-3 py-4">

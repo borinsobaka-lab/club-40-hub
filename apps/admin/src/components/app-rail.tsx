@@ -9,6 +9,7 @@ import {
   canOpenPath,
   railSectionKey,
   type RailSection,
+  type RailSectionKey,
 } from "@/lib/nav-sections";
 import { canOpenRail, hasRight } from "@/lib/admin-access";
 import { useUnreadConversations } from "@/lib/crm/data";
@@ -22,12 +23,15 @@ function RailItem({
   active,
   badge,
   onNavigate,
+  onPreview,
 }: {
   section: RailSection;
   active: boolean;
   /** Счётчик на иконке («Клуб» — неотработанные заявки клиентов). */
   badge?: number;
   onNavigate?: () => void;
+  /** Телефон: вместо перехода показать меню раздела (см. AppRail). */
+  onPreview?: (key: RailSectionKey) => void;
 }) {
   const content = (
     <>
@@ -90,7 +94,13 @@ function RailItem({
       }
       aria-current={active ? "page" : undefined}
       className={cn(itemClass, "group/rail")}
-      onClick={onNavigate}
+      onClick={(event) => {
+        if (onPreview) {
+          event.preventDefault();
+          onPreview(section.key);
+        }
+        onNavigate?.();
+      }}
     >
       {content}
     </Link>
@@ -104,9 +114,24 @@ function RailItem({
  * («Мобильное приложение», «База знаний», «Управление») — общее для всех
  * студий.
  */
-export function AppRail({ onNavigate }: { onNavigate?: () => void }) {
+export function AppRail({
+  onNavigate,
+  activeKey: activeKeyProp,
+  onPreview,
+}: {
+  onNavigate?: () => void;
+  /** Раздел, чьё меню сейчас показано, если это не раздел открытой страницы. */
+  activeKey?: RailSectionKey;
+  /**
+   * Шторка на телефоне: нажатие на раздел не открывает его первую страницу, а
+   * только показывает его меню — страница грузится один раз, когда выбран
+   * пункт. «База знаний» открывается переходом, как на широком экране:
+   * её меню — дерево открытой базы.
+   */
+  onPreview?: (key: RailSectionKey) => void;
+}) {
   const pathname = useRouterState({ select: (router) => router.location.pathname });
-  const activeKey = railSectionKey(pathname);
+  const activeKey = activeKeyProp ?? railSectionKey(pathname);
   const access = useAdminAccess();
   const studioId = useActiveStudioId();
   const openRequests = useClubRequestsBadge();
@@ -161,6 +186,7 @@ export function AppRail({ onNavigate }: { onNavigate?: () => void }) {
                     : undefined
             }
             onNavigate={onNavigate}
+            onPreview={section.key === "kb" ? undefined : onPreview}
           />
         ))
     );

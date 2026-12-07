@@ -8,13 +8,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -141,6 +134,107 @@ const SidebarProvider = React.forwardRef<
 );
 SidebarProvider.displayName = "SidebarProvider";
 
+/** Смахивание в сторону края, от которого шторка выехала, закрывает её. */
+const SWIPE_CLOSE_PX = 48;
+
+/**
+ * Шторка меню на телефоне. Не Radix Dialog: тот при каждом открытии заново
+ * монтировал всё меню (рейка, пункты, иконки), блокировал прокрутку страницы
+ * (пересчёт стилей всего документа) и выезжал полсекунды под размытой
+ * подложкой — на телефоне меню открывалось с заметной задержкой. Здесь меню
+ * смонтировано всегда, а открытие — только сдвиг готового слоя (translate,
+ * 200 мс): анимацию ведёт композитор, она не ждёт, пока под шторкой
+ * рисуется новая страница. Закрытая шторка — visibility: hidden и inert:
+ * не в фокусе и не читается скринридером. Прокрутку страницы блокировать
+ * нечем и незачем: каркас — h-dvh без прокрутки документа, подложка
+ * перекрывает рабочую область.
+ */
+function MobileDrawer({
+  open,
+  onOpenChange,
+  side,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  side: "left" | "right";
+  children: React.ReactNode;
+}) {
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const touchStart = React.useRef<{ x: number; y: number } | null>(null);
+
+  // Фокус — в шторку при открытии и обратно на кнопку меню при закрытии.
+  React.useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panelRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        onClick={() => onOpenChange(false)}
+        className={cn(
+          "fixed inset-0 z-50 bg-black/40 duration-200 ease-out",
+          open
+            ? "visible opacity-100 transition-opacity"
+            : "invisible opacity-0 transition-[opacity,visibility]",
+        )}
+      />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Меню"
+        tabIndex={-1}
+        inert={!open}
+        data-sidebar="sidebar"
+        data-mobile="true"
+        data-state={open ? "open" : "closed"}
+        style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE } as React.CSSProperties}
+        className={cn(
+          "fixed inset-y-0 z-50 flex h-full w-(--sidebar-width) max-w-full flex-col bg-sidebar text-sidebar-foreground shadow-lg outline-none duration-200 ease-out will-change-transform",
+          // visibility в переход — только при закрытии (скрыть после сдвига):
+          // при открытии шторка видима сразу, иначе в первый кадр она ещё
+          // hidden и фокус в неё не встаёт.
+          open ? "transition-[translate]" : "transition-[translate,visibility]",
+          side === "left" ? "left-0" : "right-0",
+          open
+            ? "visible translate-x-0"
+            : side === "left"
+              ? "invisible -translate-x-full"
+              : "invisible translate-x-full",
+        )}
+        onKeyDown={(event) => {
+          // Escape, уже обработанный списком или окном внутри меню (выбор
+          // клуба, подтверждение выхода), шторку не закрывает.
+          if (event.key === "Escape" && !event.defaultPrevented) onOpenChange(false);
+        }}
+        onTouchStart={(event) => {
+          const touch = event.touches[0];
+          touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+        }}
+        onTouchEnd={(event) => {
+          const start = touchStart.current;
+          const touch = event.changedTouches[0];
+          touchStart.current = null;
+          if (!start || !touch) return;
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+          const away = side === "left" ? -dx : dx;
+          if (away > SWIPE_CLOSE_PX && away > Math.abs(dy) * 1.5) onOpenChange(false);
+        }}
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
 const Sidebar = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & {
@@ -185,25 +279,9 @@ const Sidebar = React.forwardRef<
 
     if (isMobile) {
       return (
-        <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
-          <SheetContent
-            data-sidebar="sidebar"
-            data-mobile="true"
-            className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-            style={
-              {
-                "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-              } as React.CSSProperties
-            }
-            side={side}
-          >
-            <SheetHeader className="sr-only">
-              <SheetTitle>Меню</SheetTitle>
-              <SheetDescription>Разделы админки</SheetDescription>
-            </SheetHeader>
-            <div className="flex h-full w-full flex-col">{children}</div>
-          </SheetContent>
-        </Sheet>
+        <MobileDrawer open={openMobile} onOpenChange={setOpenMobile} side={side}>
+          {children}
+        </MobileDrawer>
       );
     }
 
