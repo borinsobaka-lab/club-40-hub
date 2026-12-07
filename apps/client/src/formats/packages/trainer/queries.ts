@@ -194,7 +194,10 @@ export async function addTrainerComment(clientId: string, body: string) {
   if (error) throw error;
 }
 
-export type StudioAdminToday = {
+export type DayAdmin = {
+  /** День по Тбилиси, YYYY-MM-DD. */
+  shift_date: string;
+  studio_id: string;
   trainer_id: string;
   full_name: string | null;
   photo_url: string | null;
@@ -203,21 +206,20 @@ export type StudioAdminToday = {
 };
 
 /**
- * Кто сегодня администратор в студии — из «Графика» админки (admin_shifts),
- * только тренеру (db/migrations/2026-11-15_zz_trainer_app_admin_on_shift.sql).
- * До миграции RPC нет — пусто, плашки нет.
+ * Администраторы в рабочие дни тренера — из «Графика» админки
+ * (admin_shifts), только по дням и студиям его занятий
+ * (db/migrations/2026-12-07_trainer_day_admins.sql). Дни — YYYY-MM-DD по
+ * Тбилиси. До миграции RPC нет — пусто, строки администратора нет.
  */
-export function studioAdminsTodayQuery(studioId: string | null, enabled: boolean) {
+export function trainerDayAdminsQuery(days: string[]) {
   return queryOptions({
-    queryKey: ["trainer-studio-admins-today", studioId],
-    queryFn: async (): Promise<StudioAdminToday[]> => {
-      const { data, error } = await untypedDb.rpc("trainer_studio_admins_today", {
-        p_studio: studioId,
-      });
+    queryKey: ["trainer-day-admins", days],
+    queryFn: async (): Promise<DayAdmin[]> => {
+      const { data, error } = await untypedDb.rpc("trainer_day_admins", { p_days: days });
       if (error) return [];
-      return (data as StudioAdminToday[] | null) ?? [];
+      return (data as DayAdmin[] | null) ?? [];
     },
-    enabled: enabled && !!studioId,
+    enabled: days.length > 0,
     staleTime: 5 * 60_000,
   });
 }

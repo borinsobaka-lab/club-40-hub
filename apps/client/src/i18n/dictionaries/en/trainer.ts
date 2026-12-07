@@ -39,7 +39,6 @@ const dict: Dictionary = {
   "Записан {n} человек|Записано {n} человека|Записано {n} человек":
     "{n} person booked|{n} people booked",
   "{n} на пробном|{n} на пробном|{n} на пробном": "{n} on a trial|{n} on a trial",
-  "Администратор сегодня": "Administrator today",
   "Ближайших занятий в расписании нет": "No upcoming sessions in your schedule",
   "Персональная тренировка": "Personal training",
   "Прочая активность": "Other activity",

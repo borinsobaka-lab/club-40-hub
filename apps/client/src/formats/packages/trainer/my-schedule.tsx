@@ -1,15 +1,21 @@
 import { useMemo, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarMinimalistic, WalletMoney } from "@solar-icons/react";
+import { AltArrowRight, Snowflake, WalletMoney } from "@solar-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  SquircleAvatar,
+  SquircleAvatarFallback,
+  SquircleAvatarImage,
+} from "@/components/ui/squircle-avatar";
 import { SegmentedSwitch } from "@/components/segmented-switch";
 import { WorkoutDrawer, type WorkoutDrawerData } from "@/components/workout-drawer";
 import { useAuth } from "@/hooks/use-auth";
 import { useFormatStudios } from "@/hooks/use-viewed-studio";
 import { useLocalize, useT } from "@/i18n";
+import { mediaUrl } from "@/lib/media";
 import { diagnosticsStateQuery, diagnosticsTodoQuery } from "../diagnostics/data";
 import { DiagnosticFillFooter } from "../diagnostics/trainer-fill";
 import {
@@ -17,19 +23,24 @@ import {
   isDiagnostic,
   isOtherActivity,
   packEntryToDrawerData,
+  trainerInitials,
   type PackEntry,
 } from "../entries";
 import { PackWorkoutCard } from "../workout-card";
+import { tbilisiDay, telegramHref } from "./format";
 import { TrainerPayouts } from "./payouts";
 import {
   MY_SCHEDULE_STEP,
   trainerEntriesByIdsQuery,
   trainerEntriesQuery,
+  trainerDayAdminsQuery,
   trainerMeQuery,
+  type DayAdmin,
 } from "./queries";
 
 const NO_IDS: string[] = [];
 const NO_ENTRIES: PackEntry[] = [];
+const NO_ADMINS: DayAdmin[] = [];
 
 /** «Понедельник, 12 октября». */
 function dayTitle(iso: string, t: ReturnType<typeof useT>) {
@@ -52,6 +63,11 @@ function dayTitle(iso: string, t: ReturnType<typeof useT>) {
  * С 2026-11-24 у блока две вкладки: «Моё расписание» (как было) и «Выплаты»
  * — проведённые занятия и начисления периода (./payouts.tsx); переключатель —
  * «пилюля» с переезжающей плашкой (components/segmented-switch.tsx).
+ *
+ * С 2026-12-07 (решение владельца) под датой дня — администратор этого дня в
+ * студии занятий (вместо плашки «Администратор сегодня» под студией в шапке
+ * главной): «Администратор», имя и «Написать →» — Telegram. Дата — крупнее.
+ * Иконка вкладки «Моё расписание» на Новый год — снежинка.
  */
 export function TrainerMySchedule() {
   const { user } = useAuth();
@@ -80,14 +96,16 @@ export function TrainerMySchedule() {
   const groups = useMemo(() => {
     const out: { key: string; first: string; items: PackEntry[] }[] = [];
     for (const e of data?.entries ?? []) {
-      const d = new Date(e.starts_at);
-      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      // День — по Тбилиси, как у «Графика» администраторов.
+      const key = tbilisiDay(e.starts_at);
       const last = out[out.length - 1];
       if (last?.key === key) last.items.push(e);
       else out.push({ key, first: e.starts_at, items: [e] });
     }
     return out;
   }, [data]);
+  const days = useMemo(() => groups.map((g) => g.key), [groups]);
+  const { data: dayAdmins = NO_ADMINS } = useQuery(trainerDayAdminsQuery(me ? days : NO_IDS));
 
   if (!me) return null;
   // Студия — на каждой карточке, всегда (решение владельца 2026-11-16: иначе
@@ -124,7 +142,7 @@ export function TrainerMySchedule() {
         <SegmentedSwitch
           aria-label={t("Раздел тренера")}
           options={[
-            { key: "schedule", label: t("Моё расписание"), icon: CalendarMinimalistic },
+            { key: "schedule", label: t("Моё расписание"), icon: Snowflake },
             { key: "payouts", label: t("Выплаты"), icon: WalletMoney },
           ]}
           value={tab}
@@ -170,14 +188,30 @@ export function TrainerMySchedule() {
             </div>
           ) : (
             <div className="px-4 space-y-5">
-              {groups.map((g) => (
-                <div key={g.key} className="space-y-2">
-                  <div className="text-xs font-semibold text-muted-foreground">
-                    {dayTitle(g.first, t)}
+              {groups.map((g) => {
+                const studioIds = new Set(g.items.map((e) => e.studio_id));
+                const admins = dayAdmins.filter(
+                  (a) => a.shift_date === g.key && studioIds.has(a.studio_id),
+                );
+                return (
+                  <div key={g.key} className="space-y-2">
+                    <div>
+                      <h3 className="text-base font-semibold leading-snug">
+                        {dayTitle(g.first, t)}
+                      </h3>
+                      {admins.map((a) => (
+                        <DayAdminRow
+                          key={`${a.studio_id}:${a.trainer_id}`}
+                          admin={a}
+                          // Занятия дня в разных студиях — у администратора его студия.
+                          studioName={studioIds.size > 1 ? studioName(a.studio_id) : null}
+                        />
+                      ))}
+                    </div>
+                    {g.items.map(renderCard)}
                   </div>
-                  {g.items.map(renderCard)}
-                </div>
-              ))}
+                );
+              })}
               {data.hasMore && (
                 <Button
                   className="w-full bg-muted text-foreground hover:bg-muted/80"
@@ -205,5 +239,46 @@ export function TrainerMySchedule() {
         onBook={() => {}}
       />
     </>
+  );
+}
+
+/**
+ * Администратор рабочего дня — компактной строкой под датой: «Администратор»,
+ * фото и имя, справа «Написать →» (Telegram). Без Telegram — без перехода.
+ */
+function DayAdminRow({ admin, studioName }: { admin: DayAdmin; studioName: string | null }) {
+  const t = useT();
+  const loc = useLocalize();
+  const name = loc(admin).full_name ?? "";
+  const photo = mediaUrl(admin.photo_url, "trainer-photos");
+  const href = telegramHref(admin.telegram);
+  const body = (
+    <>
+      <SquircleAvatar size={22} className="shrink-0">
+        {photo && <SquircleAvatarImage src={photo} alt={name} />}
+        <SquircleAvatarFallback className="bg-muted text-[9px] font-semibold text-foreground">
+          {trainerInitials(name)}
+        </SquircleAvatarFallback>
+      </SquircleAvatar>
+      <span className="min-w-0 flex-1 truncate">
+        <span className="text-muted-foreground">{t("Администратор")}</span>{" "}
+        <span className="font-medium text-foreground">{name}</span>
+        {studioName && <span className="text-muted-foreground"> · {studioName}</span>}
+      </span>
+      {href && (
+        <span className="flex shrink-0 items-center gap-0.5 font-medium text-primary">
+          {t("Написать")}
+          <AltArrowRight className="h-4 w-4" />
+        </span>
+      )}
+    </>
+  );
+  const cls = "-mx-1 mt-0.5 flex items-center gap-2 rounded-lg px-1 py-1 text-sm";
+  return href ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`${cls} transition`}>
+      {body}
+    </a>
+  ) : (
+    <div className={cls}>{body}</div>
   );
 }
