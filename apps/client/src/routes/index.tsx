@@ -27,6 +27,7 @@ import { clientCardQuery } from "@/lib/client-card";
 import { homeBookingsQuery, type MyBooking } from "@/lib/home-queries";
 import { PageShell } from "@/components/page-shell";
 import { FadeImg } from "@/components/fade-img";
+import { SnowDrift, Snowfall, isSnowSeason } from "@/components/snowfall";
 import { useClubSettings } from "@/hooks/use-club-settings";
 import { useFormatStudios, useViewedStudioId } from "@/hooks/use-viewed-studio";
 import { useNotifications } from "@/lib/notifications";
@@ -136,6 +137,8 @@ function HomePage() {
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  // Зимнее оформление (снег и сугроб) — с декабря по февраль.
+  const snow = useMemo(() => isSnowSeason(), []);
   // Кнопки «Написать/Позвонить/Фидбэк» — смотримой студии; срок отмены записи
   // — своей.
   const clubSettings = useClubSettings();
@@ -295,7 +298,10 @@ function HomePage() {
   return (
     <PageShell
       header={
-        <div className="pt-2 pb-4">
+        <div className="relative pt-2 pb-4">
+          {/* Зимой — лёгкий снег за шапкой главной (2026-12-07): -z-10 —
+              позади аватарки, новостей и плашек, поверх тёмной подложки. */}
+          {snow && <Snowfall className="-z-10" />}
           {/* Header */}
           <div className="px-4 flex items-center justify-between">
             <Link
@@ -416,7 +422,9 @@ function HomePage() {
               «Написать» и «Позвонить» — ссылки студии, без ссылки кнопки нет. */}
           {/* Пакетное: под кнопками — выбранная студия с переключателем. */}
           <section className="px-4 my-3">
-            <div className="rounded-2xl bg-white/10 p-1.5">
+            <div className="relative rounded-2xl bg-white/10 p-1.5">
+              {/* Зимой на плашке — небольшой сугроб. */}
+              {snow && <SnowDrift />}
               <div className="flex items-stretch justify-between gap-2">
                 {[
                   { icon: ChatSquare, label: t("Написать"), href: clubSettings.write_url },

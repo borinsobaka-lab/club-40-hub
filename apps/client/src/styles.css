@@ -1201,3 +1201,59 @@ html body [data-sonner-toast][data-type="warning"] {
     corner-shape: superellipse(1.2);
   }
 }
+
+/* Снег в шапке главной (components/snowfall.tsx, 2026-12-07). Снежинка —
+   span на всю высоту слоя, точка — у её нижнего края: translate от -100% до 0
+   проводит точку сверху вниз по всей высоте шапки, какой бы она ни была.
+   Покачивание — отдельной анимацией точки. Только translate, без filter. */
+.snowfall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.snowfall > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--flake-size);
+  translate: 0 -100%;
+  animation: snow-fall var(--flake-fall) linear var(--flake-delay) infinite;
+}
+.snowfall > span::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--flake-size);
+  height: var(--flake-size);
+  border-radius: 9999px;
+  background: #fff;
+  opacity: var(--flake-opacity);
+  animation: snow-sway var(--flake-sway) ease-in-out var(--flake-delay) infinite alternate;
+}
+:root[data-scrolling] .snowfall > span,
+:root[data-scrolling] .snowfall > span::before {
+  animation-play-state: paused;
+}
+@keyframes snow-fall {
+  from {
+    translate: 0 -100%;
+  }
+  to {
+    translate: 0 calc(var(--flake-size) * 2);
+  }
+}
+@keyframes snow-sway {
+  from {
+    translate: calc(var(--flake-dx) * -0.5) 0;
+  }
+  to {
+    translate: calc(var(--flake-dx) * 0.5) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowfall {
+    display: none;
+  }
+}
