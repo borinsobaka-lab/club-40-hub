@@ -1282,7 +1282,12 @@ AUTH_SETUP.md.
   `trainer_studio_admins_today(p_studio)`
   (`db/migrations/2026-11-15_zz_trainer_app_admin_on_shift.sql`: только
   тренеру, только пакетная студия; имя, фото, Telegram сегодняшней смены
-  `admin_shifts`). Тесты — `db/trainer-app.test.ts`.
+  `admin_shifts`; с 2026-12-07 приложение её не зовёт). Администратор в
+  рабочих днях «Моего расписания» (решение владельца 2026-12-07) — RPC
+  `trainer_day_admins(p_days date[])`
+  (`db/migrations/2026-12-07_trainer_day_admins.sql`: только тренеру и только
+  дни и пакетные студии его неотменённых занятий, день — по Тбилиси, до 60
+  дней). Тесты — `db/trainer-app.test.ts`.
   **Лист ожидания — пуш «Освободилось место»** (решение владельца
   2026-11-17): `db/migrations/2026-11-17_waitlist_spot_push.sql`
   — триггер `push_triggers` `waitlist_spot_open`: у будущего группового

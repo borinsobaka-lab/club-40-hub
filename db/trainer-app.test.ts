@@ -321,6 +321,46 @@ describe.skipIf(!url)("тренер в приложении (база)", () => {
     });
   });
 
+  test("администратор в рабочем дне: только дни и студии занятий тренера", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      const [{ id: other }] =
+        await tx`insert into studios (name, format) values ('Сабуртало', 'packages') returning id`;
+      const [{ id: adm }] = await tx`
+        insert into trainers (full_name, role, telegram) values ('Мариам Админ', 'admin', ' @mariam ')
+        returning id`;
+      const [{ id: adm2 }] =
+        await tx`insert into trainers (full_name, role) values ('Чужая Админ', 'admin') returning id`;
+      // Занятие тренера через 2 дня в «Ваке»; отменённое — через 3 дня.
+      const e = await entry(tx, s, 48);
+      const cancelled = await entry(tx, s, 72);
+      await tx`update schedule_entries set cancelled_at = now() where id = ${cancelled}`;
+      const [{ d: day }] =
+        await tx`select ((starts_at at time zone 'Asia/Tbilisi')::date)::text as d from schedule_entries where id = ${e}`;
+      const [{ d: cday }] =
+        await tx`select ((starts_at at time zone 'Asia/Tbilisi')::date)::text as d from schedule_entries where id = ${cancelled}`;
+      await tx`insert into admin_shifts (studio_id, trainer_id, shift_date)
+               values (${s.studio}, ${adm}, ${day}::date),
+                      (${other}, ${adm2}, ${day}::date),
+                      (${s.studio}, ${adm2}, ${cday}::date),
+                      (${s.studio}, ${adm2}, workday_today() + 10)`;
+      const days = `{${day},${cday}}`;
+
+      // Не тренер — пусто.
+      await as(tx, s.trainerUser);
+      expect((await tx`select * from trainer_day_admins(${days}::date[])`).length).toBe(0);
+      await asServer(tx);
+
+      await link(tx, s);
+      await as(tx, s.trainerUser);
+      const rows = await tx`select * from trainer_day_admins(${days}::date[])`;
+      // Только день и студия его занятия: не другая студия, не день отменённого.
+      expect(rows.map((r: { full_name: string }) => r.full_name)).toEqual(["Мариам Админ"]);
+      expect(rows[0].telegram).toBe("@mariam");
+      expect(rows[0].studio_id).toBe(s.studio);
+    });
+  });
+
   test("администратор сегодня: только тренеру, смена на сегодня, Telegram", async () => {
     await scenario(async (tx) => {
       const s = await seed(tx);
