@@ -34,9 +34,115 @@ export type ContactClientRow = {
   email: string | null;
   phone: string | null;
   phone2: string | null;
+  /** Учётная запись приложения — входил хоть раз. */
+  user_id?: string | null;
+  app_last_seen_at?: string | null;
+  last_visit_date?: string | null;
+  registration_date?: string | null;
+  created_at?: string | null;
+  /** Откуда карточка: import (1С) и carryover заведены заливкой — их created_at не контакт. */
+  source?: string | null;
 };
 
 const text = (v: string | null | undefined) => (v ?? "").trim();
+
+// ── Сегменты рассылки (решение владельца 2026-12-10) ─────────────────────
+//
+// База телефонов большая: много давних клиентов из 1С. «Были в приложении» —
+// есть учётная запись приложения (входил) или приложение сообщало о себе.
+// «Тёплые» — последний контакт с клубом не старше WARM_MONTHS месяцев.
+// Контакт — то, что база хранит с настоящей датой: посещение
+// (last_visit_date), открытие приложения, покупка и абонемент (у
+// перенесённых из 1С даты продажи и срока — из 1С), действующий абонемент
+// (= контакт сегодня), комментарий сотрудника о клиенте, регистрация
+// карточки (у заведённых заливкой created_at — день заливки, не контакт).
+
+export type Segment = "all" | "app" | "warm";
+export const WARM_MONTHS = 5;
+export const SEGMENT_LABEL: Record<Segment, string> = {
+  all: "Все клиенты",
+  app: "Были в приложении",
+  warm: `Тёплые — контакт за ${WARM_MONTHS} мес.`,
+};
+
+/** Абонемент для «последнего контакта». */
+export type TouchMembershipRow = {
+  client_id: string;
+  status: string | null;
+  started_at: string | null;
+  ends_at: string | null;
+  created_at: string | null;
+  starts_on_first_visit?: boolean | null;
+};
+
+const LIVE_TOUCH = new Set(["active", "awaiting", "frozen", "pending"]);
+const maxDay = (a: string | null, b: string | null | undefined) => {
+  const d = b ? b.slice(0, 10) : null;
+  return d && (!a || d > a) ? d : a;
+};
+
+/** Дата, когда абонемент последний раз «касался» клиента. */
+export function membershipTouch(m: TouchMembershipRow, today: string): string | null {
+  const status = effectiveStatus(m, today);
+  // Действующий, ждёт, заморожен — клиент клуба сейчас.
+  if (LIVE_TOUCH.has(status)) return today;
+  let at = maxDay(maxDay(null, m.created_at), m.started_at);
+  // Истёк по сроку — был клиентом до конца срока. Отходил раньше срока
+  // (срок впереди) — конец не в счёт, посещения видны в last_visit_date.
+  const ends = m.ends_at?.slice(0, 10) ?? null;
+  if (status === "expired" && ends && ends < today) at = maxDay(at, ends);
+  return at && at > today ? today : at;
+}
+
+/** Последний контакт клиента: карточка + абонементы и комментарии (по id клиента). */
+export function lastTouches(
+  clients: ContactClientRow[],
+  memberships: TouchMembershipRow[],
+  comments: { client_id: string; created_at: string }[],
+  today: string,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  const bump = (id: string, d: string | null | undefined) => {
+    const next = maxDay(out.get(id) ?? null, d);
+    if (next) out.set(id, next > today ? today : next);
+  };
+  for (const c of clients) {
+    bump(c.id, c.last_visit_date);
+    bump(c.id, c.app_last_seen_at);
+    bump(c.id, c.registration_date);
+    if (c.source !== "import" && c.source !== "carryover") bump(c.id, c.created_at);
+  }
+  for (const m of memberships) bump(m.client_id, membershipTouch(m, today));
+  for (const x of comments) bump(x.client_id, x.created_at);
+  return out;
+}
+
+/** Та же дата WARM_MONTHS месяцев назад (31-е → последний день месяца). */
+export function warmCutoff(today: string, months = WARM_MONTHS): string {
+  const [y, m, d] = today.split("-").map(Number);
+  const target = new Date(Date.UTC(y, m - 1 - months, 1));
+  const last = new Date(
+    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  target.setUTCDate(Math.min(d, last));
+  return target.toISOString().slice(0, 10);
+}
+
+export const inApp = (c: ContactClientRow) => Boolean(c.user_id || c.app_last_seen_at);
+
+export function segmentClients(
+  clients: ContactClientRow[],
+  segment: Segment,
+  touches: Map<string, string>,
+  today: string,
+): ContactClientRow[] {
+  if (segment === "app") return clients.filter(inApp);
+  if (segment === "warm") {
+    const cutoff = warmCutoff(today);
+    return clients.filter((c) => (touches.get(c.id) ?? "") >= cutoff);
+  }
+  return clients;
+}
 
 // ── Язык клиента ─────────────────────────────────────────────────────────
 
@@ -81,26 +187,37 @@ export function clientLanguage(info: LanguageInfo | null | undefined): Lang | nu
 
 export const langLabel = (l: Lang | null) => (l ? LANG_LABEL[l] : "");
 
-/** Контакт для рассылки с языком клиента (null — неизвестен). */
-export type Contact = { value: string; lang: Lang | null };
+/** Контакт для рассылки: язык клиента (null — неизвестен), был ли в приложении, последний контакт. */
+export type Contact = {
+  value: string;
+  lang: Lang | null;
+  inApp: boolean;
+  lastTouch: string | null;
+};
 
 function collect(
   clients: ContactClientRow[],
   values: (c: ContactClientRow) => (string | null)[],
   langs: LanguageMap,
+  touches: Map<string, string>,
 ): Contact[] {
-  const seen = new Map<string, Lang | null>();
+  const seen = new Map<string, Contact>();
   for (const c of clients) {
     const lang = clientLanguage(langs[c.id]);
+    const touch = touches.get(c.id) ?? null;
     for (const v of values(c)) {
       if (!v) continue;
-      // Один адрес у двух карточек — берём известный язык.
-      if (!seen.has(v) || (seen.get(v) == null && lang)) seen.set(v, lang);
+      const prev = seen.get(v);
+      // Один адрес у двух карточек — известный язык, «был» и свежий контакт.
+      seen.set(v, {
+        value: v,
+        lang: prev?.lang ?? lang,
+        inApp: Boolean(prev?.inApp) || inApp(c),
+        lastTouch: maxDay(prev?.lastTouch ?? null, touch),
+      });
     }
   }
-  return [...seen]
-    .map(([value, lang]) => ({ value, lang }))
-    .sort((a, b) => a.value.localeCompare(b.value));
+  return [...seen.values()].sort((a, b) => a.value.localeCompare(b.value));
 }
 
 const emailOf = (v: string | null | undefined) => {
@@ -109,8 +226,12 @@ const emailOf = (v: string | null | undefined) => {
 };
 
 /** Почты без повторов: нижний регистр, без пробелов, только похожие на адрес. */
-export function emailList(clients: ContactClientRow[], langs: LanguageMap = {}): Contact[] {
-  return collect(clients, (c) => [emailOf(c.email)], langs);
+export function emailList(
+  clients: ContactClientRow[],
+  langs: LanguageMap = {},
+  touches: Map<string, string> = new Map(),
+): Contact[] {
+  return collect(clients, (c) => [emailOf(c.email)], langs, touches);
 }
 
 /**
@@ -128,8 +249,17 @@ export function normalizePhone(raw: string | null | undefined): string | null {
 }
 
 /** Телефоны без повторов: оба номера карточки, международный вид. */
-export function phoneList(clients: ContactClientRow[], langs: LanguageMap = {}): Contact[] {
-  return collect(clients, (c) => [normalizePhone(c.phone), normalizePhone(c.phone2)], langs);
+export function phoneList(
+  clients: ContactClientRow[],
+  langs: LanguageMap = {},
+  touches: Map<string, string> = new Map(),
+): Contact[] {
+  return collect(
+    clients,
+    (c) => [normalizePhone(c.phone), normalizePhone(c.phone2)],
+    langs,
+    touches,
+  );
 }
 
 /** Телефоны клиента через запятую (без повторов). */
