@@ -8,7 +8,7 @@ import { makeFlakes, seededRandom, WINTER_GUTTER } from "@/lib/winter-season";
  * правого края на `WINTER_GUTTER` (`lib/winter-season.ts`), а в освободившейся тёмной полосе висят
  * еловые ветки с игрушками и идёт снег. Только с md (на телефоне панель во
  * весь экран), не ловит нажатия, скрыта от экранных дикторов. Ветки —
- * пучками по 2–3, растут от края вверх. Ветки и
+ * пучками по 2–3, растут из-за края вверх, между пучками — гирлянды. Ветки и
  * игрушки — SVG, рисуются кодом: стебель — кривая, хвоя — штрихи вдоль неё.
  */
 export function EdgeWinter() {
@@ -20,9 +20,11 @@ export function EdgeWinter() {
       className="pointer-events-none absolute inset-y-0 right-0 z-20 hidden overflow-hidden md:block"
       style={{ width: WINTER_GUTTER }}
     >
-      {/* Пучки по 2–3 ветки, направленные вверх: сверху, посередине, снизу. */}
+      {/* Пучки по 2–3 ветки вверх (сверху, посередине, снизу), между ними — гирлянды. */}
       <Branch top="2%" variant={0} />
+      <Garland top="17%" variant={0} />
       <Branch top="40%" variant={1} />
+      <Garland top="53%" variant={1} />
       <Branch top="72%" variant={2} />
       <WinterSnow flakes={EDGE_FLAKES} />
     </div>
@@ -66,75 +68,146 @@ type BranchDef = {
   baubles: { stem: number; t: number; drop: number; color: string; r: number }[];
 };
 
-// Пучки веток: две-три ветки растут из одной точки у правого края снизу и
-// расходятся веером вверх-влево. Координаты — во viewBox 44 × height:
-// x = 44 — правый край экрана.
+// Пучки веток: две-три ветки входят в полосу из-за правого края на разной
+// высоте (начала и место, где пучок расходится, — за краем экрана) и идут
+// веером вверх-влево. Кончики не доходят до левого края полосы — хвоя не
+// ложится на рабочую область. Координаты — во viewBox 44 × height: x = 44 —
+// правый край экрана, всё правее обрезается.
 const BRANCHES: BranchDef[] = [
   {
     height: 92,
     stems: [
       [
-        { x: 47, y: 88 },
-        { x: 30, y: 74 },
-        { x: 5, y: 50 },
+        { x: 66, y: 92 },
+        { x: 36, y: 78 },
+        { x: 12, y: 52 },
       ],
       [
-        { x: 47, y: 88 },
-        { x: 32, y: 58 },
-        { x: 13, y: 20 },
+        { x: 64, y: 86 },
+        { x: 36, y: 60 },
+        { x: 18, y: 20 },
       ],
       [
-        { x: 47, y: 88 },
-        { x: 40, y: 50 },
-        { x: 31, y: 6 },
+        { x: 62, y: 80 },
+        { x: 42, y: 48 },
+        { x: 34, y: 6 },
       ],
     ],
     baubles: [
-      { stem: 0, t: 0.55, drop: 9, color: "#e63946", r: 4.6 },
-      { stem: 2, t: 0.6, drop: 8, color: "#f4b942", r: 4 },
+      { stem: 0, t: 0.66, drop: 9, color: "#e63946", r: 4.6 },
+      { stem: 2, t: 0.66, drop: 8, color: "#f4b942", r: 4 },
     ],
   },
   {
     height: 72,
     stems: [
       [
-        { x: 47, y: 68 },
-        { x: 28, y: 58 },
-        { x: 6, y: 32 },
+        { x: 64, y: 72 },
+        { x: 34, y: 60 },
+        { x: 12, y: 34 },
       ],
       [
-        { x: 47, y: 68 },
-        { x: 38, y: 40 },
-        { x: 20, y: 6 },
+        { x: 62, y: 64 },
+        { x: 40, y: 40 },
+        { x: 24, y: 6 },
       ],
     ],
-    baubles: [{ stem: 0, t: 0.6, drop: 8, color: "#4cc9f0", r: 4 }],
+    baubles: [{ stem: 0, t: 0.68, drop: 8, color: "#4cc9f0", r: 4 }],
   },
   {
-    height: 92,
+    height: 94,
     stems: [
       [
-        { x: 47, y: 88 },
-        { x: 26, y: 80 },
-        { x: 4, y: 58 },
+        { x: 66, y: 94 },
+        { x: 32, y: 84 },
+        { x: 10, y: 62 },
       ],
       [
-        { x: 47, y: 88 },
-        { x: 30, y: 62 },
-        { x: 16, y: 24 },
+        { x: 64, y: 88 },
+        { x: 34, y: 62 },
+        { x: 20, y: 26 },
       ],
       [
-        { x: 47, y: 88 },
-        { x: 42, y: 54 },
-        { x: 36, y: 10 },
+        { x: 62, y: 82 },
+        { x: 44, y: 52 },
+        { x: 38, y: 10 },
       ],
     ],
     baubles: [
-      { stem: 1, t: 0.55, drop: 8, color: "#f763fc", r: 4 },
-      { stem: 0, t: 0.62, drop: 7, color: "#06d6a0", r: 3.6 },
+      { stem: 1, t: 0.66, drop: 8, color: "#f763fc", r: 4 },
+      { stem: 0, t: 0.7, drop: 7, color: "#06d6a0", r: 3.6 },
     ],
   },
 ];
+
+// Гирлянды между пучками: провод подвешен у правого края в двух точках и
+// провисает влево-вниз, лампочки висят вниз, мерцают и переливаются, как в
+// рейке (`.rail-bulb`). viewBox 44 × height.
+type GarlandDef = { height: number; wire: Curve; bulbs: number[] };
+const GARLANDS: GarlandDef[] = [
+  {
+    height: 130,
+    wire: [
+      { x: 48, y: 4 },
+      { x: -6, y: 96 },
+      { x: 48, y: 124 },
+    ],
+    bulbs: [0.14, 0.27, 0.4, 0.53, 0.66, 0.79, 0.9],
+  },
+  {
+    height: 110,
+    wire: [
+      { x: 48, y: 2 },
+      { x: 0, y: 70 },
+      { x: 48, y: 104 },
+    ],
+    bulbs: [0.16, 0.32, 0.48, 0.64, 0.8],
+  },
+];
+const GARLAND_COLORS = ["#ff4d6d", "#ffd166", "#06d6a0", "#4cc9f0", "#f763fc"];
+
+function Garland({ top, variant }: { top: string; variant: number }) {
+  const def = GARLANDS[variant];
+  const [a, c, b] = def.wire;
+  return (
+    <svg
+      viewBox={`0 0 44 ${def.height}`}
+      className="absolute right-0"
+      style={{
+        top,
+        width: WINTER_GUTTER,
+        height: `calc(${WINTER_GUTTER} * ${def.height / 44})`,
+      }}
+      fill="none"
+    >
+      <path
+        d={`M${a.x} ${a.y} Q${c.x} ${c.y} ${b.x} ${b.y}`}
+        stroke="#2f6b3d"
+        strokeWidth={1.1}
+        strokeLinecap="round"
+      />
+      {def.bulbs.map((t, i) => {
+        const p = at(def.wire, t);
+        const n = i + variant * 3;
+        return (
+          <g key={t} transform={`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`}>
+            <rect x={-1.2} y={-0.4} width={2.4} height={2.2} rx={0.5} fill="#55635a" />
+            <path
+              className="rail-bulb"
+              d="M0 1.6 C2.3 1.6 2.9 4.4 2.1 6.6 C1.6 8 0.8 8.6 0 8.6 C-0.8 8.6 -1.6 8 -2.1 6.6 C-2.9 4.4 -2.3 1.6 0 1.6 Z"
+              fill="currentColor"
+              style={{
+                color: GARLAND_COLORS[n % GARLAND_COLORS.length],
+                animationDelay: `${-((n * 0.61) % 2.2).toFixed(2)}s, ${-((n * 2.3) % 12).toFixed(2)}s`,
+              }}
+            />
+            <ellipse cx={-0.8} cy={3.8} rx={0.45} ry={0.9} fill="white" opacity={0.5} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 function Branch({ top, variant }: { top: string; variant: number }) {
   const def = BRANCHES[variant];
