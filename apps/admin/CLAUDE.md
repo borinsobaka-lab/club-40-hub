@@ -187,8 +187,8 @@ CLAUDE.md, настройка — AGENT_TASKS.md, Задача 17.
   у активного — белая иконка с разноцветным свечением `rail-glow`; с 1 декабря
   по 14 января — снег и переливающаяся гирлянда сверху, `components/rail-winter.tsx`;
   в тот же сезон с md рабочая область отступает от правого края на `WINTER_GUTTER`
-  (`--edge-gutter` у каркаса и `AppShellSkeleton`), в полосе — еловые ветки с
-  игрушками и снег, `components/edge-winter.tsx`; сезон — `lib/winter-season.ts`
+  (`--edge-gutter` у каркаса и `AppShellSkeleton`), в полосе — еловые ветки
+  пучками по 2–3, вверх от края, с игрушками и снег, `components/edge-winter.tsx`; сезон — `lib/winter-season.ts`
   + тест, `hooks/use-winter-season.ts`, решения владельца 2026-12-10; разделы и
   меню «Мобильного приложения» — `lib/nav-sections.ts`). Длинная подпись
   переносится по мягкому дефису (`Сотруд\u00ADники`): в строку рейки
