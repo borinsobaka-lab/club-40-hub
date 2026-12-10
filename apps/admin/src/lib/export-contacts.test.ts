@@ -154,7 +154,7 @@ describe("сегменты рассылки", () => {
       membershipTouch(m({ created_at: "2026-03-01T09:00:00Z", ends_at: "2027-03-01" }), TODAY),
     ).toBe("2026-03-01");
   });
-  test("тёплые: посещение, приложение, абонемент, комментарий; заливка 1С — не контакт", () => {
+  test("тёплые: посещение, приложение, абонемент, комментарий; холодные — остальные", () => {
     const clients = [
       card("visit", { last_visit_date: "2026-09-01" }),
       card("app", { app_last_seen_at: "2026-11-30T10:00:00Z", user_id: "u1" }),
@@ -162,6 +162,8 @@ describe("сегменты рассылки", () => {
       card("comment"),
       card("cold", { registration_date: "2024-05-01", last_visit_date: "2025-01-01" }),
       card("new", { source: "admin", created_at: "2026-11-20T10:00:00Z" }),
+      card("oldapp", { user_id: "u3", last_visit_date: "2025-01-01" }),
+      card("unknown", { source: "import", created_at: "2026-10-18T10:00:00Z" }),
     ];
     const touches = lastTouches(
       clients,
@@ -179,9 +181,13 @@ describe("сегменты рассылки", () => {
       "member",
       "comment",
       "new",
+      "oldapp",
     ]);
-    expect(segmentClients(clients, "app", touches, TODAY).map((c) => c.id)).toEqual(["app"]);
-    expect(segmentClients(clients, "all", touches, TODAY)).toHaveLength(6);
+    expect(segmentClients(clients, "cold", touches, TODAY).map((c) => c.id)).toEqual([
+      "cold",
+      "unknown",
+    ]);
+    expect(segmentClients(clients, "all", touches, TODAY)).toHaveLength(8);
     expect(inApp(card("u", { user_id: "u2" }))).toBe(true);
   });
   test("в файле — был ли в приложении и последний контакт", () => {
