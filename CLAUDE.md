@@ -24,6 +24,15 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
   секрет `CRM_TG_SECRET`, сессии — на томе `/data`, строго один экземпляр.
   Свой **README.md**; тесты — `cd integrations/crm-telegram && bun test`.
   Схемы базы не меняет (канал `telegram_user` — в `crm_channel_accounts`).
+- `integrations/base40-mcp/` — MCP-сервер для Claude (custom connector,
+  https://mcp.base40.fit/mcp, решение владельца 2026-12-10): только чтение,
+  без персональных данных клиентов, подключает только суперадминистратор
+  (`portal.admin`). Bun: свой OAuth 2.1 (вход — код из письма через GoTrue,
+  как в админке), MCP Streamable HTTP, 8 инструментов; база — роль
+  `mcp_reader` и схема `mcp` (ниже, «База данных»), SQLite на томе `/data`
+  (клиенты OAuth, токены, журнал вызовов). Edge Functions не используются.
+  Свой **README.md** (устройство, проверка на своём компьютере); тесты —
+  `cd integrations/base40-mcp && bun test`.
 - Документы проекта — в корне (см. «Документы»).
 
 До 2026-10-10 это были два репозитория: `club-40-hub` (админка) и
@@ -63,7 +72,8 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
   контактов `db/client-contacts-unique.test.ts`, комментариев клиентов о
   тренерах `db/client-trainer-comments.test.ts` и пуша «Освободилось место»
   листа ожидания `db/waitlist-push.test.ts`, CRM `db/crm.test.ts`,
-  результатов диагностики тела `db/body-diagnostics.test.ts`
+  результатов диагностики тела `db/body-diagnostics.test.ts`, схемы
+  MCP-сервера `db/mcp.test.ts`
   (`TEST_SCHEMA_DATABASE_URL` — база с полной схемой; собирает её
   `bash db/test/build-schema.sh <url>`: заглушки Supabase, старые db/\*.sql,
   все миграции). Без переменных пропускаются; сценарии откатываются.
@@ -151,6 +161,10 @@ AGENT_TASKS.md, Задача 15.
 Сервис личного Telegram для CRM (`integrations/crm-telegram/Dockerfile`,
 Watch Paths `integrations/crm-telegram/**`, том `/data`, один экземпляр) —
 https://tg.base40.fit; установка — его README и AGENT_TASKS.md, Задача 18, B8.
+
+MCP-сервер для Claude (`integrations/base40-mcp/Dockerfile`, Watch Paths
+`integrations/base40-mcp/**`, том `/data`, один экземпляр) —
+https://mcp.base40.fit; установка — его README и AGENT_TASKS.md, Задача 19.
 
 Watch Paths — чтобы правка одного приложения не пересобирала другие.
 Переменные окружения каждого приложения — в его CLAUDE.md; переключение
@@ -1482,6 +1496,26 @@ AUTH_SETUP.md.
   карточки, `app_devices.locale`), `device` (язык телефона) и `signup`
   (`raw_user_meta_data.locale`), одним jsonb. Какой язык показать, решает
   админка. Тест — `db/app-activity.test.ts`.
+  **MCP-сервер для Claude — только чтение** (решение владельца 2026-12-10):
+  `db/migrations/2026-12-10_zz_mcp_readonly.sql` — роль `mcp_reader`
+  (LOGIN без пароля в репозитории — ставит владелец, AGENT_TASKS.md,
+  Задача 19; `default_transaction_read_only`, 20 с на запрос, 10
+  соединений) и схема `mcp`, единственное, что ей выдано. Представления без
+  персональных данных клиентов (клиент — только id; без имён, почты,
+  телефонов, даты рождения, заметок и комментариев): `superadmins` (кто
+  может подключить — `portal.admin`, почта только SHA-256), `studios`,
+  `staff`, `workouts`, `membership_types`, `sales`, `sale_payments`,
+  `other_sales`, `refunds`, `client_memberships`, `clients`,
+  `client_profiles`, `schedule_entries`, `bookings`, `cash_operations`,
+  `nps`; читают таблицы правами владельца (RLS не действует — граница —
+  состав колонок). Тексты обратной связи — только `mcp.feedback_items`
+  (security definer): имена из словаря базы (и в падеже) и контакты
+  вырезает `mcp.scrub_texts`. Аналитика — `mcp.analytics_sales` /
+  `_clients` / `_classes` / `_marketing` (security invoker, stable): расчёты
+  блоков дашборда админки (`apps/admin/src/lib/dashboard-*.ts`) повторены в
+  SQL — **поменяли показатель дашборда — поправить и здесь** (новой
+  миграцией). Новая колонка с персональными данными в эти представления не
+  добавляется. Тесты — `db/mcp.test.ts`.
   Рейтинг тренеров и чаевые: `db/migrations/2026-10-11_zzzzzzzzzzzzz_trainer_ratings.sql`
   — `trainer_reviews` (оценка 1–5, одна от учётной записи на тренера; клиент
   читает и правит свою, ставит — тренеру, которого видит в приложении,

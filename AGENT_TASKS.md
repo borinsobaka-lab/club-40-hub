@@ -9,6 +9,7 @@
 
 | Задача                                                                   | Статус                                                                                                        |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 19. 🟠 MCP-сервер для Claude: mcp.base40.fit (DNS, пароль роли, Coolify) | ⏳ см. Задачу 19 — после merge ветки с миграцией `2026-12-10_zz_mcp_readonly.sql` |
 | 18. 🟠 CRM: кабинет разработчика Meta, приложение, верификация бизнеса, Telegram API | ⏳ см. Задачу 18 — Часть A (кабинет, верификация), затем Часть B (подключение каналов; B1 Telegram-бот и B8 сервис личного Telegram — можно сразу) |
 | 17. 🔴 Вход по телефону: Prelude (SMS) + Coolify + GoTrue               | ⏳ см. Задачу 17 — ключ Prelude даёт владелец; без него кнопка «Телефон» отвечает «не удалось войти» |
 | 16. 🔴 Копия портала для Lady Stretch на Selectel (Россия)               | ⏳ Часть A (цены Selectel, почта и DNS reg.ru, без покупок) — сейчас; Часть B — только по команде владельца |
@@ -40,6 +41,104 @@ Supabase — self-hosted в Coolify (Studio в ресурсе Supabase, API
 переменных `GOTRUE_*` сервиса auth), Coolify
 (https://coolify.base40.fit), Resend, GitHub (`borinsobaka-lab`),
 Hetzner Cloud. **Ничего не удаляй**, ключи и пароли никуда не пересылай.
+
+---
+
+# Задача 19. 🟠 MCP-сервер для Claude — https://mcp.base40.fit (2026-12-10)
+
+Сервер `integrations/base40-mcp` (его README): данные клубов для Claude
+только на чтение, подключает суперадминистратор. Роль базы `mcp_reader` и
+схему `mcp` создаёт миграция `db/migrations/2026-12-10_zz_mcp_readonly.sql`
+при деплое админки — делать после того, как этот деплой прошёл.
+
+- Пароли никуда не пересылай и не пиши в отчёт, на скриншотах — скрывай.
+- Порт базы 5432 **наружу не открывать**.
+- Не получается или выглядит иначе — остановись и опиши, что видишь.
+
+## Часть 1. Проверить миграцию
+
+Ресурс **Supabase** → **Studio** → **SQL Editor**, выполни:
+
+```sql
+select (select count(*) from pg_roles where rolname = 'mcp_reader') as role,
+       (select count(*) from information_schema.views where table_schema = 'mcp') as views,
+       (select count(*) from mcp.superadmins) as superadmins;
+```
+
+Ожидается `role = 1`, `views = 16`, `superadmins` ≥ 1. Ошибка «schema mcp
+does not exist» — миграция ещё не выполнена: дождись деплоя `club40-admin`
+(или посмотри его логи `[migrate]`) и не продолжай. `superadmins = 0` —
+сообщи владельцу (подключить будет некому).
+
+## Часть 2. Пароль роли mcp_reader
+
+1. Сгенерируй пароль: 32 знака, **только латинские буквы и цифры** (без
+   `@ : / ? # % &` — иначе ломается адрес подключения).
+2. Studio → SQL Editor → выполни (пароль — вместо `<ПАРОЛЬ>`), **не
+   сохраняй запрос как сниппет** и после выполнения очисти поле:
+   ```sql
+   alter role mcp_reader password '<ПАРОЛЬ>';
+   ```
+3. Пароль понадобится только в Части 4 — больше никуда.
+
+## Часть 3. DNS
+
+Проверка: https://dnschecker.org → `mcp.base40.fit`, тип A — тот же IP,
+что у `admin.base40.fit`? Тогда часть сделана.
+
+1. Cloudflare → домен `base40.fit` → **DNS** → **Records**.
+2. Посмотри запись `admin`: IPv4 и **Proxy status**.
+3. **Add record**: тип `A`, Name `mcp`, IPv4 — как у `admin`, Proxy status —
+   как у `admin`, TTL — Auto. **Save**.
+
+## Часть 4. Сервер в Coolify
+
+Проверка: https://mcp.base40.fit/health отвечает `{"ok":true}` — сервер уже
+работает, переходи к Части 5.
+
+1. https://coolify.base40.fit → проект **club40** → **production** →
+   **+ New**. Источник — как у `club40-admin`, репозиторий
+   `borinsobaka-lab/club-40-hub`, ветка `main`. Build Pack — **Dockerfile**:
+   Base Directory `/`, Dockerfile Location `/integrations/base40-mcp/Dockerfile`.
+2. На странице ресурса:
+   - **Name**: `base40-mcp`
+   - **Domains**: `https://mcp.base40.fit`
+   - **Ports Exposes**: `3000`
+   - **Watch Paths**: `integrations/base40-mcp/**`
+   - **Save**.
+3. **Persistent Storage** → **+ Add** → Volume: Name `base40-mcp-data`,
+   Destination Path `/data`. **Save**. Без тома после каждого деплоя Claude
+   придётся подключать заново и пропадёт журнал вызовов.
+4. **Environment Variables** (у всех галочка **Build Variable — выключена**):
+   - `MCP_DATABASE_URL` = `postgres://mcp_reader:<ПАРОЛЬ из Части 2>@<КОНТЕЙНЕР>:5432/postgres`,
+     где `<КОНТЕЙНЕР>` — тот же хост, что в `DATABASE_URL` у `club40-admin`
+     (вида `supabase-db-<id>`; сам `DATABASE_URL` админки не копируй — там
+     другой пользователь и пароль).
+   - `SUPABASE_ANON_KEY` = значение `VITE_SUPABASE_PUBLISHABLE_KEY` у
+     `club40-admin` (публичный ключ, `eyJ…`).
+   - `PUBLIC_URL` = `https://mcp.base40.fit`
+   - **Не задавай** `DEV_LOGIN` и `OAUTH_ALLOW_LOCALHOST`.
+   - **Save**.
+5. Если в настройках ресурса есть **Connect To Predefined Network** —
+   включи (как у `club40-admin`: иначе контейнер базы не виден).
+6. **Deploy**, дождись **Running (healthy)**.
+7. Логи ресурса: строка `[mcp] сервер слушает :3000`; строки
+   `не заданы переменные` быть не должно.
+
+## Часть 5. Проверка
+
+1. https://mcp.base40.fit/health → `{"ok":true}`.
+2. https://mcp.base40.fit/.well-known/oauth-protected-resource/mcp → JSON с
+   `"resource":"https://mcp.base40.fit/mcp"`.
+3. https://mcp.base40.fit/mcp (открыть в браузере) → «Только POST …» —
+   так и должно быть.
+4. Подключение в Claude делает **владелец** (нужен код из его почты):
+   Claude → Settings → Connectors → **Add custom connector** → URL
+   `https://mcp.base40.fit/mcp` → Connect → почта суперадминистратора → код
+   из письма «вход в админ-панель». Если после ввода кода «Код неверный» —
+   в логах `base40-mcp` строки `[auth]`, в отчёт.
+5. Ошибка подключения к базе (в логах `password authentication failed` или
+   `ENOTFOUND`) — проверь пароль (Часть 2) и хост (Часть 4.4, 4.5).
 
 ---
 
