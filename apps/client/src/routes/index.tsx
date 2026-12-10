@@ -365,16 +365,17 @@ function HomePage() {
             </div>
           </div>
 
-          {/* News */}
+          {/* News. Временно ниже — 144 px вместо 176 (решение владельца
+              2026-12-10: полоски акции и Instagram заняли место в шапке). */}
           <section className="mt-3">
             {news === null && newsError ? (
-              <div className="mx-4 h-44 rounded-2xl border border-dashed border-border flex items-center justify-center text-center px-4 text-sm text-destructive bg-background/40">
+              <div className="mx-4 h-36 rounded-2xl border border-dashed border-border flex items-center justify-center text-center px-4 text-sm text-destructive bg-background/40">
                 {t("Не удалось загрузить новости. Обновите страницу.")}
               </div>
             ) : news === null ? (
-              <CarouselSkeleton cards={3} className="h-44 w-32" />
+              <CarouselSkeleton cards={3} className="h-36 w-[104px]" />
             ) : news.length === 0 ? (
-              <div className="mx-4 h-44 rounded-2xl border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground gap-2 bg-background/40">
+              <div className="mx-4 h-36 rounded-2xl border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground gap-2 bg-background/40">
                 <ClipboardText className="h-6 w-6" weight="BoldDuotone" />
                 <span className="text-sm">{t("Пока нет новостей")}</span>
               </div>
@@ -387,7 +388,7 @@ function HomePage() {
                       key={n.id}
                       type="button"
                       onClick={() => setOpenNewsId(n.id)}
-                      className="relative shrink-0 snap-start w-32 h-44 rounded-2xl overflow-hidden text-left bg-white/10"
+                      className="relative shrink-0 snap-start w-[104px] h-36 rounded-2xl overflow-hidden text-left bg-white/10"
                     >
                       {(() => {
                         const url = mediaUrl(n.image_url);
