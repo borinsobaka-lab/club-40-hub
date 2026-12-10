@@ -23,9 +23,15 @@ import {
 import {
   callLists,
   emailList,
+  LANG_LABEL,
+  LANG_UNKNOWN,
   LAPSED_DAYS,
+  langLabel,
   phoneList,
   type CallLine,
+  type Contact,
+  type Lang,
+  type LanguageMap,
   type CallMembershipRow,
   type ContactClientRow,
   type LapsedLine,
@@ -101,6 +107,13 @@ const loadContacts = (studioIds: string[]) =>
       .range(from, to),
   );
 
+/** Язык клиентов клубов (RPC client_languages: приложение, телефон, вход). */
+async function loadLanguages(studioIds: string[]): Promise<LanguageMap> {
+  const { data, error } = await supabase.rpc("client_languages", { p_studio_ids: studioIds });
+  if (error) throw new Error(error.message);
+  return (data ?? {}) as LanguageMap;
+}
+
 const CALL_COLUMNS =
   "id, studio_id, status, balance_kind, started_at, ends_at, visits_left, personal_left, starts_on_first_visit, created_at, clients(id, full_name, first_name, last_name, phone, phone2, last_visit_date), memberships(name, kind, visits_count, personal_count)";
 
@@ -165,8 +178,42 @@ const CLIENT_COLUMNS = [
   { header: bold("Абонементов всего"), cell: (l: ClientLine) => num(l.total), width: 10 },
 ];
 
-const EMAIL_COLUMNS = [{ header: bold("Email"), cell: (e: string) => str(e), width: 36 }];
-const PHONE_COLUMNS = [{ header: bold("Телефон"), cell: (p: string) => str(p), width: 18 }];
+/**
+ * Файл рассылки: лист «Все» — контакт и язык, дальше лист на каждый язык с
+ * одной колонкой — сразу для загрузки в сервис рассылки на этом языке.
+ */
+const LANG_ORDER: (Lang | null)[] = ["ru", "ka", "en", null];
+type GetSheetData = typeof import("write-excel-file/browser").getSheetData;
+
+function contactSheets(list: Contact[], header: string, width: number, getSheetData: GetSheetData) {
+  const one = [{ header: bold(header), cell: (c: Contact) => str(c.value), width }];
+  const all = [
+    ...one,
+    {
+      header: bold("Язык"),
+      cell: (c: Contact) => str(langLabel(c.lang) || LANG_UNKNOWN),
+      width: 18,
+    },
+  ];
+  return [
+    { data: getSheetData(list, all), columns: all, sheet: "Все", stickyRowsCount: 1 },
+    ...LANG_ORDER.map((lang) => {
+      const rows = list.filter((c) => c.lang === lang);
+      return {
+        data: getSheetData(rows, one),
+        columns: one,
+        sheet: `${lang ? LANG_LABEL[lang] : LANG_UNKNOWN} (${rows.length})`,
+        stickyRowsCount: 1,
+      };
+    }),
+  ];
+}
+
+const countByLang = (list: Contact[]) =>
+  LANG_ORDER.map(
+    (lang) =>
+      `${lang ? LANG_LABEL[lang].toLowerCase() : "неизвестен"} — ${list.filter((c) => c.lang === lang).length}`,
+  ).join(", ");
 
 /** Цвет приоритета — как красная заливка в прежней ручной таблице. */
 const PRIORITY_FILL: Record<number, string> = { 1: "#F4C7C3", 2: "#FCE8B2", 3: "#FFFFFF" };
@@ -174,6 +221,12 @@ const PRIORITY_LABEL: Record<number, string> = {
   1: "1 — срочно",
   2: "2 — скоро",
   3: "3 — позже",
+};
+/** Закончившиеся — по давности: свежих вернуть легче. */
+const LAPSED_PRIORITY_LABEL: Record<number, string> = {
+  1: "1 — горячий",
+  2: "2 — тёплый",
+  3: "3 — остывший",
 };
 const wrap = (value: string) => ({ value, type: String, wrap: true });
 const blank = () => str("");
@@ -191,6 +244,7 @@ const CALL_COLUMNS_XLSX = [
   },
   { header: bold("Клиент"), cell: (l: CallLine) => str(l.client), width: 28 },
   { header: bold("Телефоны"), cell: (l: CallLine) => str(l.phones), width: 30 },
+  { header: bold("Язык"), cell: (l: CallLine) => str(l.lang), width: 13 },
   { header: bold("Клуб"), cell: (l: CallLine) => str(l.club), width: 16 },
   { header: bold("Абонемент"), cell: (l: CallLine) => wrap(l.membership), width: 30 },
   { header: bold("Статус"), cell: (l: CallLine) => str(l.status), width: 14 },
@@ -211,8 +265,18 @@ const CALL_COLUMNS_XLSX = [
 
 const LAPSED_COLUMNS = [
   { header: bold("№"), cell: (l: LapsedLine & { n: number }) => num(l.n), width: 6 },
+  {
+    header: bold("Приоритет"),
+    cell: (l: LapsedLine) => ({
+      value: LAPSED_PRIORITY_LABEL[l.priority],
+      type: String,
+      backgroundColor: PRIORITY_FILL[l.priority],
+    }),
+    width: 14,
+  },
   { header: bold("Клиент"), cell: (l: LapsedLine) => str(l.client), width: 28 },
   { header: bold("Телефоны"), cell: (l: LapsedLine) => str(l.phones), width: 30 },
+  { header: bold("Язык"), cell: (l: LapsedLine) => str(l.lang), width: 13 },
   { header: bold("Клуб"), cell: (l: LapsedLine) => str(l.club), width: 16 },
   { header: bold("Последний абонемент"), cell: (l: LapsedLine) => wrap(l.membership), width: 30 },
   { header: bold("Тип"), cell: (l: LapsedLine) => str(l.kind), width: 18 },
@@ -272,37 +336,24 @@ function ExportPage() {
     }
   };
 
-  const downloadEmails = () =>
-    run("emails", async () => {
-      const list = emailList(await loadContacts(selected));
+  const downloadContacts = (what: "emails" | "phones") =>
+    run(what, async () => {
+      const [clients, langs] = await Promise.all([loadContacts(selected), loadLanguages(selected)]);
+      const emails = what === "emails";
+      const list = emails ? emailList(clients, langs) : phoneList(clients, langs);
       const { writeXlsxFile, getSheetData } = await writer();
-      await writeXlsxFile(getSheetData(list, EMAIL_COLUMNS), {
-        columns: EMAIL_COLUMNS,
-        sheet: "Email",
-      }).toFile(`email-${todayISO()}.xlsx`);
-      return `Выгружено адресов: ${list.length}`;
-    });
-
-  const downloadPhones = () =>
-    run("phones", async () => {
-      const list = phoneList(await loadContacts(selected));
-      const { writeXlsxFile, getSheetData } = await writer();
-      await writeXlsxFile(getSheetData(list, PHONE_COLUMNS), {
-        columns: PHONE_COLUMNS,
-        sheet: "Телефоны",
-      }).toFile(`telefony-${todayISO()}.xlsx`);
-      return `Выгружено номеров: ${list.length}`;
+      await writeXlsxFile(
+        contactSheets(list, emails ? "Email" : "Телефон", emails ? 36 : 18, getSheetData),
+      ).toFile(`${emails ? "email" : "telefony"}-${todayISO()}.xlsx`);
+      return `Выгружено ${emails ? "адресов" : "номеров"}: ${list.length} (${countByLang(list)})`;
     });
 
   const downloadCall = () =>
     run("call", async () => {
       const today = todayISO();
       const names = new Map(clubs.map((c) => [c.id, c.name]));
-      const { call, lapsed, renewed } = callLists(
-        await loadCallRows(selected),
-        (id) => names.get(id) ?? "",
-        today,
-      );
+      const [rows, langs] = await Promise.all([loadCallRows(selected), loadLanguages(selected)]);
+      const { call, lapsed, renewed } = callLists(rows, (id) => names.get(id) ?? "", today, langs);
       const { writeXlsxFile, getSheetData } = await writer();
       await writeXlsxFile([
         {
@@ -393,14 +444,15 @@ function ExportPage() {
               раньше. У абонемента два конца — срок и остаток занятий: остаток переводится в дни по
               тому, как часто клиент ходит (по этому абонементу; мало истории — 2 занятия в неделю),
               и берётся то, что наступит раньше, — колонка «Закончится через ≈ дн.». Приоритет: 1 —
-              до 14 дней, 2 — до 30, 3 — позже. Телефоны — через запятую, в конце — пустые
-              «Результат звонка» и «Комментарий».
+              до 14 дней, 2 — до 30, 3 — позже. Телефоны — через запятую, рядом — язык клиента (из
+              приложения; пусто — неизвестен), в конце — пустые «Результат звонка» и «Комментарий».
             </p>
             <p className="text-sm text-muted-foreground">
               Кто уже купил следующий абонемент и ещё не начал его, в прозвон не входит — акцией ему
               не продать; они на листе «Уже продлили». Абонемент закончился за последние{" "}
               {LAPSED_DAYS} дней, а нового нет — лист «Закончился, не продлили»: их тоже стоит
-              обзвонить, свежие сверху.
+              обзвонить, свежие сверху. Приоритет там — по давности: 1 — закончился до 14 дней
+              назад, 2 — до 45, 3 — раньше.
             </p>
           </div>
           <Button onClick={downloadCall} disabled={disabled}>
@@ -412,16 +464,22 @@ function ExportPage() {
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">Почты и телефоны для рассылок</h2>
             <p className="text-sm text-muted-foreground">
-              Файл Excel с одной колонкой — для загрузки в сервис рассылки писем или SMS. Все
-              клиенты выбранных клубов, без повторов. Почта — в нижнем регистре, без явно ошибочных;
-              телефон — в международном виде (+995…), оба номера клиента отдельными строками.
+              Все клиенты выбранных клубов, без повторов. Почта — в нижнем регистре, без явно
+              ошибочных; телефон — в международном виде (+995…), оба номера клиента отдельными
+              строками. Лист «Все» — контакт и язык клиента, дальше по листу на каждый язык с одной
+              колонкой — сразу для загрузки в сервис рассылки писем или SMS на этом языке.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Язык знает только мобильное приложение: выбранный там русский или грузинский, иначе
+              язык телефона клиента (английский в приложении стоит по умолчанию и ещё ничего не
+              значит). Кто приложение не открывал — «Язык неизвестен».
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button onClick={downloadEmails} disabled={disabled}>
+            <Button onClick={() => downloadContacts("emails")} disabled={disabled}>
               {spin("emails", Mail)} Скачать почты
             </Button>
-            <Button onClick={downloadPhones} disabled={disabled}>
+            <Button onClick={() => downloadContacts("phones")} disabled={disabled}>
               {spin("phones", Phone)} Скачать телефоны
             </Button>
           </div>

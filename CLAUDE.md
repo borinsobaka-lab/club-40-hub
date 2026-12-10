@@ -1474,6 +1474,14 @@ AUTH_SETUP.md.
   тренер, сотрудники сети; `body_diag_photo_readable` /
   `body_diag_trainer_of_client`). «Посетил» форма не ставит. Тесты —
   `db/body-diagnostics.test.ts`.
+  Язык клиентов для «Экспорта» (решение владельца 2026-12-10, рассылки и
+  прозвон под акцию): `db/migrations/2026-12-10_client_languages.sql` — RPC
+  `client_languages(p_studio_ids)` (security definer, клубы сети вызывающего
+  — `auth_network_studio_ids`): по клиентам с учётной записью приложения —
+  `app` (язык в приложении на последнем устройстве приложения формата клуба
+  карточки, `app_devices.locale`), `device` (язык телефона) и `signup`
+  (`raw_user_meta_data.locale`), одним jsonb. Какой язык показать, решает
+  админка. Тест — `db/app-activity.test.ts`.
   Рейтинг тренеров и чаевые: `db/migrations/2026-10-11_zzzzzzzzzzzzz_trainer_ratings.sql`
   — `trainer_reviews` (оценка 1–5, одна от учётной записи на тренера; клиент
   читает и правит свою, ставит — тренеру, которого видит в приложении,
