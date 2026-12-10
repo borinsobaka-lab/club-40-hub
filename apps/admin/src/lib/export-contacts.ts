@@ -22,7 +22,7 @@ import { effectiveStatus, MEMBERSHIP_STATUS_LABEL } from "@/lib/membership-statu
  * не продать, а звонок отнимает время у тех, кому продать можно. Такие — на
  * отдельном листе «Уже продлили». Абонемент закончился и нового нет (за
  * последние 90 дней) — лист «Закончился, не продлили»: тёплые клиенты для
- * акции, звонить им тоже.
+ * акции, звонить им тоже; приоритет — по давности (lapsedPriority).
  */
 
 export const LAPSED_DAYS = 90;
@@ -200,6 +200,8 @@ export type CallLine = {
 };
 
 export type LapsedLine = {
+  /** 1 — закончился до 14 дней назад, 2 — до 45, 3 — раньше (lapsedPriority). */
+  priority: 1 | 2 | 3;
   client: string;
   phones: string;
   club: string;
@@ -271,6 +273,18 @@ export function urgencyOf(m: CallMembershipRow, today: string): Urgency {
   else if (daysLeft == null || byVisits < daysLeft) [forecast, endsFirst] = [byVisits, "Занятия"];
   else [forecast, endsFirst] = [daysLeft, "Срок"];
   return { daysLeft, left, forecast: forecast == null ? null : Math.max(0, forecast), endsFirst };
+}
+
+/**
+ * Приоритет закончившегося: чем недавнее, тем привычка ходить свежее и
+ * тем легче вернуть — 1 до 14 дней назад, 2 — до 45, 3 — раньше
+ * (дата неизвестна — 3).
+ */
+export function lapsedPriority(daysAgo: number | null): 1 | 2 | 3 {
+  if (daysAgo == null) return 3;
+  if (daysAgo <= 14) return 1;
+  if (daysAgo <= 45) return 2;
+  return 3;
 }
 
 export function priorityOf(forecast: number | null): 1 | 2 | 3 {
@@ -384,6 +398,7 @@ export function callLists(
     if (daysAgo != null && daysAgo > LAPSED_DAYS) continue;
     lapsed.push({
       ...base,
+      priority: lapsedPriority(daysAgo == null ? null : Math.max(0, daysAgo)),
       club: clubName(last.m.studio_id),
       membership: nameOf(last.m),
       kind: kindLabel(last.m.memberships?.kind),

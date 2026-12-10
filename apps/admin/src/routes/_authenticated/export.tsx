@@ -222,6 +222,12 @@ const PRIORITY_LABEL: Record<number, string> = {
   2: "2 — скоро",
   3: "3 — позже",
 };
+/** Закончившиеся — по давности: свежих вернуть легче. */
+const LAPSED_PRIORITY_LABEL: Record<number, string> = {
+  1: "1 — горячий",
+  2: "2 — тёплый",
+  3: "3 — остывший",
+};
 const wrap = (value: string) => ({ value, type: String, wrap: true });
 const blank = () => str("");
 
@@ -259,6 +265,15 @@ const CALL_COLUMNS_XLSX = [
 
 const LAPSED_COLUMNS = [
   { header: bold("№"), cell: (l: LapsedLine & { n: number }) => num(l.n), width: 6 },
+  {
+    header: bold("Приоритет"),
+    cell: (l: LapsedLine) => ({
+      value: LAPSED_PRIORITY_LABEL[l.priority],
+      type: String,
+      backgroundColor: PRIORITY_FILL[l.priority],
+    }),
+    width: 14,
+  },
   { header: bold("Клиент"), cell: (l: LapsedLine) => str(l.client), width: 28 },
   { header: bold("Телефоны"), cell: (l: LapsedLine) => str(l.phones), width: 30 },
   { header: bold("Язык"), cell: (l: LapsedLine) => str(l.lang), width: 13 },
@@ -436,7 +451,8 @@ function ExportPage() {
               Кто уже купил следующий абонемент и ещё не начал его, в прозвон не входит — акцией ему
               не продать; они на листе «Уже продлили». Абонемент закончился за последние{" "}
               {LAPSED_DAYS} дней, а нового нет — лист «Закончился, не продлили»: их тоже стоит
-              обзвонить, свежие сверху.
+              обзвонить, свежие сверху. Приоритет там — по давности: 1 — закончился до 14 дней
+              назад, 2 — до 45, 3 — раньше.
             </p>
           </div>
           <Button onClick={downloadCall} disabled={disabled}>

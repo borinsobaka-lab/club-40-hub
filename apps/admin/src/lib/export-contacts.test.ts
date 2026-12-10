@@ -4,6 +4,7 @@ import {
   callLists,
   clientLanguage,
   emailList,
+  lapsedPriority,
   normalizePhone,
   phoneList,
   phonesOf,
@@ -145,6 +146,13 @@ describe("когда закончится", () => {
     );
     expect(u.left).toBe(1);
   });
+  test("приоритет закончившегося — по давности", () => {
+    expect(lapsedPriority(0)).toBe(1);
+    expect(lapsedPriority(14)).toBe(1);
+    expect(lapsedPriority(30)).toBe(2);
+    expect(lapsedPriority(60)).toBe(3);
+    expect(lapsedPriority(null)).toBe(3);
+  });
   test("приоритет", () => {
     expect(priorityOf(3)).toBe(1);
     expect(priorityOf(20)).toBe(2);
@@ -241,6 +249,7 @@ describe("callLists", () => {
       ["Тестова свежий", "Истёк срок"],
     ]);
     expect(lapsed[1].daysAgo).toBe(9);
+    expect(lapsed[1].priority).toBe(1);
   });
   test("active с прошедшим сроком — закончился", () => {
     const { lapsed } = callLists([row({ client: "a", ends_at: "2026-12-05" })], club, TODAY);
