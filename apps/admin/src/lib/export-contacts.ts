@@ -48,21 +48,22 @@ const text = (v: string | null | undefined) => (v ?? "").trim();
 
 // ── Сегменты рассылки (решение владельца 2026-12-10) ─────────────────────
 //
-// База телефонов большая: много давних клиентов из 1С. «Были в приложении» —
-// есть учётная запись приложения (входил) или приложение сообщало о себе.
-// «Тёплые» — последний контакт с клубом не старше WARM_MONTHS месяцев.
+// База телефонов большая: много давних клиентов из 1С. «Тёплые» — был в
+// приложении (есть учётная запись приложения или приложение сообщало о себе)
+// или последний контакт с клубом не старше WARM_MONTHS месяцев; «Холодные» —
+// все остальные (контакт раньше или его дата неизвестна).
 // Контакт — то, что база хранит с настоящей датой: посещение
 // (last_visit_date), открытие приложения, покупка и абонемент (у
 // перенесённых из 1С даты продажи и срока — из 1С), действующий абонемент
 // (= контакт сегодня), комментарий сотрудника о клиенте, регистрация
 // карточки (у заведённых заливкой created_at — день заливки, не контакт).
 
-export type Segment = "all" | "app" | "warm";
+export type Segment = "warm" | "cold" | "all";
 export const WARM_MONTHS = 5;
 export const SEGMENT_LABEL: Record<Segment, string> = {
+  warm: "Тёплые",
+  cold: "Холодные",
   all: "Все клиенты",
-  app: "Были в приложении",
-  warm: `Тёплые — контакт за ${WARM_MONTHS} мес.`,
 };
 
 /** Абонемент для «последнего контакта». */
@@ -136,12 +137,10 @@ export function segmentClients(
   touches: Map<string, string>,
   today: string,
 ): ContactClientRow[] {
-  if (segment === "app") return clients.filter(inApp);
-  if (segment === "warm") {
-    const cutoff = warmCutoff(today);
-    return clients.filter((c) => (touches.get(c.id) ?? "") >= cutoff);
-  }
-  return clients;
+  if (segment === "all") return clients;
+  const cutoff = warmCutoff(today);
+  const isWarm = (c: ContactClientRow) => inApp(c) || (touches.get(c.id) ?? "") >= cutoff;
+  return clients.filter((c) => isWarm(c) === (segment === "warm"));
 }
 
 // ── Язык клиента ─────────────────────────────────────────────────────────

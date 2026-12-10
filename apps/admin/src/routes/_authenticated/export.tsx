@@ -341,7 +341,7 @@ async function writer() {
   return { writeXlsxFile: mod.default, getSheetData: mod.getSheetData };
 }
 
-const SEGMENTS = (["warm", "app", "all"] as const).map((value) => ({
+const SEGMENTS = (["warm", "cold", "all"] as const).map((value) => ({
   value,
   label: SEGMENT_LABEL[value],
 }));
@@ -380,20 +380,19 @@ function ExportPage() {
   const downloadContacts = (what: "emails" | "phones") =>
     run(what, async () => {
       const today = todayISO();
-      const warm = segment === "warm";
       const [clients, langs, memberships, comments] = await Promise.all([
         loadContacts(selected),
         loadLanguages(selected),
         loadTouchMemberships(selected),
         // Комментарии — только для порога «тёплых»: старые дату не сдвинут.
-        warm ? loadTouchComments(selected, warmCutoff(today)) : Promise.resolve([]),
+        segment !== "all" ? loadTouchComments(selected, warmCutoff(today)) : Promise.resolve([]),
       ]);
       const touches = lastTouches(clients, memberships, comments, today);
       const chosen = segmentClients(clients, segment, touches, today);
       const emails = what === "emails";
       const list = emails ? emailList(chosen, langs, touches) : phoneList(chosen, langs, touches);
       const { writeXlsxFile, getSheetData } = await writer();
-      const suffix = segment === "all" ? "" : segment === "app" ? "-prilozhenie" : "-teplye";
+      const suffix = segment === "all" ? "" : segment === "cold" ? "-holodnye" : "-teplye";
       await writeXlsxFile(
         contactSheets(list, emails ? "Email" : "Телефон", emails ? 36 : 18, getSheetData),
       ).toFile(`${emails ? "email" : "telefony"}${suffix}-${today}.xlsx`);
@@ -528,16 +527,16 @@ function ExportPage() {
               значит). Кто приложение не открывал — «Язык неизвестен».
             </p>
             <p className="text-sm text-muted-foreground">
-              «Тёплые» — кто соприкасался с клубом за последние {WARM_MONTHS} месяцев: был на
-              занятии, открывал приложение, купил абонемент или пробное, у кого абонемент действует
-              или закончился в эти месяцы, о ком сотрудник оставил комментарий, кто зарегистрирован
-              в эти месяцы. У перенесённых из 1С учитываются даты продаж и абонементов из 1С;
-              посещений из 1С в базе нет.
+              «Тёплые» — кто хоть раз был в мобильном приложении или соприкасался с клубом за
+              последние {WARM_MONTHS} месяцев: был на занятии, купил абонемент или пробное, у кого
+              абонемент действует или закончился в эти месяцы, о ком сотрудник оставил комментарий,
+              кто зарегистрирован в эти месяцы. «Холодные» — все остальные. У перенесённых из 1С
+              учитываются даты продаж и абонементов из 1С; посещений из 1С в базе нет.
             </p>
           </div>
           <FormField
             label="Кому"
-            tip={`«Были в приложении» — клиент хоть раз входил в мобильное приложение. «Тёплые» — последний контакт с клубом не старше ${WARM_MONTHS} месяцев: посещение, вход в приложение, покупка или действующий абонемент, комментарий сотрудника, регистрация.`}
+            tip={`«Тёплые» — были в мобильном приложении или соприкасались с клубом за последние ${WARM_MONTHS} месяцев. «Холодные» — все остальные: последний контакт раньше или его дата неизвестна.`}
           >
             <SegmentedControl
               aria-label="Кому"
