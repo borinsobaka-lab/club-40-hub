@@ -4,7 +4,12 @@ import {
   callLists,
   clientLanguage,
   emailList,
+  inApp,
   lapsedPriority,
+  lastTouches,
+  membershipTouch,
+  segmentClients,
+  warmCutoff,
   normalizePhone,
   phoneList,
   phonesOf,
@@ -52,7 +57,7 @@ describe("контакты", () => {
       { id: "3", email: "не почта", phone: null, phone2: null },
       { id: "4", email: null, phone: null, phone2: null },
     ]);
-    expect(list).toEqual([{ value: "anna@example.com", lang: null }]);
+    expect(list.map((c) => [c.value, c.lang])).toEqual([["anna@example.com", null]]);
   });
   test("телефоны — оба номера, международный вид, без повторов", () => {
     expect(normalizePhone("555 12 34 56")).toBe("+995555123456");
@@ -101,9 +106,9 @@ describe("язык клиента", () => {
       ],
       { "2": { app: "ka", device: null, signup: null } },
     );
-    expect(list).toEqual([
-      { value: "+995555123456", lang: "ka" },
-      { value: "+995599000000", lang: "ka" },
+    expect(list.map((c) => [c.value, c.lang])).toEqual([
+      ["+995555123456", "ka"],
+      ["+995599000000", "ka"],
     ]);
   });
   test("в прозвоне — подпись языка", () => {
@@ -111,6 +116,79 @@ describe("язык клиента", () => {
       a: { app: "ru", device: null, signup: null },
     });
     expect(call[0].lang).toBe("Русский");
+  });
+});
+
+describe("сегменты рассылки", () => {
+  const card = (id: string, p: Record<string, string | null> = {}) => ({
+    id,
+    email: `${id}@example.com`,
+    phone: null,
+    phone2: null,
+    source: "import",
+    created_at: "2026-10-18T10:00:00Z",
+    ...p,
+  });
+  const m = (p: Record<string, unknown>) => ({
+    client_id: "x",
+    status: "expired",
+    started_at: null,
+    ends_at: null,
+    created_at: null,
+    ...p,
+  });
+
+  test("5 месяцев назад — тот же день, 31-е — последний день месяца", () => {
+    expect(warmCutoff("2026-12-10")).toBe("2026-07-10");
+    expect(warmCutoff("2026-07-31")).toBe("2026-02-28");
+  });
+  test("действующий абонемент — контакт сегодня", () => {
+    expect(membershipTouch(m({ status: "active", ends_at: "2027-01-01" }), TODAY)).toBe(TODAY);
+    expect(membershipTouch(m({ status: "pending" }), TODAY)).toBe(TODAY);
+  });
+  test("истёк по сроку — дата конца; отходил раньше срока — дата продажи", () => {
+    expect(
+      membershipTouch(m({ created_at: "2026-03-01T09:00:00Z", ends_at: "2026-08-01" }), TODAY),
+    ).toBe("2026-08-01");
+    expect(
+      membershipTouch(m({ created_at: "2026-03-01T09:00:00Z", ends_at: "2027-03-01" }), TODAY),
+    ).toBe("2026-03-01");
+  });
+  test("тёплые: посещение, приложение, абонемент, комментарий; заливка 1С — не контакт", () => {
+    const clients = [
+      card("visit", { last_visit_date: "2026-09-01" }),
+      card("app", { app_last_seen_at: "2026-11-30T10:00:00Z", user_id: "u1" }),
+      card("member"),
+      card("comment"),
+      card("cold", { registration_date: "2024-05-01", last_visit_date: "2025-01-01" }),
+      card("new", { source: "admin", created_at: "2026-11-20T10:00:00Z" }),
+    ];
+    const touches = lastTouches(
+      clients,
+      [
+        m({ client_id: "member", status: "active" }),
+        m({ client_id: "cold", ends_at: "2025-06-01" }),
+      ],
+      [{ client_id: "comment", created_at: "2026-10-05T10:00:00Z" }],
+      TODAY,
+    );
+    expect(touches.get("cold")).toBe("2025-06-01");
+    expect(segmentClients(clients, "warm", touches, TODAY).map((c) => c.id)).toEqual([
+      "visit",
+      "app",
+      "member",
+      "comment",
+      "new",
+    ]);
+    expect(segmentClients(clients, "app", touches, TODAY).map((c) => c.id)).toEqual(["app"]);
+    expect(segmentClients(clients, "all", touches, TODAY)).toHaveLength(6);
+    expect(inApp(card("u", { user_id: "u2" }))).toBe(true);
+  });
+  test("в файле — был ли в приложении и последний контакт", () => {
+    const clients = [card("a", { user_id: "u1", last_visit_date: "2026-12-01" })];
+    const [c] = emailList(clients, {}, lastTouches(clients, [], [], TODAY));
+    expect(c.inApp).toBe(true);
+    expect(c.lastTouch).toBe("2026-12-01");
   });
 });
 

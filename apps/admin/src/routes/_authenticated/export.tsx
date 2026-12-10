@@ -26,10 +26,17 @@ import {
   LANG_LABEL,
   LANG_UNKNOWN,
   LAPSED_DAYS,
+  WARM_MONTHS,
   langLabel,
   phoneList,
   type CallLine,
   type Contact,
+  lastTouches,
+  SEGMENT_LABEL,
+  segmentClients,
+  type Segment,
+  type TouchMembershipRow,
+  warmCutoff,
   type Lang,
   type LanguageMap,
   type CallMembershipRow,
@@ -101,8 +108,34 @@ const loadContacts = (studioIds: string[]) =>
   loadPaged<ContactClientRow>((from, to) =>
     supabase
       .from("clients")
-      .select("id, email, phone, phone2")
+      .select(
+        "id, email, phone, phone2, user_id, app_last_seen_at, last_visit_date, registration_date, created_at, source",
+      )
       .in("studio_id", studioIds)
+      .order("id")
+      .range(from, to),
+  );
+
+/** Абонементы клубов — для «последнего контакта». */
+const loadTouchMemberships = (studioIds: string[]) =>
+  loadPaged<TouchMembershipRow>((from, to) =>
+    supabase
+      .from("client_memberships")
+      .select("client_id, status, started_at, ends_at, created_at, starts_on_first_visit")
+      .in("studio_id", studioIds)
+      .order("id")
+      .range(from, to),
+  );
+
+/** Комментарии сотрудников о клиентах с даты (перенесённые без даты — не контакт). */
+const loadTouchComments = (studioIds: string[], since: string) =>
+  loadPaged<{ client_id: string; created_at: string }>((from, to) =>
+    supabase
+      .from("client_comments")
+      .select("client_id, created_at")
+      .in("studio_id", studioIds)
+      .neq("kind", "imported")
+      .gte("created_at", since)
       .order("id")
       .range(from, to),
   );
@@ -194,6 +227,8 @@ function contactSheets(list: Contact[], header: string, width: number, getSheetD
       cell: (c: Contact) => str(langLabel(c.lang) || LANG_UNKNOWN),
       width: 18,
     },
+    { header: bold("Был в приложении"), cell: (c: Contact) => yes(c.inApp), width: 12 },
+    { header: bold("Последний контакт"), cell: (c: Contact) => date(c.lastTouch), width: 14 },
   ];
   return [
     { data: getSheetData(list, all), columns: all, sheet: "Все", stickyRowsCount: 1 },
@@ -306,6 +341,11 @@ async function writer() {
   return { writeXlsxFile: mod.default, getSheetData: mod.getSheetData };
 }
 
+const SEGMENTS = (["warm", "app", "all"] as const).map((value) => ({
+  value,
+  label: SEGMENT_LABEL[value],
+}));
+
 type Busy = null | "emails" | "phones" | "call" | "memberships";
 
 function ExportPage() {
@@ -315,6 +355,7 @@ function ExportPage() {
   const [picked, setPicked] = useState<string[] | null>(null);
   const selected = picked ?? clubs.map((c) => c.id);
   const [mode, setMode] = useState<Mode>("current");
+  const [segment, setSegment] = useState<Segment>("warm");
   const [busy, setBusy] = useState<Busy>(null);
 
   const toggle = (id: string, on: boolean) =>
@@ -338,14 +379,25 @@ function ExportPage() {
 
   const downloadContacts = (what: "emails" | "phones") =>
     run(what, async () => {
-      const [clients, langs] = await Promise.all([loadContacts(selected), loadLanguages(selected)]);
+      const today = todayISO();
+      const warm = segment === "warm";
+      const [clients, langs, memberships, comments] = await Promise.all([
+        loadContacts(selected),
+        loadLanguages(selected),
+        loadTouchMemberships(selected),
+        // Комментарии — только для порога «тёплых»: старые дату не сдвинут.
+        warm ? loadTouchComments(selected, warmCutoff(today)) : Promise.resolve([]),
+      ]);
+      const touches = lastTouches(clients, memberships, comments, today);
+      const chosen = segmentClients(clients, segment, touches, today);
       const emails = what === "emails";
-      const list = emails ? emailList(clients, langs) : phoneList(clients, langs);
+      const list = emails ? emailList(chosen, langs, touches) : phoneList(chosen, langs, touches);
       const { writeXlsxFile, getSheetData } = await writer();
+      const suffix = segment === "all" ? "" : segment === "app" ? "-prilozhenie" : "-teplye";
       await writeXlsxFile(
         contactSheets(list, emails ? "Email" : "Телефон", emails ? 36 : 18, getSheetData),
-      ).toFile(`${emails ? "email" : "telefony"}-${todayISO()}.xlsx`);
-      return `Выгружено ${emails ? "адресов" : "номеров"}: ${list.length} (${countByLang(list)})`;
+      ).toFile(`${emails ? "email" : "telefony"}${suffix}-${today}.xlsx`);
+      return `${SEGMENT_LABEL[segment]}: ${emails ? "адресов" : "номеров"} — ${list.length} (${countByLang(list)})`;
     });
 
   const downloadCall = () =>
@@ -466,15 +518,34 @@ function ExportPage() {
             <p className="text-sm text-muted-foreground">
               Все клиенты выбранных клубов, без повторов. Почта — в нижнем регистре, без явно
               ошибочных; телефон — в международном виде (+995…), оба номера клиента отдельными
-              строками. Лист «Все» — контакт и язык клиента, дальше по листу на каждый язык с одной
-              колонкой — сразу для загрузки в сервис рассылки писем или SMS на этом языке.
+              строками. Лист «Все» — контакт, язык, был ли в приложении и дата последнего контакта с
+              клубом, дальше по листу на каждый язык с одной колонкой — сразу для загрузки в сервис
+              рассылки писем или SMS на этом языке.
             </p>
             <p className="text-sm text-muted-foreground">
               Язык знает только мобильное приложение: выбранный там русский или грузинский, иначе
               язык телефона клиента (английский в приложении стоит по умолчанию и ещё ничего не
               значит). Кто приложение не открывал — «Язык неизвестен».
             </p>
+            <p className="text-sm text-muted-foreground">
+              «Тёплые» — кто соприкасался с клубом за последние {WARM_MONTHS} месяцев: был на
+              занятии, открывал приложение, купил абонемент или пробное, у кого абонемент действует
+              или закончился в эти месяцы, о ком сотрудник оставил комментарий, кто зарегистрирован
+              в эти месяцы. У перенесённых из 1С учитываются даты продаж и абонементов из 1С;
+              посещений из 1С в базе нет.
+            </p>
           </div>
+          <FormField
+            label="Кому"
+            tip={`«Были в приложении» — клиент хоть раз входил в мобильное приложение. «Тёплые» — последний контакт с клубом не старше ${WARM_MONTHS} месяцев: посещение, вход в приложение, покупка или действующий абонемент, комментарий сотрудника, регистрация.`}
+          >
+            <SegmentedControl
+              aria-label="Кому"
+              value={segment}
+              onChange={setSegment}
+              options={SEGMENTS}
+            />
+          </FormField>
           <div className="flex flex-wrap gap-3">
             <Button onClick={() => downloadContacts("emails")} disabled={disabled}>
               {spin("emails", Mail)} Скачать почты
