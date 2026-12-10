@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useRouterState } from "@tanstack/react-router";
 import { X } from "lucide-react";
@@ -29,6 +29,9 @@ const MESSENGER_URL = "https://m.me/61550881054749";
 
 /** Через сколько после открытия главной показать окно: экран успевает отрисоваться. */
 const SHOW_DELAY_MS = 1200;
+
+/** Высота сжатой обложки, залипшей сверху окна. */
+const COLLAPSED_PX = 76;
 
 /**
  * Новогодняя акция (решение владельца 2026-12-10, lib/new-year-promo.ts):
@@ -70,7 +73,7 @@ export function NewYearPromoStrip() {
           {t("Новогодняя акция: скидки до 45%")}
         </span>
         <span className="block text-[12px] text-white/85">
-          {t("Только 10 и 11 декабря — узнать подробнее")}
+          {t("Только 10–12 декабря — узнать подробнее")}
         </span>
       </span>
       <AltArrowRight className="relative h-5 w-5 shrink-0" weight="Bold" />
@@ -80,6 +83,41 @@ export function NewYearPromoStrip() {
 
 function NewYearPromoDialog({ open }: { open: boolean }) {
   const t = useT();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLDivElement>(null);
+  // На сколько уезжает обложка до залипания: её высота минус сжатая полоса.
+  const rangeRef = useRef(0);
+
+  const onScroll = () => {
+    const hero = heroRef.current;
+    const box = contentRef.current;
+    if (!hero || !box || !rangeRef.current) return;
+    const p = Math.min(1, Math.max(0, box.scrollTop / rangeRef.current));
+    hero.style.setProperty("--p", p.toFixed(3));
+  };
+
+  // Высота обложки зависит от языка и ширины — меряем при открытии и при
+  // изменении размера.
+  useEffect(() => {
+    if (!open) return;
+    let ro: ResizeObserver | null = null;
+    const frame = window.requestAnimationFrame(() => {
+      const hero = heroRef.current;
+      if (!hero) return;
+      const measure = () => {
+        rangeRef.current = Math.max(0, hero.offsetHeight - COLLAPSED_PX);
+        hero.style.top = `${-rangeRef.current}px`;
+        onScroll();
+      };
+      measure();
+      ro = new ResizeObserver(measure);
+      ro.observe(hero);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      ro?.disconnect();
+    };
+  }, [open]);
   // Кнопки — смотримой студии, как «Написать» и «Позвонить» на главной.
   const club = useClubSettings();
   const greeting = t("Здравствуйте! Хочу абонемент по новогодней акции 🎁");
@@ -117,25 +155,38 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
+          ref={contentRef}
+          onScroll={onScroll}
           onOpenAutoFocus={(e) => e.preventDefault()}
           className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-3xl bg-background shadow-xl outline-none no-scrollbar duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
         >
-          {/* Обложка: ночное небо с огоньком бренда и снегом. */}
-          <div className="promo-hero relative overflow-hidden px-5 pb-7 pt-6 text-center text-white">
-            <Snowfall />
+          {/* Крестик — всегда в правом верхнем углу, и над сжатой шапкой. */}
+          <div className="sticky top-0 z-20 h-0">
             <DialogPrimitive.Close
               aria-label={t("Закрыть")}
-              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition active:scale-90"
+              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition active:scale-90"
             >
               <X className="h-[18px] w-[18px]" />
             </DialogPrimitive.Close>
-            <div className="relative">
+          </div>
+          {/* Обложка: ночное небо с огоньком бренда и снегом. При прокрутке
+              уезжает вверх и залипает нижней полосой высотой COLLAPSED_PX
+              (sticky с отрицательным top — без пересчёта раскладки на каждом
+              кадре); крупный текст гаснет, проявляется строка «подарок +
+              скидка». Ход — переменная --p (0…1) из onScroll. */}
+          <div
+            ref={heroRef}
+            className="promo-hero sticky z-10 overflow-hidden px-5 pb-7 pt-6 text-center text-white"
+            style={{ top: 0 }}
+          >
+            <Snowfall />
+            <div className="promo-hero-full relative">
               <div className="promo-gift mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] bg-white/15 ring-1 ring-white/25">
                 <Gift className="h-9 w-9" weight="BoldDuotone" />
               </div>
               <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] font-semibold text-primary">
                 <CalendarMinimalistic className="h-4 w-4" weight="Bold" />
-                {t("Только 2 дня · 10–11 декабря")}
+                {t("Только 3 дня · 10–12 декабря")}
               </span>
               <div className="mt-3 text-[15px] font-medium text-white/85">
                 {t("Скидки на все абонементы")}
@@ -144,6 +195,19 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
                 {t("до 45%")}
               </div>
               <div className="mt-2 text-[15px] text-white/85">{t("Экономия до 600 ₾")}</div>
+            </div>
+            <div
+              className="promo-hero-mini pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-3 pl-5 pr-14 text-left"
+              style={{ height: COLLAPSED_PX }}
+              aria-hidden="true"
+            >
+              <div className="promo-gift flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-white/15 ring-1 ring-white/25">
+                <Gift className="h-6 w-6" weight="BoldDuotone" />
+              </div>
+              <div className="min-w-0 leading-tight">
+                <div className="text-[15px] font-bold">{t("Скидка на абонементы до 45%")}</div>
+                <div className="text-[13px] text-white/80">{t("Только 10–12 декабря")}</div>
+              </div>
             </div>
           </div>
 
@@ -216,7 +280,7 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
             </div>
 
             <p className="pb-1 text-center text-[12px] text-muted-foreground">
-              {t("Цены акции действуют до конца дня 11 декабря.")}
+              {t("Цены акции действуют до конца дня 12 декабря.")}
             </p>
           </div>
         </DialogPrimitive.Content>

@@ -1283,6 +1283,20 @@ html body [data-sonner-toast][data-type="warning"] {
   );
   box-shadow: 0 6px 20px -8px var(--primary);
 }
+/* Сжатие обложки окна при прокрутке: --p от 0 (раскрыта) до 1 (залипла). */
+.promo-hero {
+  --p: 0;
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / calc(var(--p) * 0.6));
+}
+.promo-hero-full {
+  opacity: calc(1 - var(--p) * 2.2);
+  translate: 0 calc(var(--p) * 40px);
+  scale: calc(1 - var(--p) * 0.12);
+}
+.promo-hero-mini {
+  opacity: calc((var(--p) - 0.5) * 2.2);
+  translate: 0 calc((1 - var(--p)) * 10px);
+}
 /* Подарок в обложке слегка покачивается. */
 .promo-gift {
   animation: promo-gift-wiggle 2.4s ease-in-out infinite;

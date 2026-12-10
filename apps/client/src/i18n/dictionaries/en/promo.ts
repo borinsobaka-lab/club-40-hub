@@ -3,13 +3,13 @@ import type { Dictionary } from "../types";
 /** Раздел: новогодняя акция (components/new-year-promo.tsx, 2026-12-10). */
 const dict: Dictionary = {
   "Новогодняя акция: скидки до 45%": "New Year offer: up to 45% off",
-  "Только 10 и 11 декабря — узнать подробнее": "December 10 and 11 only — learn more",
+  "Только 10–12 декабря — узнать подробнее": "December 10–12 only — learn more",
   "Здравствуйте! Хочу абонемент по новогодней акции 🎁":
     "Hello! I'd like a membership with the New Year offer 🎁",
   "Написать в WhatsApp": "Message on WhatsApp",
   "Написать в Telegram": "Message on Telegram",
   "Написать в Messenger": "Message on Messenger",
-  "Только 2 дня · 10–11 декабря": "2 days only · December 10–11",
+  "Только 3 дня · 10–12 декабря": "3 days only · December 10–12",
   "Скидки на все абонементы": "Discounts on all memberships",
   "до 45%": "up to 45%",
   "Экономия до 600 ₾": "Save up to 600 ₾",
@@ -29,8 +29,10 @@ const dict: Dictionary = {
   "Напишите нам — поможем выбрать лучшее предложение.":
     "Message us and we'll help you choose the best offer.",
   "Позвонить в студию": "Call the studio",
-  "Цены акции действуют до конца дня 11 декабря.":
-    "Offer prices are valid until the end of December 11.",
+  "Цены акции действуют до конца дня 12 декабря.":
+    "Offer prices are valid until the end of December 12.",
+  "Скидка на абонементы до 45%": "Up to 45% off memberships",
+  "Только 10–12 декабря": "December 10–12 only",
 };
 
 export default dict;
