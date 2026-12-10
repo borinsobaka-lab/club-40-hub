@@ -62,6 +62,8 @@ export function codePage(req: string, email: string, client: string, error?: str
     ${error ? `<div class="error">${esc(error)}</div>` : ""}
     <button type="submit">Войти и разрешить доступ</button>
   </form>
+  <p>Код — из последнего письма: новый запрос отменяет прежний код. Письмо не пришло
+  за пару минут — «Другая почта» и запросите код ещё раз через минуту.</p>
   <form method="post" action="/authorize">
     <input type="hidden" name="req" value="${esc(req)}">
     <input type="hidden" name="step" value="restart">

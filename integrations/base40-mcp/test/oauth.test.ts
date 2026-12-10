@@ -215,4 +215,21 @@ describe("OAuth и MCP", () => {
     for (let i = 0; i < 5; i++) expect((await t.call("/authorize", form({ req, step: "code", code: "000000" }))).status).toBe(400);
     expect((await t.call("/authorize", form({ req, step: "code", code: ADMIN.code }))).status).toBe(429);
   });
+
+  test("повторная отправка формы с кодом — снова в Claude с тем же кодом", async () => {
+    const clientId = await registerClient(t.call);
+    const req = await startLogin(t.call, clientId);
+    await t.call("/authorize", form({ req, step: "email", email: ADMIN.email }));
+    const first = await t.call("/authorize", form({ req, step: "code", code: ADMIN.code }));
+    expect(first.status).toBe(302);
+    const again = await t.call("/authorize", form({ req, step: "code", code: ADMIN.code }));
+    expect(again.status).toBe(302);
+    expect(again.headers.get("location")).toBe(first.headers.get("location"));
+  });
+
+  test("неизвестный запрос входа — понятная страница", async () => {
+    const res = await t.call("/authorize", form({ req: "nope", step: "code", code: "123456" }));
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("Страница входа устарела");
+  });
 });

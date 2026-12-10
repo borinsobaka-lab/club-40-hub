@@ -35,6 +35,8 @@ export type AuthRequest = {
   code_sent_at: number | null;
   attempts: number;
   expires_at: number;
+  /** Вход уже выполнен: адрес возврата в Claude (повторная отправка формы). */
+  done_redirect?: string | null;
 };
 
 export type AuthCode = {
@@ -97,6 +99,9 @@ export class Store {
         error text, ms integer not null, ip text);
       create index if not exists tool_calls_at on tool_calls (at);
     `);
+    const cols = this.db.query("pragma table_info(auth_requests)").all() as { name: string }[];
+    if (!cols.some((c) => c.name === "done_redirect"))
+      this.db.exec("alter table auth_requests add column done_redirect text");
   }
 
   // --- клиенты --------------------------------------------------------------
@@ -147,6 +152,13 @@ export class Store {
     this.db.query("update auth_requests set attempts = attempts + 1 where id = ?").run(id);
     return (this.db.query("select attempts from auth_requests where id = ?").get(id) as { attempts: number })
       .attempts;
+  }
+
+  /** Вход выполнен: запрос живёт ещё ttlMs, повтор формы ведёт туда же. */
+  finishRequest(id: string, redirect: string, ttlMs: number) {
+    this.db
+      .query("update auth_requests set done_redirect = ?, expires_at = ? where id = ?")
+      .run(redirect, Date.now() + ttlMs, id);
   }
 
   deleteRequest(id: string) {

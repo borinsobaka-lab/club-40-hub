@@ -3,7 +3,7 @@ import type { SQL } from "bun";
 import type { Config } from "./config";
 import type { EmailAuth } from "./gotrue";
 import { codePage, emailPage, homePage, messagePage } from "./pages";
-import { randomToken, sha256, type Store } from "./store";
+import { randomToken, sha256, type OAuthClient, type Store } from "./store";
 import { TOOLS, ToolInputError } from "./tools";
 
 /**
@@ -37,6 +37,8 @@ const SCOPE = "base40.read";
 const REQUEST_TTL_MS = 15 * 60_000;
 const CODE_TTL_MS = 5 * 60_000;
 const MAX_CODE_ATTEMPTS = 5;
+/** Сколько после входа повторная отправка формы снова ведёт в Claude. */
+const DONE_TTL_MS = 2 * 60_000;
 const MAX_CLIENTS = 500;
 
 // --- мелочи -----------------------------------------------------------------
@@ -280,7 +282,17 @@ export function makeHandler(d: Deps) {
   async function authorizeStep(req: Request, ip: string) {
     const f = await readForm(req);
     const r = store.getRequest(f.req ?? "");
-    if (!r) return html(messagePage("Время вышло", "Начните подключение в Claude заново."), 400);
+    if (!r)
+      return html(
+        messagePage(
+          "Страница входа устарела",
+          "Она действует 15 минут. Закройте это окно и нажмите «Connect» у коннектора Base40 в Claude ещё раз.",
+        ),
+        400,
+      );
+    // Форму с кодом отправили второй раз (двойное нажатие, «назад»): вход
+    // уже выполнен — снова в Claude, а не «устарела».
+    if (r.done_redirect) return Response.redirect(r.done_redirect, 302);
     const client = store.getClient(r.client_id);
     const clientName = client?.client_name ?? "Claude";
 
@@ -327,12 +339,12 @@ export function makeHandler(d: Deps) {
         scope: r.scope,
         expires_at: Date.now() + CODE_TTL_MS,
       });
-      store.deleteRequest(r.id);
       console.log(`[oauth] вход ${userId} → клиент ${r.client_id}`);
       const u = new URL(r.redirect_uri);
       u.searchParams.set("code", authCode);
       if (r.state) u.searchParams.set("state", r.state);
       u.searchParams.set("iss", cfg.publicUrl);
+      store.finishRequest(r.id, u.toString(), DONE_TTL_MS);
       return Response.redirect(u.toString(), 302);
     }
     return html(messagePage("Ошибка", "Неизвестный шаг."), 400);
@@ -359,8 +371,16 @@ export function makeHandler(d: Deps) {
     if (!limits.allow(`token:${ip}`, 120, 60_000)) return oauthError("slow_down", "Слишком часто", 429);
     const f = await readForm(req);
     const client = clientAuth(req, f);
-    if (!client) return oauthError("invalid_client", "Неизвестный клиент", 401);
+    if (!client) {
+      console.warn(`[oauth] token: неизвестный клиент ${String(f.client_id ?? "").slice(0, 40)}`);
+      return oauthError("invalid_client", "Неизвестный клиент", 401);
+    }
+    const res = await tokenGrant(f, client);
+    console.log(`[oauth] token ${f.grant_type ?? "?"} клиент ${client.client_id}: ${res.status}`);
+    return res;
+  }
 
+  async function tokenGrant(f: Record<string, string>, client: OAuthClient) {
     if (f.grant_type === "authorization_code") {
       const c = store.takeCode(f.code ?? "");
       if (!c || c.client_id !== client.client_id) return oauthError("invalid_grant", "Код неверный или устарел");
@@ -447,6 +467,7 @@ export function makeHandler(d: Deps) {
     if (isNotification) return null;
     switch (msg.method) {
       case "initialize": {
+        console.log(`[mcp] initialize ${who.userId} клиент ${who.clientId}`);
         const asked = String(msg.params?.protocolVersion ?? "");
         return rpcResult(msg.id, {
           protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
