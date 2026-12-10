@@ -1297,6 +1297,14 @@ html body [data-sonner-toast][data-type="warning"] {
   opacity: calc((var(--p) - 0.5) * 2.2);
   translate: 0 calc((1 - var(--p)) * 10px);
 }
+/* iPhone (iOS 26) затеняет верх прокручиваемой страницы белым — полоска
+   акции вверху главной становилась наполовину нечитаемой. Там у неё запас
+   сверху: затенение ложится на розовый фон, текст — ниже. */
+@supports (-webkit-touch-callout: none) {
+  .promo-strip {
+    padding-top: 34px;
+  }
+}
 /* Подарок в обложке слегка покачивается. */
 .promo-gift {
   animation: promo-gift-wiggle 2.4s ease-in-out infinite;

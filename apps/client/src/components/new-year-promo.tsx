@@ -1,11 +1,10 @@
 import { useEffect, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useRouterState } from "@tanstack/react-router";
-import { X } from "lucide-react";
 import { AltArrowRight, CalendarMinimalistic, Gift, InfoCircle, Phone } from "@solar-icons/react";
 
 import { Snowfall } from "@/components/snowfall";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useClubSettings } from "@/hooks/use-club-settings";
 import { useT } from "@/i18n";
 import {
@@ -158,17 +157,10 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
           ref={contentRef}
           onScroll={onScroll}
           onOpenAutoFocus={(e) => e.preventDefault()}
+          // Касание мимо окна его не закрывает — только «Закрыть» внизу.
+          onInteractOutside={(e) => e.preventDefault()}
           className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-3xl bg-background shadow-xl outline-none no-scrollbar duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
         >
-          {/* Крестик — всегда в правом верхнем углу, и над сжатой шапкой. */}
-          <div className="sticky top-0 z-20 h-0">
-            <DialogPrimitive.Close
-              aria-label={t("Закрыть")}
-              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition active:scale-90"
-            >
-              <X className="h-[18px] w-[18px]" />
-            </DialogPrimitive.Close>
-          </div>
           {/* Обложка: ночное небо с огоньком бренда и снегом. При прокрутке
               уезжает вверх и залипает нижней полосой высотой COLLAPSED_PX
               (sticky с отрицательным top — без пересчёта раскладки на каждом
@@ -197,7 +189,7 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
               <div className="mt-2 text-[15px] text-white/85">{t("Экономия до 600 ₾")}</div>
             </div>
             <div
-              className="promo-hero-mini pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-3 pl-5 pr-14 text-left"
+              className="promo-hero-mini pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-3 px-5 text-left"
               style={{ height: COLLAPSED_PX }}
               aria-hidden="true"
             >
@@ -211,7 +203,7 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
             </div>
           </div>
 
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 p-5 pb-4">
             <div>
               <DialogPrimitive.Title className="text-[22px] font-semibold leading-tight">
                 {t("Новогодний подарок от Lady Stretch 🎄")}
@@ -279,9 +271,18 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
               )}
             </div>
 
-            <p className="pb-1 text-center text-[12px] text-muted-foreground">
+            <p className="text-center text-[12px] text-muted-foreground">
               {t("Цены акции действуют до конца дня 12 декабря.")}
             </p>
+          </div>
+          {/* Закрыть — только внизу, после разделителя (решение владельца
+              2026-12-10: крестик сверху закрывали машинально, не читая). */}
+          <div className="border-t border-border px-5 pb-5 pt-4">
+            <DialogPrimitive.Close asChild>
+              <Button variant="secondary" className="w-full">
+                {t("Закрыть")}
+              </Button>
+            </DialogPrimitive.Close>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
