@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   callLists,
+  clientLanguage,
   emailList,
   normalizePhone,
   phoneList,
@@ -50,7 +51,7 @@ describe("контакты", () => {
       { id: "3", email: "не почта", phone: null, phone2: null },
       { id: "4", email: null, phone: null, phone2: null },
     ]);
-    expect(list).toEqual(["anna@example.com"]);
+    expect(list).toEqual([{ value: "anna@example.com", lang: null }]);
   });
   test("телефоны — оба номера, международный вид, без повторов", () => {
     expect(normalizePhone("555 12 34 56")).toBe("+995555123456");
@@ -61,13 +62,54 @@ describe("контакты", () => {
       { id: "1", email: null, phone: "+995555123456", phone2: "555 12 34 56" },
       { id: "2", email: null, phone: null, phone2: "+995599000000" },
     ]);
-    expect(list).toEqual(["+995555123456", "+995599000000"]);
+    expect(list.map((c) => c.value)).toEqual(["+995555123456", "+995599000000"]);
   });
   test("телефоны клиента через запятую", () => {
     expect(phonesOf({ phone: "+995555123456", phone2: "+995599000000" })).toBe(
       "+995555123456, +995599000000",
     );
     expect(phonesOf({ phone: "+995555123456", phone2: "555123456" })).toBe("+995555123456");
+  });
+});
+
+describe("язык клиента", () => {
+  const L = (app: string | null, device: string | null, signup: string | null = null) =>
+    clientLanguage({ app, device, signup });
+  test("выбранный в приложении русский или грузинский — он", () => {
+    expect(L("ru", "en-US")).toBe("ru");
+    expect(L("ka", "ru-RU")).toBe("ka");
+  });
+  test("английский по умолчанию — смотрим язык входа, потом телефона", () => {
+    expect(L("en", "ru-RU")).toBe("ru");
+    expect(L("en", "en-GB", "ka")).toBe("ka");
+    expect(L("en", "ka-GE")).toBe("ka");
+    expect(L("en", "en-US")).toBe("en");
+    expect(L("en", "de-DE")).toBe("en");
+  });
+  test("не открывал приложение — по языку входа, иначе неизвестен", () => {
+    expect(L(null, null, "ru")).toBe("ru");
+    expect(L(null, null, "en")).toBe("en");
+    expect(L(null, null, null)).toBeNull();
+    expect(clientLanguage(undefined)).toBeNull();
+  });
+  test("в списке рассылки — язык карточки, у общего номера — известный", () => {
+    const list = phoneList(
+      [
+        { id: "1", email: null, phone: "+995555123456", phone2: null },
+        { id: "2", email: null, phone: "555 12 34 56", phone2: "+995599000000" },
+      ],
+      { "2": { app: "ka", device: null, signup: null } },
+    );
+    expect(list).toEqual([
+      { value: "+995555123456", lang: "ka" },
+      { value: "+995599000000", lang: "ka" },
+    ]);
+  });
+  test("в прозвоне — подпись языка", () => {
+    const { call } = callLists([row({ client: "a" })], club, TODAY, {
+      a: { app: "ru", device: null, signup: null },
+    });
+    expect(call[0].lang).toBe("Русский");
   });
 });
 

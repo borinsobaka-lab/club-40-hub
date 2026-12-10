@@ -38,14 +38,79 @@ export type ContactClientRow = {
 
 const text = (v: string | null | undefined) => (v ?? "").trim();
 
-/** Почты без повторов: нижний регистр, без пробелов, только похожие на адрес. */
-export function emailList(clients: ContactClientRow[]): string[] {
-  const seen = new Set<string>();
+// ── Язык клиента ─────────────────────────────────────────────────────────
+
+export type Lang = "ru" | "ka" | "en";
+export const LANG_LABEL: Record<Lang, string> = {
+  ru: "Русский",
+  ka: "Грузинский",
+  en: "Английский",
+};
+export const LANG_UNKNOWN = "Язык неизвестен";
+
+/** Ответ RPC client_languages: что знает о языке приложение. */
+export type LanguageInfo = {
+  app: string | null;
+  device: string | null;
+  signup: string | null;
+};
+export type LanguageMap = Record<string, LanguageInfo | undefined>;
+
+const asLang = (v: string | null | undefined): Lang | null => {
+  const code = text(v).toLowerCase().slice(0, 2);
+  return code === "ru" || code === "ka" || code === "en" ? code : null;
+};
+
+/**
+ * Язык клиента. У приложения английский по умолчанию, поэтому «en» — ещё не
+ * выбор: сначала выбранный русский или грузинский (в приложении, затем на
+ * экране входа), потом язык телефона, и только потом английский. Клиент
+ * приложение не открывал — null (неизвестен).
+ */
+export function clientLanguage(info: LanguageInfo | null | undefined): Lang | null {
+  if (!info) return null;
+  const app = asLang(info.app);
+  const signup = asLang(info.signup);
+  const device = asLang(info.device);
+  if (app === "ru" || app === "ka") return app;
+  if (signup === "ru" || signup === "ka") return signup;
+  if (device) return device;
+  if (app || signup) return "en";
+  return null;
+}
+
+export const langLabel = (l: Lang | null) => (l ? LANG_LABEL[l] : "");
+
+/** Контакт для рассылки с языком клиента (null — неизвестен). */
+export type Contact = { value: string; lang: Lang | null };
+
+function collect(
+  clients: ContactClientRow[],
+  values: (c: ContactClientRow) => (string | null)[],
+  langs: LanguageMap,
+): Contact[] {
+  const seen = new Map<string, Lang | null>();
   for (const c of clients) {
-    const e = text(c.email).toLowerCase().replace(/\s+/g, "");
-    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) seen.add(e);
+    const lang = clientLanguage(langs[c.id]);
+    for (const v of values(c)) {
+      if (!v) continue;
+      // Один адрес у двух карточек — берём известный язык.
+      if (!seen.has(v) || (seen.get(v) == null && lang)) seen.set(v, lang);
+    }
   }
-  return [...seen].sort();
+  return [...seen]
+    .map(([value, lang]) => ({ value, lang }))
+    .sort((a, b) => a.value.localeCompare(b.value));
+}
+
+const emailOf = (v: string | null | undefined) => {
+  const e = text(v).toLowerCase().replace(/\s+/g, "");
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e : null;
+};
+
+/** Почты без повторов: нижний регистр, без пробелов, только похожие на адрес. */
+export function emailList(clients: ContactClientRow[], langs: LanguageMap = {}): Contact[] {
+  return collect(clients, (c) => [emailOf(c.email)], langs);
 }
 
 /**
@@ -63,14 +128,8 @@ export function normalizePhone(raw: string | null | undefined): string | null {
 }
 
 /** Телефоны без повторов: оба номера карточки, международный вид. */
-export function phoneList(clients: ContactClientRow[]): string[] {
-  const seen = new Set<string>();
-  for (const c of clients)
-    for (const p of [c.phone, c.phone2]) {
-      const n = normalizePhone(p);
-      if (n) seen.add(n);
-    }
-  return [...seen].sort();
+export function phoneList(clients: ContactClientRow[], langs: LanguageMap = {}): Contact[] {
+  return collect(clients, (c) => [normalizePhone(c.phone), normalizePhone(c.phone2)], langs);
 }
 
 /** Телефоны клиента через запятую (без повторов). */
@@ -134,6 +193,8 @@ export type CallLine = {
   /** Что закончится раньше: «Занятия» / «Срок». */
   endsFirst: string;
   lastVisit: string | null;
+  /** Язык клиента — «Русский»…, пусто — неизвестен. */
+  lang: string;
   /** Другие действующие абонементы клиента. */
   other: string;
 };
@@ -148,6 +209,7 @@ export type LapsedLine = {
   daysAgo: number | null;
   how: string;
   lastVisit: string | null;
+  lang: string;
 };
 
 export type RenewedLine = {
@@ -233,6 +295,7 @@ export function callLists(
   rows: CallMembershipRow[],
   clubName: (studioId: string) => string,
   today: string,
+  langs: LanguageMap = {},
 ): CallLists {
   const byClient = new Map<string, CallMembershipRow[]>();
   for (const r of rows) {
@@ -252,6 +315,7 @@ export function callLists(
       client: clientName(c),
       phones: phonesOf(c),
       lastVisit: day(c.last_visit_date),
+      lang: langLabel(clientLanguage(langs[c.id])),
     };
     const status = (m: CallMembershipRow) => effectiveStatus(m, today);
     const live = list.filter((m) => LIVE.has(status(m)));
