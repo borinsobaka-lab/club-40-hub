@@ -4,7 +4,6 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronUp } from "lucide-react";
 import { Notebook, Settings } from "@/components/nav-icons";
 import { AppRail } from "@/components/app-rail";
-import { SnowDrifts } from "@/components/rail-winter";
 import {
   ACADEMY_ITEMS,
   ANALYTICS_DATA_ITEMS,
@@ -488,9 +487,7 @@ export function AppSidebar() {
                   <SidebarGroupLabel asChild>
                     <CollapsibleTrigger className="group/label h-7 w-full cursor-pointer gap-2 text-[13px] text-white/50 hover:text-white/70">
                       <span className="shrink-0">{group.label}</span>
-                      <span className="@container relative h-px flex-1 bg-white/15">
-                        <SnowDrifts />
-                      </span>
+                      <span className="h-px flex-1 bg-white/15" />
                       <ChevronUp className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-data-[state=closed]/label:rotate-180" />
                     </CollapsibleTrigger>
                   </SidebarGroupLabel>
