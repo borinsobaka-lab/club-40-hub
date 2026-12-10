@@ -1020,7 +1020,7 @@ body[data-sidebar-resizing] {
 
 /* Новогодняя рейка (components/rail-winter.tsx): снег падает сверху вниз со
    сносом вбок (--snow-drift) и покачиванием, лампочки гирлянды мерцают и
-   переливаются по кругу цветов. При «меньше движения» снег скрыт, а
+   переливаются по кругу цветов, сама гирлянда покачивается. При «меньше движения» снег скрыт, а
    лампочки остаются в исходном виде — просто горят. */
 .rail-snow {
   transform: translate3d(0, -12px, 0);
@@ -1058,15 +1058,45 @@ body[data-sidebar-resizing] {
 .rail-bulb {
   filter: drop-shadow(0 0 2px currentColor);
   animation:
-    rail-bulb-twinkle 1.6s ease-in-out infinite,
-    rail-bulb-colors 10s linear infinite;
+    rail-bulb-twinkle 2.2s ease-in-out infinite,
+    rail-bulb-colors 12s linear infinite;
+}
+
+/* Гирлянда чуть покачивается, подвешенная за верх. */
+.rail-garland {
+  transform-origin: 50% 0;
+  animation: rail-garland-sway 7s ease-in-out infinite alternate;
+}
+
+@keyframes rail-garland-sway {
+  from {
+    transform: rotate(-1.2deg);
+  }
+  to {
+    transform: rotate(1.2deg);
+  }
+}
+
+/* Искорка на сугробе в меню (SnowDrifts). */
+.snow-sparkle {
+  animation: snow-sparkle 2.6s ease-in-out infinite;
+}
+
+@keyframes snow-sparkle {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.1;
+  }
 }
 
 @keyframes rail-bulb-twinkle {
   0%,
   100% {
     opacity: 1;
-    filter: drop-shadow(0 0 2.5px currentColor) brightness(1.15);
+    filter: drop-shadow(0 0 3.5px currentColor) brightness(1.2);
   }
   50% {
     opacity: 0.35;
