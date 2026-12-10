@@ -109,16 +109,11 @@ export function InstagramNoticePlate() {
       <DialogPrimitive.Trigger asChild>
         <button
           type="button"
-          className="flex w-full items-center gap-3 rounded-2xl bg-orange-400/15 px-3.5 py-3 text-left ring-1 ring-orange-300/40 transition"
+          className="flex w-full items-center gap-3 rounded-2xl bg-orange-400/15 px-3.5 py-2.5 text-left ring-1 ring-orange-300/40 transition"
         >
           <InfoCircle className="h-5 w-5 shrink-0 text-orange-300" weight="Bold" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-semibold leading-tight text-orange-100">
-              {t("Instagram временно недоступен")}
-            </span>
-            <span className="mt-0.5 block text-[12px] leading-tight text-orange-100/70">
-              {t("Пишите нам в WhatsApp, Telegram или Messenger")}
-            </span>
+          <span className="min-w-0 flex-1 text-[14px] font-semibold leading-tight text-orange-100">
+            {t("Instagram временно недоступен")}
           </span>
           <AltArrowRight className="h-4 w-4 shrink-0 text-orange-200/80" weight="Bold" />
         </button>

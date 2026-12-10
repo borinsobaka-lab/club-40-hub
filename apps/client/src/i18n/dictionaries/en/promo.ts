@@ -34,7 +34,6 @@ const dict: Dictionary = {
   "Скидка на абонементы до 45%": "Up to 45% off memberships",
   "Только 10–12 декабря": "December 10–12 only",
   "Instagram временно недоступен": "Instagram is temporarily unavailable",
-  "Пишите нам в WhatsApp, Telegram или Messenger": "Message us on WhatsApp, Telegram or Messenger",
   "Как с нами связаться": "How to reach us",
 };
 
