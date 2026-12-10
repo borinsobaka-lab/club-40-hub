@@ -168,25 +168,25 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
               скидка». Ход — переменная --p (0…1) из onScroll. */}
           <div
             ref={heroRef}
-            className="promo-hero sticky z-10 overflow-hidden px-5 pb-7 pt-6 text-center text-white"
+            className="promo-hero sticky z-10 overflow-hidden px-5 pb-5 pt-4 text-center text-white"
             style={{ top: 0 }}
           >
             <Snowfall />
             <div className="promo-hero-full relative">
-              <div className="promo-gift mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] bg-white/15 ring-1 ring-white/25">
-                <Gift className="h-9 w-9" weight="BoldDuotone" />
+              <div className="promo-gift mx-auto flex h-12 w-12 items-center justify-center rounded-[17px] bg-white/15 ring-1 ring-white/25">
+                <Gift className="h-7 w-7" weight="BoldDuotone" />
               </div>
-              <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] font-semibold text-primary">
+              <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] font-semibold text-primary">
                 <CalendarMinimalistic className="h-4 w-4" weight="Bold" />
                 {t("Только 3 дня · 10–12 декабря")}
               </span>
-              <div className="mt-3 text-[15px] font-medium text-white/85">
+              <div className="mt-2 text-[15px] font-medium text-white/85">
                 {t("Скидки на все абонементы")}
               </div>
-              <div className="text-[64px] font-black leading-none tracking-tight tabular-nums">
+              <div className="text-[56px] font-black leading-none tracking-tight tabular-nums">
                 {t("до 45%")}
               </div>
-              <div className="mt-2 text-[15px] text-white/85">{t("Экономия до 600 ₾")}</div>
+              <div className="mt-1.5 text-[15px] text-white/85">{t("Экономия до 600 ₾")}</div>
             </div>
             <div
               className="promo-hero-mini pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-3 px-5 text-left"
@@ -204,9 +204,9 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
           </div>
 
           <div className="space-y-4 p-5 pb-4">
-            <div>
-              <DialogPrimitive.Title className="text-[22px] font-semibold leading-tight">
-                {t("Новогодний подарок от Lady Stretch 🎄")}
+            <div className="text-center">
+              <DialogPrimitive.Title className="text-[26px] font-semibold leading-tight [text-wrap:balance]">
+                {t("Новогодний подарок от Lady Stretch 🎁")}
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="mt-2 text-[15px] leading-snug text-muted-foreground">
                 {t(

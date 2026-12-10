@@ -13,7 +13,7 @@ const dict: Dictionary = {
   "Скидки на все абонементы": "Discounts on all memberships",
   "до 45%": "up to 45%",
   "Экономия до 600 ₾": "Save up to 600 ₾",
-  "Новогодний подарок от Lady Stretch 🎄": "A New Year gift from Lady Stretch 🎄",
+  "Новогодний подарок от Lady Stretch 🎁": "A New Year gift from Lady Stretch 🎁",
   "Идеальный момент продлить абонемент по специальной цене, чтобы не терять прогресс и продолжать занятия в любимой студии.":
     "The perfect moment to renew your membership at a special price, keep your progress and continue training at your favourite studio.",
   "Уже есть абонемент? Продлите выгодно": "Already have a membership? Renew for less",
