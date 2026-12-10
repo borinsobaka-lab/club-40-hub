@@ -47,6 +47,7 @@ import { useInstalledDisplay } from "@/hooks/use-pwa-install";
 import { usePushSync } from "@/hooks/use-push-sync";
 import { useAppActivity } from "@/hooks/use-app-activity";
 import { NpsSurveyHost } from "@/components/nps-survey";
+import { NewYearPromoHost } from "@/components/new-year-promo";
 import { buttonVariants } from "@/components/ui/button";
 import { I18nProvider, getTranslator, loadDictionary, useLocalize, useT } from "@/i18n";
 import { getRequestLocale } from "@/i18n/request-locale";
@@ -663,6 +664,8 @@ function AppShell() {
         {!showAppLoading && <BottomNav />}
         {/* NPS-опрос модальным окном — на главной, когда база его назначила. */}
         {!showAppLoading && session && <NpsSurveyHost />}
+        {/* Новогодняя акция — окно со снегом (components/new-year-promo.tsx). */}
+        {!showAppLoading && session && <NewYearPromoHost />}
       </div>
     </div>
   );

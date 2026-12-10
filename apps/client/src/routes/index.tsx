@@ -33,6 +33,7 @@ import { useFormatStudios, useViewedStudioId } from "@/hooks/use-viewed-studio";
 import { useNotifications } from "@/lib/notifications";
 import { PushBanner } from "@/components/push-prompt";
 import { OverduePaymentBanner } from "@/components/overdue-payment-banner";
+import { NewYearPromoStrip } from "@/components/new-year-promo";
 import { APP_BRAND, IS_PACKAGES } from "@/lib/terms";
 import { isDiagnostic, packEntryToDrawerData, type PackEntry } from "@/formats/packages/entries";
 import { PackWorkoutCard } from "@/formats/packages/workout-card";
@@ -301,6 +302,11 @@ function HomePage() {
           {/* Зимой — лёгкий снег за шапкой главной (2026-12-07): -z-10 —
               позади аватарки, новостей и плашек, поверх тёмной подложки. */}
           {snow && <Snowfall className="-z-10" />}
+          {/* Новогодняя акция (2026-12-10): после закрытия окна — полоска во
+              всю ширину над профилем, нажатие снова открывает окно. */}
+          <div className="-mt-2">
+            <NewYearPromoStrip />
+          </div>
           {/* Header */}
           <div className="px-4 flex items-center justify-between">
             <Link

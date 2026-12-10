@@ -5,6 +5,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import type { NpsSurvey } from "@/lib/nps";
 import { npsSurveyQuery } from "@/lib/nps-data";
+import { promoHoldsScreen, usePromoState } from "@/lib/new-year-promo";
 
 // Окно — отдельным чанком: оно нужно редко, а этот компонент — в каркасе.
 const NpsSurveyDialog = lazy(() => import("@/components/nps-survey-dialog"));
@@ -30,12 +31,14 @@ export function NpsSurveyHost() {
   const options = npsSurveyQuery(userId);
   const { data: survey } = useQuery({ ...options, enabled: options.enabled && onHome });
   const [active, setActive] = useState<NpsSurvey | null>(null);
+  // Окно новогодней акции открыто или вот-вот откроется — опрос ждёт.
+  const promoHold = promoHoldsScreen(usePromoState());
 
   useEffect(() => {
-    if (!onHome || !survey || active) return;
+    if (!onHome || !survey || active || promoHold) return;
     const timer = window.setTimeout(() => setActive(survey), SHOW_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [onHome, survey, active]);
+  }, [onHome, survey, active, promoHold]);
 
   // Другой клиент вошёл на этом телефоне — чужой опрос не показываем.
   useEffect(() => {

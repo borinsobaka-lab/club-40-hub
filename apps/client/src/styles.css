@@ -1257,3 +1257,57 @@ html body [data-sonner-toast][data-type="warning"] {
     display: none;
   }
 }
+
+/* Новогодняя акция (components/new-year-promo.tsx, 2026-12-10): ночное небо
+   с огоньком бренда в обложке окна и полоска акции над профилем на главной. */
+.promo-hero {
+  background:
+    radial-gradient(
+      120% 80% at 50% 110%,
+      color-mix(in srgb, var(--primary) 85%, transparent) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 50% at 85% 0%,
+      color-mix(in srgb, var(--primary) 45%, transparent) 0%,
+      transparent 70%
+    ),
+    linear-gradient(180deg, #1d1b2e 0%, #2a2140 55%, #3a2348 100%);
+}
+.promo-strip {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--primary) 80%, #6d28d9) 0%,
+    var(--primary) 50%,
+    color-mix(in srgb, var(--primary) 75%, #f43f5e) 100%
+  );
+  box-shadow: 0 6px 20px -8px var(--primary);
+}
+/* Подарок в обложке слегка покачивается. */
+.promo-gift {
+  animation: promo-gift-wiggle 2.4s ease-in-out infinite;
+}
+@keyframes promo-gift-wiggle {
+  0%,
+  70%,
+  100% {
+    rotate: 0deg;
+  }
+  76% {
+    rotate: -8deg;
+  }
+  82% {
+    rotate: 7deg;
+  }
+  88% {
+    rotate: -4deg;
+  }
+  94% {
+    rotate: 2deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-gift {
+    animation: none;
+  }
+}
