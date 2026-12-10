@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isWinterSeason, seededRandom } from "./winter-season";
+import { edgeGutter, isWinterSeason, seededRandom } from "./winter-season";
 
 describe("isWinterSeason", () => {
   test("декабрь и первые две недели января", () => {
@@ -22,4 +22,9 @@ test("seededRandom — повторяемо и в [0, 1)", () => {
     expect(x).toBe(b());
     expect(x >= 0 && x < 1).toBe(true);
   }
+});
+
+test("edgeGutter — шире только в сезон", () => {
+  expect(edgeGutter(new Date(2026, 11, 20))).toBe("2.75rem");
+  expect(edgeGutter(new Date(2026, 6, 1))).toBe("0.375rem");
 });

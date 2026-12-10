@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { PanelLeft, RefreshCw } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { RailVersion } from "@/components/rail-version";
+import { edgeGutter } from "@/lib/winter-season";
 import {
   Table,
   TableBody,
@@ -412,7 +413,10 @@ export function RailSkeleton({ items }: { items: number }) {
  */
 export function AppShellSkeleton() {
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-canvas md:bg-sidebar md:py-1.5 md:pr-1.5">
+    <div
+      className="flex h-dvh w-full overflow-hidden bg-canvas md:bg-sidebar md:py-1.5 md:pr-(--edge-gutter)"
+      style={{ "--edge-gutter": edgeGutter(new Date()) } as CSSProperties}
+    >
       <div className="hidden w-[calc(var(--rail-width)+12rem)] shrink-0 md:flex">
         <div className="flex w-(--rail-width) shrink-0 flex-col border-r border-white/10 bg-rail px-1 py-4">
           <div className="my-auto flex w-full flex-col gap-1">
