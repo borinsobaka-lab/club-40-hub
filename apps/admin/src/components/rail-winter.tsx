@@ -1,5 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react";
-import { isWinterSeason, seededRandom } from "@/lib/winter-season";
+import type { CSSProperties } from "react";
+import { useWinterSeason } from "@/hooks/use-winter-season";
+import { makeFlakes, type Flake } from "@/lib/winter-season";
 
 /**
  * Новогоднее оформление рейки разделов (AppRail): лёгкий снег по всей высоте
@@ -10,56 +11,25 @@ import { isWinterSeason, seededRandom } from "@/lib/winter-season";
  * снега нет, огоньки горят ровно, гирлянда не качается. Анимации —
  * `.rail-snow*` / `.rail-bulb` / `.rail-garland` в styles.css.
  */
-function useWinterSeason() {
-  const [season, setSeason] = useState(false);
-  useEffect(() => setSeason(isWinterSeason(new Date())), []);
-  return season;
-}
 
 export function RailWinter() {
   const season = useWinterSeason();
   if (!season) return null;
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-      <Snow />
+      <WinterSnow flakes={FLAKES} />
       <Garland />
     </div>
   );
 }
 
-type Flake = {
-  left: number;
-  size: number;
-  duration: number;
-  delay: number;
-  drift: number;
-  sway: number;
-  opacity: number;
-  star: boolean;
-};
+const FLAKES = makeFlakes(40, 22, 24);
 
-const FLAKES: Flake[] = (() => {
-  const rnd = seededRandom(40);
-  return Array.from({ length: 22 }, () => {
-    const star = rnd() < 0.25;
-    return {
-      left: rnd() * 100,
-      size: star ? 7 + rnd() * 4 : 2 + rnd() * 2.5,
-      duration: 17 + rnd() * 13,
-      // Отрицательная задержка: снег уже идёт, а не начинается сверху разом.
-      delay: -rnd() * 30,
-      drift: (rnd() - 0.5) * 24,
-      sway: 3 + rnd() * 3.5,
-      opacity: 0.35 + rnd() * 0.45,
-      star,
-    };
-  });
-})();
-
-function Snow() {
+/** Падающий снег во весь родительский блок (он — relative и overflow-hidden). */
+export function WinterSnow({ flakes }: { flakes: Flake[] }) {
   return (
     <div className="absolute inset-0 motion-reduce:hidden">
-      {FLAKES.map((f, i) => (
+      {flakes.map((f, i) => (
         <span
           key={i}
           className="rail-snow absolute top-0"

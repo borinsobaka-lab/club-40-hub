@@ -1107,3 +1107,18 @@ body[data-sidebar-resizing] {
     color: #f763fc;
   }
 }
+
+/* Игрушка на еловой ветке у правого края (components/edge-winter.tsx)
+   покачивается на нитке; точку подвеса задаёт transform-origin в разметке. */
+.winter-bauble {
+  animation: winter-bauble-swing 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes winter-bauble-swing {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
