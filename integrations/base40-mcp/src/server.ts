@@ -57,6 +57,13 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
+/**
+ * form-action: куда может уйти форма, в том числе по перенаправлению —
+ * после кода форма ведёт 302 в Claude, и с одним 'self' браузер молча
+ * останавливался. Задаёт makeHandler из разрешённых адресов возврата.
+ */
+let formAction = "'self'";
+
 function html(body: string, status = 200) {
   return new Response(body, {
     status,
@@ -64,7 +71,7 @@ function html(body: string, status = 200) {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
       "x-frame-options": "DENY",
-      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}; frame-ancestors 'none'`,
       "referrer-policy": "no-referrer",
     },
   });
@@ -113,6 +120,11 @@ export function makeHandler(d: Deps) {
   const { cfg, store, auth, dir } = d;
   const limits = new RateLimit();
   const resourceUrl = `${cfg.publicUrl}/mcp`;
+  formAction = [
+    "'self'",
+    ...cfg.redirectHosts.map((h) => `https://${h}`),
+    ...(cfg.allowLocalhostRedirects ? ["http://localhost:*", "http://127.0.0.1:*", "https://localhost:*"] : []),
+  ].join(" ");
   const adminCache = new Map<string, { ok: boolean; until: number }>();
 
   async function stillSuperadmin(userId: string) {

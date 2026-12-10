@@ -232,4 +232,12 @@ describe("OAuth и MCP", () => {
     expect(res.status).toBe(400);
     expect(await res.text()).toContain("Страница входа устарела");
   });
+
+  test("CSP страницы входа пускает форму в Claude (302 после кода)", async () => {
+    const clientId = await registerClient(t.call);
+    const q = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256" });
+    const res = await t.call(`/authorize?${q}`);
+    const csp = res.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain(`form-action 'self' ${new URL(REDIRECT).origin}`);
+  });
 });
