@@ -1,30 +1,13 @@
 import { useEffect, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useRouterState } from "@tanstack/react-router";
-import { AltArrowRight, CalendarMinimalistic, Gift, InfoCircle, Phone } from "@solar-icons/react";
+import { AltArrowRight, CalendarMinimalistic, Gift } from "@solar-icons/react";
 
 import { Snowfall } from "@/components/snowfall";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { useClubSettings } from "@/hooks/use-club-settings";
+import { InstagramNoticeText, StudioContactButtons } from "@/components/instagram-notice";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
-import {
-  MessengerIcon,
-  STUDIO_WHATSAPP_URL,
-  TelegramIcon,
-  WhatsAppIcon,
-} from "@/formats/packages/studio-contacts";
-import {
-  closePromo,
-  isWhatsAppUrl,
-  openPromo,
-  usePromoState,
-  whatsAppWithText,
-} from "@/lib/new-year-promo";
-import { cn } from "@/lib/utils";
-
-/** Telegram и Facebook Messenger Lady Stretch — одни на сеть. */
-const TELEGRAM_URL = "https://t.me/ls_saburtalo";
-const MESSENGER_URL = "https://m.me/61550881054749";
+import { closePromo, openPromo, usePromoState } from "@/lib/new-year-promo";
 
 /** Через сколько после открытия главной показать окно: экран успевает отрисоваться. */
 const SHOW_DELAY_MS = 1200;
@@ -117,37 +100,6 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
       ro?.disconnect();
     };
   }, [open]);
-  // Кнопки — смотримой студии, как «Написать» и «Позвонить» на главной.
-  const club = useClubSettings();
-  const greeting = t("Здравствуйте! Хочу абонемент по новогодней акции 🎁");
-  const whatsapp = whatsAppWithText(
-    isWhatsAppUrl(club.write_url) ? club.write_url : STUDIO_WHATSAPP_URL,
-    greeting,
-  );
-
-  const contacts = [
-    {
-      key: "wa",
-      label: t("Написать в WhatsApp"),
-      href: whatsapp,
-      Icon: WhatsAppIcon,
-      color: "bg-[#25D366]",
-    },
-    {
-      key: "tg",
-      label: t("Написать в Telegram"),
-      href: TELEGRAM_URL,
-      Icon: TelegramIcon,
-      color: "bg-[#2AABEE]",
-    },
-    {
-      key: "fb",
-      label: t("Написать в Messenger"),
-      href: MESSENGER_URL,
-      Icon: MessengerIcon,
-      color: "bg-[#0A7CFF]",
-    },
-  ];
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && closePromo()}>
@@ -228,15 +180,7 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
               />
             </ul>
 
-            <div className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-amber-950 ring-1 ring-amber-200">
-              <InfoCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" weight="Bold" />
-              <p className="text-[14px] leading-snug">
-                <span className="font-semibold">{t("Instagram временно недоступен.")}</span>{" "}
-                {t(
-                  "Нам поставили ограничение на отправку сообщений — свяжитесь с нами в Telegram, WhatsApp или Facebook Messenger.",
-                )}
-              </p>
-            </div>
+            <InstagramNoticeText />
 
             <div className="text-center">
               <div className="text-[17px] font-semibold">
@@ -247,29 +191,9 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
               </div>
             </div>
 
-            <div className="space-y-2">
-              {contacts.map(({ key, label, href, Icon, color }) => (
-                <a
-                  key={key}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(buttonVariants(), "w-full text-white hover:opacity-90", color)}
-                >
-                  <Icon className="h-5 w-5" />
-                  {label}
-                </a>
-              ))}
-              {club.call_url && (
-                <a
-                  href={club.call_url}
-                  className={cn(buttonVariants({ variant: "secondary" }), "w-full")}
-                >
-                  <Phone className="h-5 w-5" weight="Bold" />
-                  {t("Позвонить в студию")}
-                </a>
-              )}
-            </div>
+            <StudioContactButtons
+              whatsappText={t("Здравствуйте! Хочу абонемент по новогодней акции 🎁")}
+            />
 
             <p className="text-center text-[12px] text-muted-foreground">
               {t("Цены акции действуют до конца дня 12 декабря.")}
@@ -279,7 +203,7 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
               2026-12-10: крестик сверху закрывали машинально, не читая). */}
           <div className="border-t border-border px-5 pb-5 pt-4">
             <DialogPrimitive.Close asChild>
-              <Button variant="secondary" className="w-full">
+              <Button className="w-full bg-zinc-200 text-zinc-900 hover:bg-zinc-300">
                 {t("Закрыть")}
               </Button>
             </DialogPrimitive.Close>

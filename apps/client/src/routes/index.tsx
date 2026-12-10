@@ -34,6 +34,7 @@ import { useNotifications } from "@/lib/notifications";
 import { PushBanner } from "@/components/push-prompt";
 import { OverduePaymentBanner } from "@/components/overdue-payment-banner";
 import { NewYearPromoStrip } from "@/components/new-year-promo";
+import { InstagramNoticePlate } from "@/components/instagram-notice";
 import { APP_BRAND, IS_PACKAGES } from "@/lib/terms";
 import { isDiagnostic, packEntryToDrawerData, type PackEntry } from "@/formats/packages/entries";
 import { PackWorkoutCard } from "@/formats/packages/workout-card";
@@ -459,6 +460,13 @@ function HomePage() {
               </div>
             </div>
           </section>
+
+          {/* Instagram ограничен (2026-12-10) — плашка с окном «как связаться». */}
+          {IS_PACKAGES && (
+            <section className="px-4 my-3">
+              <InstagramNoticePlate />
+            </section>
+          )}
 
           {IS_PACKAGES && (
             <section className="px-4 my-3">
