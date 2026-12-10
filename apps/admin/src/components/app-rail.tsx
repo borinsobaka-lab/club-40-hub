@@ -16,6 +16,7 @@ import { useUnreadConversations } from "@/lib/crm/data";
 import { cn } from "@/lib/utils";
 import { RailSkeleton } from "@/components/skeletons";
 import { RailAccount } from "@/components/rail-account";
+import { RailWinter } from "@/components/rail-winter";
 import { CountBadge } from "@/components/ui/status-chip";
 
 function RailItem({
@@ -191,22 +192,29 @@ export function AppRail({
         ))
     );
 
+  // Обёртка — под новогодний слой (снег и гирлянда): он стоит поверх рейки и
+  // не прокручивается вместе с разделами.
   return (
-    <nav
-      aria-label="Разделы"
-      className="sidebar-scroll flex w-(--rail-width) shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-rail px-1 py-4"
-    >
-      {/*
+    <div className="relative flex w-(--rail-width) shrink-0 flex-col">
+      <nav
+        aria-label="Разделы"
+        className="sidebar-scroll flex min-h-0 w-full flex-1 flex-col overflow-y-auto border-r border-white/10 bg-rail px-1 py-4"
+      >
+        {/*
         Рабочие разделы стоят по центру высоты. my-auto, а не
         justify-center: когда разделов станет больше высоты экрана,
         justify-center обрезал бы верхние без возможности прокрутить к ним.
       */}
-      <div className="my-auto flex w-full flex-col items-center gap-1">{renderGroup(SECTIONS)}</div>
-      {/* Внизу: «Управление» и в самом низу — кто вошёл (аватарка, по нажатию — выход). */}
-      <div className="flex w-full flex-col items-center gap-1 border-t border-white/10 pt-2">
-        {renderGroup(ADMIN_SECTIONS)}
-        <RailAccount />
-      </div>
-    </nav>
+        <div className="my-auto flex w-full flex-col items-center gap-1">
+          {renderGroup(SECTIONS)}
+        </div>
+        {/* Внизу: «Управление» и в самом низу — кто вошёл (аватарка, по нажатию — выход). */}
+        <div className="flex w-full flex-col items-center gap-1 border-t border-white/10 pt-2">
+          {renderGroup(ADMIN_SECTIONS)}
+          <RailAccount />
+        </div>
+      </nav>
+      <RailWinter />
+    </div>
   );
 }
