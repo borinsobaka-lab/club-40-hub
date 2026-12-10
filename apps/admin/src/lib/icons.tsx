@@ -115,6 +115,7 @@ import {
   Paperclip as PaperclipArt,
   Pencil as PencilArt,
   Phone as PhoneArt,
+  PhoneCall as PhoneCallArt,
   Play as PlayArt,
   Plus as PlusArt,
   QrCode as QrCodeArt,
@@ -267,6 +268,7 @@ export const PanelLeft = icon(PanelLeftArt, "PanelLeft");
 export const Paperclip = icon(PaperclipArt, "Paperclip");
 export const Pencil = icon(PencilArt, "Pencil");
 export const Phone = icon(PhoneArt, "Phone");
+export const PhoneCall = icon(PhoneCallArt, "PhoneCall");
 export const Play = icon(PlayArt, "Play");
 export const Plus = icon(PlusArt, "Plus");
 export const QrCode = icon(QrCodeArt, "QrCode");

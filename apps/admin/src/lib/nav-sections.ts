@@ -454,9 +454,10 @@ export const ACCESS_ITEMS: NavItem[] = [
   { title: "Импорт переноса", url: "/import-carryover", icon: HandShake },
 ];
 export const STUDIOS_ITEMS: NavItem[] = [{ title: "Настройки", url: "/studios", icon: Widget3 }];
-// Выгрузки в Excel (2026-11-15) — владельцу клуба: в файлах личные данные клиентов.
+// Выгрузки в Excel (2026-11-15; с 2026-12-10 — и прозвон, почты, телефоны) —
+// владельцу клуба: в файлах личные данные клиентов.
 export const EXPORT_ITEMS: NavItem[] = [
-  { title: "Абонементы клиентов", url: "/export", icon: DownloadMinimalistic },
+  { title: "Выгрузки в Excel", url: "/export", icon: DownloadMinimalistic },
 ];
 export const MANAGE_GROUPS: NavGroup[] = [
   {
