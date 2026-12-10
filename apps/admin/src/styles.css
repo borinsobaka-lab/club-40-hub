@@ -1017,3 +1017,78 @@ body[data-sidebar-resizing] {
     corner-shape: squircle;
   }
 }
+
+/* Новогодняя рейка (components/rail-winter.tsx): снег падает сверху вниз со
+   сносом вбок (--snow-drift) и покачиванием, лампочки гирлянды мерцают и
+   переливаются по кругу цветов. При «меньше движения» снег скрыт, а
+   лампочки остаются в исходном виде — просто горят. */
+.rail-snow {
+  transform: translate3d(0, -12px, 0);
+  animation-name: rail-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes rail-snow-fall {
+  from {
+    transform: translate3d(0, -12px, 0);
+  }
+  to {
+    transform: translate3d(var(--snow-drift, 0px), calc(100vh + 12px), 0);
+  }
+}
+
+.rail-snow-sway {
+  animation-name: rail-snow-sway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+@keyframes rail-snow-sway {
+  from {
+    transform: translateX(-3px);
+  }
+  to {
+    transform: translateX(3px);
+  }
+}
+
+.rail-bulb {
+  filter: drop-shadow(0 0 2px currentColor);
+  animation:
+    rail-bulb-twinkle 1.6s ease-in-out infinite,
+    rail-bulb-colors 10s linear infinite;
+}
+
+@keyframes rail-bulb-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 2.5px currentColor) brightness(1.15);
+  }
+  50% {
+    opacity: 0.35;
+    filter: drop-shadow(0 0 0 currentColor) brightness(0.8);
+  }
+}
+
+@keyframes rail-bulb-colors {
+  0%,
+  100% {
+    color: #ff4d6d;
+  }
+  20% {
+    color: #ffd166;
+  }
+  40% {
+    color: #06d6a0;
+  }
+  60% {
+    color: #4cc9f0;
+  }
+  80% {
+    color: #f763fc;
+  }
+}
