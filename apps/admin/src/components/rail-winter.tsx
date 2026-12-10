@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { isWinterSeason, seededRandom } from "@/lib/winter-season";
 
 /**
@@ -8,9 +8,7 @@ import { isWinterSeason, seededRandom } from "@/lib/winter-season";
  * его не рисует, гидратация не расходится. Слой не ловит нажатия
  * (pointer-events-none) и скрыт от экранных дикторов. При «меньше движения»
  * снега нет, огоньки горят ровно, гирлянда не качается. Анимации —
- * `.rail-snow*` / `.rail-bulb` / `.rail-garland` / `.snow-sparkle` в
- * styles.css. Здесь же — сугробы на линиях заголовков блоков меню
- * (`SnowDrifts`).
+ * `.rail-snow*` / `.rail-bulb` / `.rail-garland` в styles.css.
  */
 function useWinterSeason() {
   const [season, setSeason] = useState(false);
@@ -180,60 +178,5 @@ function Garland() {
         </g>
       ))}
     </svg>
-  );
-}
-
-// Сугробы на линии заголовка блока меню: шапка снега лежит на линии.
-// Линия — контейнер (@container), поэтому на короткой линии сугробов нет,
-// на средней — один, на длинной — два.
-const DRIFT_BIG =
-  "M0 9 C3 9 4 5.5 8 5 C11 4.6 12 2 17 1.8 C22 1.6 24 4 27 4.4 C31 4.8 33 3 36 3.6 C39 4.2 40 8 44 9 Z";
-const DRIFT_SMALL = "M0 7 C3 7 4 3.2 8 3 C11 2.8 12 1 15 1.2 C19 1.4 20 5 24 7 Z";
-
-export function SnowDrifts() {
-  const season = useWinterSeason();
-  const gradient = useId();
-  if (!season) return null;
-  const fill = `url(#${CSS.escape(gradient)})`;
-  return (
-    <span aria-hidden className="pointer-events-none absolute inset-0">
-      <svg width="0" height="0" className="absolute">
-        <defs>
-          <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset="1" stopColor="#c9dbe9" />
-          </linearGradient>
-        </defs>
-      </svg>
-      <svg
-        viewBox="0 0 44 9"
-        className="absolute right-[14%] bottom-0 hidden h-[9px] w-[44px] translate-y-[1px] @min-[64px]:block"
-      >
-        <path d={DRIFT_BIG} fill={fill} opacity={0.8} />
-        <circle className="snow-sparkle" cx={17} cy={3} r={0.6} fill="white" />
-        <circle
-          className="snow-sparkle"
-          cx={34}
-          cy={4.8}
-          r={0.5}
-          fill="white"
-          style={{ animationDelay: "-1.3s" }}
-        />
-      </svg>
-      <svg
-        viewBox="0 0 24 7"
-        className="absolute bottom-0 left-[12%] hidden h-[7px] w-[24px] translate-y-[1px] @min-[130px]:block"
-      >
-        <path d={DRIFT_SMALL} fill={fill} opacity={0.75} />
-        <circle
-          className="snow-sparkle"
-          cx={14}
-          cy={2.2}
-          r={0.5}
-          fill="white"
-          style={{ animationDelay: "-0.7s" }}
-        />
-      </svg>
-    </span>
   );
 }

@@ -1077,21 +1077,6 @@ body[data-sidebar-resizing] {
   }
 }
 
-/* Искорка на сугробе в меню (SnowDrifts). */
-.snow-sparkle {
-  animation: snow-sparkle 2.6s ease-in-out infinite;
-}
-
-@keyframes snow-sparkle {
-  0%,
-  100% {
-    opacity: 0.9;
-  }
-  50% {
-    opacity: 0.1;
-  }
-}
-
 @keyframes rail-bulb-twinkle {
   0%,
   100% {
