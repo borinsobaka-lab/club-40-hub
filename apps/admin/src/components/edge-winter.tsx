@@ -7,7 +7,8 @@ import { makeFlakes, seededRandom, WINTER_GUTTER } from "@/lib/winter-season";
  * в сезон каркас (`_authenticated/route.tsx`) отодвигает белую панель от
  * правого края на `WINTER_GUTTER` (`lib/winter-season.ts`), а в освободившейся тёмной полосе висят
  * еловые ветки с игрушками и идёт снег. Только с md (на телефоне панель во
- * весь экран), не ловит нажатия, скрыта от экранных дикторов. Ветки и
+ * весь экран), не ловит нажатия, скрыта от экранных дикторов. Ветки —
+ * пучками по 2–3, растут от края вверх. Ветки и
  * игрушки — SVG, рисуются кодом: стебель — кривая, хвоя — штрихи вдоль неё.
  */
 export function EdgeWinter() {
@@ -19,10 +20,10 @@ export function EdgeWinter() {
       className="pointer-events-none absolute inset-y-0 right-0 z-20 hidden overflow-hidden md:block"
       style={{ width: WINTER_GUTTER }}
     >
-      {/* Верхний угол — пушистая ветка с двумя игрушками и вторая за ней. */}
-      <Branch className="absolute -top-1 right-0" variant={0} />
-      <Branch className="absolute top-[38%] right-0" variant={1} />
-      <Branch className="absolute top-[72%] right-0" variant={2} />
+      {/* Пучки по 2–3 ветки, направленные вверх: сверху, посередине, снизу. */}
+      <Branch top="2%" variant={0} />
+      <Branch top="40%" variant={1} />
+      <Branch top="72%" variant={2} />
       <WinterSnow flakes={EDGE_FLAKES} />
     </div>
   );
@@ -65,58 +66,87 @@ type BranchDef = {
   baubles: { stem: number; t: number; drop: number; color: string; r: number }[];
 };
 
-// Координаты — во viewBox 44 × height: x = 44 — правый край экрана.
+// Пучки веток: две-три ветки растут из одной точки у правого края снизу и
+// расходятся веером вверх-влево. Координаты — во viewBox 44 × height:
+// x = 44 — правый край экрана.
 const BRANCHES: BranchDef[] = [
   {
-    height: 110,
+    height: 92,
     stems: [
       [
-        { x: 46, y: 2 },
-        { x: 30, y: 30 },
-        { x: 8, y: 66 },
+        { x: 47, y: 88 },
+        { x: 30, y: 74 },
+        { x: 5, y: 50 },
       ],
       [
-        { x: 46, y: 30 },
-        { x: 34, y: 58 },
-        { x: 20, y: 98 },
+        { x: 47, y: 88 },
+        { x: 32, y: 58 },
+        { x: 13, y: 20 },
+      ],
+      [
+        { x: 47, y: 88 },
+        { x: 40, y: 50 },
+        { x: 31, y: 6 },
       ],
     ],
     baubles: [
-      { stem: 0, t: 0.62, drop: 10, color: "#e63946", r: 4.8 },
-      { stem: 1, t: 0.7, drop: 7, color: "#f4b942", r: 4.2 },
+      { stem: 0, t: 0.55, drop: 9, color: "#e63946", r: 4.6 },
+      { stem: 2, t: 0.6, drop: 8, color: "#f4b942", r: 4 },
     ],
   },
   {
-    height: 70,
+    height: 72,
     stems: [
       [
-        { x: 46, y: 6 },
-        { x: 28, y: 14 },
-        { x: 10, y: 46 },
+        { x: 47, y: 68 },
+        { x: 28, y: 58 },
+        { x: 6, y: 32 },
+      ],
+      [
+        { x: 47, y: 68 },
+        { x: 38, y: 40 },
+        { x: 20, y: 6 },
       ],
     ],
-    baubles: [{ stem: 0, t: 0.55, drop: 9, color: "#4cc9f0", r: 4 }],
+    baubles: [{ stem: 0, t: 0.6, drop: 8, color: "#4cc9f0", r: 4 }],
   },
   {
-    height: 70,
+    height: 92,
     stems: [
       [
-        { x: 46, y: 4 },
-        { x: 26, y: 20 },
-        { x: 14, y: 52 },
+        { x: 47, y: 88 },
+        { x: 26, y: 80 },
+        { x: 4, y: 58 },
+      ],
+      [
+        { x: 47, y: 88 },
+        { x: 30, y: 62 },
+        { x: 16, y: 24 },
+      ],
+      [
+        { x: 47, y: 88 },
+        { x: 42, y: 54 },
+        { x: 36, y: 10 },
       ],
     ],
-    baubles: [{ stem: 0, t: 0.62, drop: 8, color: "#f763fc", r: 4 }],
+    baubles: [
+      { stem: 1, t: 0.55, drop: 8, color: "#f763fc", r: 4 },
+      { stem: 0, t: 0.62, drop: 7, color: "#06d6a0", r: 3.6 },
+    ],
   },
 ];
 
-function Branch({ className, variant }: { className: string; variant: number }) {
+function Branch({ top, variant }: { top: string; variant: number }) {
   const def = BRANCHES[variant];
   return (
     <svg
       viewBox={`0 0 44 ${def.height}`}
-      className={className}
-      style={{ width: WINTER_GUTTER, height: `calc(${WINTER_GUTTER} * ${def.height / 44})` }}
+      className="absolute right-0"
+      style={{
+        top,
+        width: WINTER_GUTTER,
+        height: `calc(${WINTER_GUTTER} * ${def.height / 44})`,
+      }}
       fill="none"
     >
       {def.stems.map((stem, s) => {
