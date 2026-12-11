@@ -2,7 +2,7 @@ import { SQL } from "bun";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { scrubText } from "../src/scrub";
-import { parsePeriod, ToolInputError, TOOLS } from "../src/tools";
+import { parsePeriod, pgArray, ToolInputError, TOOLS } from "../src/tools";
 
 // Инструменты на настоящей схеме под ролью mcp_reader. Нужна база с полной
 // схемой (как для тестов db/):
@@ -113,4 +113,11 @@ describe.skipIf(!url)("инструменты на базе (роль mcp_reader
       if (!(e instanceof Rollback)) throw e;
     }
   });
+});
+
+test("pgArray — литерал массива Postgres", () => {
+  expect(pgArray(null)).toBeNull();
+  expect(pgArray([])).toBe("{}");
+  expect(pgArray(["a", "b"])).toBe('{"a","b"}');
+  expect(pgArray(['x"y', "a\\b"])).toBe('{"x\\"y","a\\\\b"}');
 });

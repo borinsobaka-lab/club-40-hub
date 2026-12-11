@@ -57,6 +57,17 @@ export function parsePeriod(args: Json, defaultDays = 30): Period {
   return { from, to };
 }
 
+/**
+ * Список → литерал массива Postgres ('{"a","b"}', null — null). Bun.SQL в
+ * разных версиях передаёт JS-массив по-разному (1.4.3 — строкой «a,b»,
+ * и «::uuid[]» падал с malformed array literal), поэтому массивы — всегда
+ * так, явным литералом.
+ */
+export function pgArray(list: readonly string[] | null | undefined): string | null {
+  if (list == null) return null;
+  return `{${list.map((v) => `"${String(v).replace(/["\\]/g, (c) => `\\${c}`)}"`).join(",")}}`;
+}
+
 export async function resolveStudios(sql: SQL, args: Json): Promise<string[]> {
   const raw = args.studio_ids;
   const all = (await sql`select id from mcp.studios order by name`) as { id: string }[];
@@ -136,16 +147,16 @@ async function membershipSales(sql: SQL, args: Json) {
     const data = await one(sql`
       with s as (
         select * from mcp.sales
-         where studio_id = any (${ids}::uuid[]) and sold_at between ${from}::date and ${to}::date
+         where studio_id = any (${pgArray(ids)}::uuid[]) and sold_at between ${from}::date and ${to}::date
            and membership_kind is distinct from 'carryover'
       ),
       p as (
         select * from mcp.sale_payments
-         where studio_id = any (${ids}::uuid[]) and paid and paid_on between ${from}::date and ${to}::date
+         where studio_id = any (${pgArray(ids)}::uuid[]) and paid and paid_on between ${from}::date and ${to}::date
       ),
       d as (
         select * from mcp.sale_payments
-         where studio_id = any (${ids}::uuid[]) and not paid and not written_off
+         where studio_id = any (${pgArray(ids)}::uuid[]) and not paid and not written_off
       )
       select jsonb_build_object(
         'sold', (select jsonb_build_object(
@@ -182,7 +193,7 @@ async function membershipSales(sql: SQL, args: Json) {
                    'total_unpaid', coalesce(sum(amount), 0),
                    'sales_with_debt', count(distinct sale_id)) from d),
         'refunds_in_period', (select jsonb_build_object('count', count(*), 'amount', coalesce(sum(amount), 0))
-                   from mcp.refunds where studio_id = any (${ids}::uuid[])
+                   from mcp.refunds where studio_id = any (${pgArray(ids)}::uuid[])
                     and refunded_on between ${from}::date and ${to}::date)
       ) as j`);
     return { period: { from, to }, studio_ids: ids, ...(data as Json) };
@@ -197,7 +208,7 @@ async function membershipSales(sql: SQL, args: Json) {
                personal_left, installments_count, paid_amount, unpaid_amount, overdue_amount,
                refunded_amount, payment_state, next_due_date, transferred
           from mcp.sales
-         where studio_id = any (${ids}::uuid[]) and sold_at between ${from}::date and ${to}::date
+         where studio_id = any (${pgArray(ids)}::uuid[]) and sold_at between ${from}::date and ${to}::date
       )
       select jsonb_build_object('total', (select count(*) from s),
         'rows', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from (
@@ -211,7 +222,7 @@ async function membershipSales(sql: SQL, args: Json) {
         select sale_id, installment_id, studio_id, client_id, membership_name, membership_kind,
                due_date, paid_on, amount, method, seller_name
           from mcp.sale_payments
-         where studio_id = any (${ids}::uuid[]) and paid and paid_on between ${from}::date and ${to}::date
+         where studio_id = any (${pgArray(ids)}::uuid[]) and paid and paid_on between ${from}::date and ${to}::date
       )
       select jsonb_build_object('total', (select count(*) from p),
         'amount', (select coalesce(sum(amount), 0) from p),
@@ -225,7 +236,7 @@ async function membershipSales(sql: SQL, args: Json) {
       select sale_id, installment_id, studio_id, client_id, membership_name, due_date, amount,
              due_date < ${today}::date as overdue
         from mcp.sale_payments
-       where studio_id = any (${ids}::uuid[]) and not paid and not written_off
+       where studio_id = any (${pgArray(ids)}::uuid[]) and not paid and not written_off
          and due_date between ${from}::date and ${to}::date
     )
     select jsonb_build_object('total', (select count(*) from d),
@@ -250,8 +261,8 @@ async function schedule(sql: SQL, args: Json) {
     with e as (
       select *, booked + attended + no_show as taken
         from mcp.schedule_entries
-       where studio_id = any (${ids}::uuid[]) and local_date between ${from}::date and ${to}::date
-         and kind = any (${kinds}::text[])
+       where studio_id = any (${pgArray(ids)}::uuid[]) and local_date between ${from}::date and ${to}::date
+         and kind = any (${pgArray(kinds)}::text[])
     ),
     live as (select * from e where not cancelled)
     select jsonb_build_object(
@@ -305,8 +316,8 @@ async function bookings(sql: SQL, args: Json) {
                status, booked_at, booked_by_kind, cancelled_at, cancelled_by_kind,
                cancelled_lead_minutes, no_show_excused, charged_membership_kind
           from mcp.bookings
-         where studio_id = any (${ids}::uuid[]) and local_date between ${from}::date and ${to}::date
-           and (${statuses}::text[] is null or status = any (${statuses}::text[]))
+         where studio_id = any (${pgArray(ids)}::uuid[]) and local_date between ${from}::date and ${to}::date
+           and (${pgArray(statuses)}::text[] is null or status = any (${pgArray(statuses)}::text[]))
       )
       select jsonb_build_object('total', (select count(*) from b),
         'rows', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from (
@@ -316,8 +327,8 @@ async function bookings(sql: SQL, args: Json) {
   const data = await one(sql`
     with b as (
       select * from mcp.bookings
-       where studio_id = any (${ids}::uuid[]) and local_date between ${from}::date and ${to}::date
-         and (${statuses}::text[] is null or status = any (${statuses}::text[]))
+       where studio_id = any (${pgArray(ids)}::uuid[]) and local_date between ${from}::date and ${to}::date
+         and (${pgArray(statuses)}::text[] is null or status = any (${pgArray(statuses)}::text[]))
     )
     select jsonb_build_object(
       'total', (select count(*) from b),
@@ -357,7 +368,7 @@ async function clientsStats(sql: SQL, args: Json) {
   const before = addDays(from, -1);
   const today = tbilisiToday();
   const data = await one(sql`
-    with c as (select * from mcp.clients where studio_id = any (${ids}::uuid[])),
+    with c as (select * from mcp.clients where studio_id = any (${pgArray(ids)}::uuid[])),
     cm as (
       select * from mcp.client_memberships
        where membership_kind is distinct from 'trial' and status not in ('cancelled', 'refunded')
@@ -433,7 +444,7 @@ async function cash(sql: SQL, args: Json) {
   const limit = intArg(args, "limit", 100, 1, 500);
   const offset = intArg(args, "offset", 0, 0, 1_000_000);
   const data = await one(sql`
-    with o as (select * from mcp.cash_operations where studio_id = any (${ids}::uuid[])),
+    with o as (select * from mcp.cash_operations where studio_id = any (${pgArray(ids)}::uuid[])),
     p as (select * from o where occurred_on between ${from}::date and ${to}::date)
     select jsonb_build_object(
       'studios', (select coalesce(jsonb_agg(jsonb_build_object(
@@ -451,7 +462,7 @@ async function cash(sql: SQL, args: Json) {
                      filter (where occurred_on <= ${to}::date) bal_to,
                    sum(case when kind = 'income' then amount else -amount end) bal_now
               from o group by 1) q on q.studio_id = s.id
-         where s.id = any (${ids}::uuid[])),
+         where s.id = any (${pgArray(ids)}::uuid[])),
       'totals', (select jsonb_build_object(
           'income', coalesce(sum(amount) filter (where kind = 'income'), 0),
           'expense', coalesce(sum(amount) filter (where kind = 'expense'), 0),
@@ -499,14 +510,14 @@ async function feedback(sql: SQL, args: Json) {
   const items = (await sql`
     select kind, id, studio_id, created_on, score, mood, topic, status, source, survey_type,
            trainer_id, client_id, text, resolution
-      from mcp.feedback_items(${ids}::uuid[], ${from}::date, ${to}::date, ${kinds}::text[], ${limit})`) as FeedbackItem[];
+      from mcp.feedback_items(${pgArray(ids)}::uuid[], ${from}::date, ${to}::date, ${pgArray(kinds)}::text[], ${limit})`) as FeedbackItem[];
   // Второй проход в сервере — на случай, если шаблон базы что-то пропустил.
   for (const it of items) {
     it.text = scrubText(it.text);
     it.resolution = scrubText(it.resolution);
   }
   const summary = await one(sql`
-    with n as (select * from mcp.nps where studio_id = any (${ids}::uuid[])
+    with n as (select * from mcp.nps where studio_id = any (${pgArray(ids)}::uuid[])
                 and created_on between ${from}::date and ${to}::date)
     select jsonb_build_object(
       'nps', (select jsonb_build_object('answers', count(*),
@@ -576,7 +587,7 @@ async function catalog(sql: SQL, args: Json) {
   if (sections.includes("studios"))
     out.studios = await one(sql`
       select coalesce(jsonb_agg(to_jsonb(s) order by s.name), '[]') as j from mcp.studios s
-       where s.id = any (${ids}::uuid[])`);
+       where s.id = any (${pgArray(ids)}::uuid[])`);
   if (sections.includes("workouts"))
     out.workouts = await one(sql`
       select coalesce(jsonb_agg(to_jsonb(w) order by w.name), '[]') as j from mcp.workouts w
@@ -590,7 +601,7 @@ async function catalog(sql: SQL, args: Json) {
   if (sections.includes("staff"))
     out.staff = await one(sql`
       select coalesce(jsonb_agg(to_jsonb(t) order by t.full_name), '[]') as j from mcp.staff t
-       where t.studio_ids && ${ids}::uuid[] or cardinality(t.studio_ids) = 0`);
+       where t.studio_ids && ${pgArray(ids)}::uuid[] or cardinality(t.studio_ids) = 0`);
   return out;
 }
 
@@ -606,10 +617,10 @@ async function analytics(sql: SQL, args: Json) {
   const days = daysBetween(period.from, period.to) + 1;
   const prev = { from: addDays(period.from, -days), to: addDays(period.from, -1) };
   const run = async (section: string, p: Period) => {
-    if (section === "sales") return one(sql`select mcp.analytics_sales(${ids}::uuid[], ${p.from}::date, ${p.to}::date) as j`);
-    if (section === "clients") return one(sql`select mcp.analytics_clients(${ids}::uuid[], ${p.from}::date, ${p.to}::date) as j`);
-    if (section === "classes") return one(sql`select mcp.analytics_classes(${ids}::uuid[], ${p.from}::date, ${p.to}::date) as j`);
-    return one(sql`select mcp.analytics_marketing(${ids}::uuid[], ${p.from}::date, ${p.to}::date) as j`);
+    if (section === "sales") return one(sql`select mcp.analytics_sales(${pgArray(ids)}::uuid[], ${p.from}::date, ${p.to}::date) as j`);
+    if (section === "clients") return one(sql`select mcp.analytics_clients(${pgArray(ids)}::uuid[], ${p.from}::date, ${p.to}::date) as j`);
+    if (section === "classes") return one(sql`select mcp.analytics_classes(${pgArray(ids)}::uuid[], ${p.from}::date, ${p.to}::date) as j`);
+    return one(sql`select mcp.analytics_marketing(${pgArray(ids)}::uuid[], ${p.from}::date, ${p.to}::date) as j`);
   };
   const out: Json = {
     period,
