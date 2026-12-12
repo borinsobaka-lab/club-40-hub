@@ -55,7 +55,7 @@ export function NewYearPromoStrip() {
           {t("Новогодняя акция: скидки до 45%")}
         </span>
         <span className="block text-[12px] text-white/85">
-          {t("Только 10–12 декабря — узнать подробнее")}
+          {t("Продлили до 13 декабря — узнать подробнее")}
         </span>
       </span>
       <AltArrowRight className="relative h-5 w-5 shrink-0" weight="Bold" />
@@ -130,7 +130,7 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
               </div>
               <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] font-semibold text-primary">
                 <CalendarMinimalistic className="h-4 w-4" weight="Bold" />
-                {t("Только 3 дня · 10–12 декабря")}
+                {t("Акцию продлили · до 13 декабря")}
               </span>
               <div className="mt-2 text-[15px] font-medium text-white/85">
                 {t("Скидки на все абонементы")}
@@ -150,7 +150,7 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
               </div>
               <div className="min-w-0 leading-tight">
                 <div className="text-[15px] font-bold">{t("Скидка на абонементы до 45%")}</div>
-                <div className="text-[13px] text-white/80">{t("Только 10–12 декабря")}</div>
+                <div className="text-[13px] text-white/80">{t("Продлили до 13 декабря")}</div>
               </div>
             </div>
           </div>
@@ -168,6 +168,12 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
             </div>
 
             <ul className="space-y-2.5 rounded-2xl bg-muted p-4">
+              <PromoPoint
+                title={t("Акция продлена до 13 декабря")}
+                text={t(
+                  "Не все успели оформить абонемент — поэтому проводим акцию ещё и в воскресенье.",
+                )}
+              />
               <PromoPoint
                 title={t("Уже есть абонемент? Продлите выгодно")}
                 text={t(
@@ -196,7 +202,7 @@ function NewYearPromoDialog({ open }: { open: boolean }) {
             />
 
             <p className="text-center text-[12px] text-muted-foreground">
-              {t("Цены акции действуют до конца дня 12 декабря.")}
+              {t("Цены акции действуют до конца дня 13 декабря.")}
             </p>
           </div>
           {/* Закрыть — только внизу, после разделителя (решение владельца
