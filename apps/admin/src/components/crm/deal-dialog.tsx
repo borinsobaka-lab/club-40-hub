@@ -563,6 +563,7 @@ function RightPane({
         <ChatThread
           key={conversation.id}
           conversationId={conversation.id}
+          channelKind={account?.kind}
           contactName={deal.contact?.name}
           studioName={studioName}
           disabledReason={replyBlock(account, conversation.last_inbound_at)}

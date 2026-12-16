@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, FileText, Loader2, Paperclip, Send, X } from "lucide-react";
+import { FileText, Loader2, Paperclip, Send, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
   sendCrmMessage,
   useMessages,
 } from "@/lib/crm/data";
+import { messageDelivery, type DeliveryView } from "@/lib/crm/delivery";
 import { dayLabel, fileSize, fillTemplate } from "@/lib/crm/logic";
 import type { CrmAttachment, CrmMessage } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
@@ -29,12 +30,15 @@ const MAX_FILE = 20 * 1024 * 1024;
  */
 export function ChatThread({
   conversationId,
+  channelKind,
   contactName,
   studioName,
   disabledReason,
   disabledAction,
 }: {
   conversationId: string;
+  /** Вид канала аккаунта: от него — что значат галочки и причины ошибок. */
+  channelKind?: string | null;
   contactName?: string | null;
   studioName?: string | null;
   /** Почему ответить нельзя (аккаунт отключён) — вместо поля ввода. */
@@ -85,7 +89,7 @@ export function ChatThread({
                 {header && (
                   <div className="my-2 text-center text-xs text-muted-foreground">{day}</div>
                 )}
-                <Bubble message={m} />
+                <Bubble message={m} channelKind={channelKind ?? ""} />
               </div>
             );
           })
@@ -107,19 +111,20 @@ export function ChatThread({
   );
 }
 
-function Bubble({ message: m }: { message: CrmMessage }) {
+function Bubble({ message: m, channelKind }: { message: CrmMessage; channelKind: string }) {
   const out = m.direction === "out";
   const time = new Date(m.created_at).toLocaleTimeString("ru-RU", {
     hour: "2-digit",
     minute: "2-digit",
   });
+  const delivery = out ? messageDelivery(channelKind, m.status, m.error) : null;
   return (
     <div className={cn("flex", out ? "justify-end" : "justify-start")}>
       <div
         className={cn(
           "max-w-[80%] rounded-2xl px-3 py-1.5 text-sm",
           out ? "rounded-br-sm bg-sky-100 text-sky-950" : "rounded-bl-sm bg-muted",
-          m.status === "failed" && "bg-destructive/10",
+          m.status === "failed" && "bg-destructive/10 ring-1 ring-destructive/30",
         )}
       >
         {m.attachments.map((a, i) => (
@@ -132,20 +137,106 @@ function Bubble({ message: m }: { message: CrmMessage }) {
             out && "justify-end",
           )}
         >
-          {m.status === "failed" && (
-            <span
-              className="inline-flex items-center gap-1 text-destructive"
-              title={m.error ?? undefined}
-            >
-              <AlertTriangle className="size-3" />
-              не отправлено
-            </span>
-          )}
           {out && <span>{m.auto ? "автоматически" : (m.sent_by_name ?? "")}</span>}
           <span>{time}</span>
+          {delivery && <DeliveryMark view={delivery} />}
         </div>
+        {delivery?.reason && (
+          <p className="mt-0.5 text-right text-[11px] text-destructive">
+            Не доставлено: {delivery.reason.title}
+          </p>
+        )}
       </div>
     </div>
+  );
+}
+
+/** Галочки как в мессенджерах: одна серая — отправлено, две серые — доставлено, две зелёные — прочитано. */
+function Ticks({ double, className }: { double: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 18 12"
+      className={cn("h-3 w-[18px]", className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={double ? "M1 6.5 4.5 10 11 2.5" : "M4 6.5 7.5 10 14 2.5"} />
+      {double && <path d="M8.5 9.2 9.3 10 15.8 2.5" />}
+    </svg>
+  );
+}
+
+const MARK_CLASS: Record<DeliveryView["icon"], string> = {
+  sent: "text-slate-400",
+  delivered: "text-slate-400",
+  read: "text-emerald-500",
+  failed: "text-destructive",
+};
+
+/**
+ * Статус исходящего: значок и карточка по наведению (на телефоне — по
+ * касанию) — что значит статус в этом канале, у «Не доставлено» — причина.
+ */
+function DeliveryMark({ view }: { view: DeliveryView }) {
+  const [open, setOpen] = useState(false);
+  const r = view.reason;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={r ? `Не доставлено: ${r.title}` : view.label}
+          className={cn("inline-flex items-center rounded-sm outline-none", MARK_CLASS[view.icon])}
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={() => setOpen(false)}
+        >
+          {view.icon === "failed" ? (
+            <svg
+              viewBox="0 0 14 14"
+              className="size-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d="M3 3l8 8M11 3l-8 8" />
+            </svg>
+          ) : (
+            <Ticks double={view.icon !== "sent"} />
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="end"
+        className="w-72 p-3 text-xs"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+      >
+        <p className={cn("flex items-center gap-1.5 font-medium text-sm", MARK_CLASS[view.icon])}>
+          {view.label}
+        </p>
+        {r ? (
+          <>
+            <p className="mt-1 font-medium text-foreground">{r.title}</p>
+            {r.detail && <p className="mt-1 text-muted-foreground">{r.detail}</p>}
+            {r.raw && (
+              <p className="mt-2 break-words border-t pt-2 font-mono text-[11px] text-muted-foreground">
+                Ответ канала: {r.raw}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="mt-1 text-muted-foreground">{view.hint}</p>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -204,7 +295,9 @@ function Composer({
     if (sending || (!body.trim() && !file)) return;
     setSending(true);
     try {
-      await sendCrmMessage(conversationId, body.trim(), file);
+      const { failed } = await sendCrmMessage(conversationId, body.trim(), file);
+      // Не доставлено — сообщение уже в переписке с красным крестиком и причиной.
+      if (failed) toast.error(`Не доставлено: ${failed}`);
       setBody("");
       setFile(null);
       await qc.invalidateQueries({ queryKey: [CRM_KEY, "messages", conversationId] });

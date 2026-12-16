@@ -226,6 +226,7 @@ function CrmInboxPage() {
               <ChatThread
                 key={selected.id}
                 conversationId={selected.id}
+                channelKind={account?.kind}
                 contactName={selected.contact?.name}
                 studioName={studios.find((s) => s.id === selected.studio_id)?.name}
                 disabledReason={replyBlock(account, selected.last_inbound_at)}

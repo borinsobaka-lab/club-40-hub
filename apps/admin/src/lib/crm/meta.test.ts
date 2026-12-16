@@ -156,8 +156,122 @@ describe("вебхук Meta: разбор", () => {
     });
   });
 
+  test("Messenger: доставлено и прочитано; Instagram: прочитано по mid", () => {
+    const fb = parseMetaWebhook({
+      object: "page",
+      entry: [
+        {
+          id: "PAGE",
+          messaging: [
+            {
+              sender: { id: "PSID" },
+              recipient: { id: "PAGE" },
+              delivery: { mids: ["mid.1"], watermark: 1458668856253 },
+            },
+            {
+              sender: { id: "PSID" },
+              recipient: { id: "PAGE" },
+              timestamp: 1458668856463,
+              read: { watermark: 1458668856253 },
+            },
+          ],
+        },
+      ],
+    });
+    expect(fb.messages).toEqual([]);
+    expect(fb.receipts).toEqual([
+      {
+        kind: "facebook",
+        accountExternalId: "PAGE",
+        chatId: "PSID",
+        status: "delivered",
+        mids: ["mid.1"],
+        watermark: 1458668856253,
+      },
+      {
+        kind: "facebook",
+        accountExternalId: "PAGE",
+        chatId: "PSID",
+        status: "read",
+        mids: [],
+        watermark: 1458668856253,
+      },
+    ]);
+    const ig = parseMetaWebhook({
+      object: "instagram",
+      entry: [
+        {
+          id: "IG",
+          messaging: [
+            {
+              sender: { id: "IGSID" },
+              recipient: { id: "IG" },
+              timestamp: 1,
+              read: { mid: "aWdf" },
+            },
+          ],
+        },
+      ],
+    });
+    expect(ig.receipts).toEqual([
+      {
+        kind: "instagram",
+        accountExternalId: "IG",
+        chatId: "IGSID",
+        status: "read",
+        mids: ["aWdf"],
+        watermark: null,
+      },
+    ]);
+  });
+
+  test("WhatsApp: причина недоставки с подробностями", () => {
+    const { statuses } = parseMetaWebhook({
+      object: "whatsapp_business_account",
+      entry: [
+        {
+          changes: [
+            {
+              field: "messages",
+              value: {
+                metadata: { phone_number_id: "PN1" },
+                statuses: [
+                  {
+                    id: "wamid.X",
+                    status: "failed",
+                    errors: [
+                      {
+                        code: 131026,
+                        message: "Message undeliverable",
+                        error_data: { details: "Receiver is incapable of receiving this message" },
+                      },
+                    ],
+                  },
+                  { id: "wamid.Y", status: "failed" },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(statuses).toEqual([
+      {
+        externalId: "wamid.X",
+        status: "failed",
+        error: "131026: Message undeliverable. Receiver is incapable of receiving this message",
+      },
+      { externalId: "wamid.Y", status: "failed", error: "Сообщение не доставлено" },
+    ]);
+  });
+
   test("мусор не роняет разбор", () => {
-    expect(parseMetaWebhook(null)).toEqual({ messages: [], statuses: [], templates: [] });
+    expect(parseMetaWebhook(null)).toEqual({
+      messages: [],
+      statuses: [],
+      receipts: [],
+      templates: [],
+    });
     expect(
       parseMetaWebhook({ object: "page", entry: [{ id: "P", messaging: "x" }] }).messages,
     ).toEqual([]);

@@ -38,7 +38,7 @@ Tailwind 4 + shadcn/radix. Пакетный менеджер — bun.
   «Аналитика» — города, недели, прогноз, точка 0, продажи, пробные, рейтинг
   `lib/analytics/logic.test.ts`, разбор выгрузок `lib/analytics/import.test.ts`; «Академия» — подписи,
   проверка вопроса, сроки и напоминания `lib/academy/logic.test.ts`; CRM —
-  этапы, фильтр, задачи, события `lib/crm/logic.test.ts`, скорость ответа, сценарии, воронка `lib/crm/growth.test.ts`, заявки с форм и ссылки `lib/crm/leads.test.ts`, разбор обновления Telegram `lib/crm/telegram.test.ts`, вебхука Meta `lib/crm/meta.test.ts`;
+  этапы, фильтр, задачи, события `lib/crm/logic.test.ts`, скорость ответа, сценарии, воронка `lib/crm/growth.test.ts`, заявки с форм и ссылки `lib/crm/leads.test.ts`, разбор обновления Telegram `lib/crm/telegram.test.ts`, вебхука Meta `lib/crm/meta.test.ts`, статусы доставки и причины ошибок каналов `lib/crm/delivery.test.ts`;
   Kate — инструменты,
   права, история и промпт `lib/assistant/*.test.ts`).
 - `bun run version:bump` — повысить версию админки (`ADMIN_VERSION` в
@@ -970,6 +970,25 @@ kb`. Доступ — ролями «Пользователей и ролей» 
   /api/crm/tg-start` (`startTelegramChat`: право CRM и клуб аккаунта — от
   имени сотрудника; человека находит сервис, предел новых чатов в сутки —
   у него). Удаление аккаунта — выход из Telegram на сервисе.
+  **Статус доставки сообщений (2026-12-16)**: у исходящего в переписке —
+  одна серая галочка «Отправлено», две серые «Доставлено», две зелёные
+  «Прочитано», красный крестик «Не доставлено» (`DeliveryMark` в
+  `chat.tsx`; `ChatThread` получает `channelKind` аккаунта). По наведению
+  (на телефоне — касанию) — что значит статус в этом канале, у «Не
+  доставлено» — причина, что делать и ответ канала как есть. Перевод
+  ответа канала — `lib/crm/delivery.ts` (+ тест): коды WhatsApp Cloud API,
+  код/подкод Messenger и Instagram (`MetaError.subcode`), тексты Bot API,
+  ошибки MTProto; незнакомый код — ответ канала как есть.
+  `crm_messages.error` хранит сам ответ («131026: …», «10/2018278: …»),
+  перевод — при показе. Откуда статусы: WhatsApp — `statuses` вебхука;
+  Messenger — `message_deliveries` / `message_reads` (mids и watermark),
+  Instagram — `messaging_seen` (только прочтение, `applyReceipt`); личный
+  Telegram — событие `read` сервиса (`tgUserRead`, по `max_id`);
+  Telegram-бот — только «Отправлено» (о прочтении боту не сообщают).
+  Не ушло при отправке (сотрудник, автоматизация, шаблон WhatsApp, «Написать
+  в Telegram») — сообщение всё равно пишется в переписку со статусом
+  `failed` (`recordFailed`), `/api/crm/send` отвечает `failed` с причиной
+  (тост), поле ввода очищается.
   **Скорость ответа и уведомления (2026-11-19)**: норматив, эскалация и
   рабочие часы — «Настройки» → «Каналы и заявки», `ReplySlaPanel`
   (`components/crm/growth-settings.tsx`, `crmSettingsQuery`). «ждёт N мин» —

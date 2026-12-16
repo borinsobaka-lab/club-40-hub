@@ -9,8 +9,15 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getSupabaseAdmin } from "@/integrations/supabase/client.server";
+import { deliveryReasonText, formatChannelError } from "./delivery";
 import { renderWaTemplate, toWaTemplate, waBodyProblem, waPhone, waVarCount } from "./logic";
-import { needsHumanAgentTag, parseMetaWebhook, type MetaIncoming, type MetaKind } from "./meta";
+import {
+  needsHumanAgentTag,
+  parseMetaWebhook,
+  type MetaIncoming,
+  type MetaKind,
+  type MetaReceipt,
+} from "./meta";
 import {
   fetchUrl,
   messagingProfile,
@@ -68,34 +75,55 @@ async function loadSecret(accountId: string): Promise<Secret | null> {
   return (data as Secret | null) ?? null;
 }
 
-function channelError(e: unknown): string {
-  if (e instanceof TelegramError) {
-    if (e.code === 401) return "Telegram не принял токен бота — проверьте его в @BotFather";
-    if (e.code === 403) return "Человек заблокировал бота — написать ему нельзя";
-    return `Telegram: ${e.message}`;
-  }
-  if (e instanceof MetaError) {
-    if (e.code === 131047 || e.code === 10 || /outside of allowed window/i.test(e.message))
-      return "Прошло больше 24 часов с последнего сообщения клиента — ответить можно, когда он напишет снова";
-    if (e.code === 190)
-      return "Meta не приняла токен — он отозван или истёк, подключите аккаунт заново";
-    if (e.code === 132001) return "Шаблон не одобрен или удалён в Meta — обновите статусы шаблонов";
-    if (e.code === 132000 || e.code === 132012)
-      return "Meta не приняла значения переменных шаблона";
-    if (e.code === 132015 || e.code === 132016)
-      return "Meta приостановила или отключила этот шаблон";
-    if (e.code === 131026)
-      return "Сообщение не доставить: номер не в WhatsApp или клиент не принимает сообщения";
-    if (e.code === 131049)
-      return "WhatsApp не доставил рекламный шаблон этому клиенту (лимит маркетинговых сообщений) — попробуйте позже";
-    if (e.code === 131050) return "Клиент отказался от рекламных сообщений в WhatsApp";
-    if (e.code === 131048 || e.code === 130429 || e.code === 131056)
-      return "WhatsApp ограничил частоту отправки — попробуйте через несколько минут";
-    if (e.code === 200)
-      return "У токена нет права на это действие (нужно whatsapp_business_management)";
-    return `Meta: ${e.message}`;
-  }
+/** Ответ канала как есть: «код[/подкод]: текст» — его хранит crm_messages.error. */
+function rawChannelError(e: unknown): string {
+  if (e instanceof TelegramError) return formatChannelError(e.code || null, null, e.message);
+  if (e instanceof MetaError) return formatChannelError(e.code || null, e.subcode, e.message);
   return e instanceof Error ? e.message : "Ошибка канала";
+}
+
+/** Ошибка канала понятным текстом (lib/crm/delivery.ts). */
+function channelError(e: unknown, kind?: string): string {
+  const k =
+    kind ??
+    (e instanceof TelegramError ? "telegram_bot" : e instanceof MetaError ? "whatsapp" : "");
+  return deliveryReasonText(k, rawChannelError(e));
+}
+
+/**
+ * Сообщение не ушло: записать его в переписку как «Не доставлено» с ответом
+ * канала — сотрудник увидит красный крестик и причину. id — null, если и
+ * запись не удалась.
+ */
+async function recordFailed(row: {
+  conversation_id: string;
+  body: string | null;
+  error: string;
+  attachments?: Attachment[];
+  sent_by?: string | null;
+  sent_by_name?: string | null;
+  auto?: boolean;
+  template_id?: string | null;
+}): Promise<string | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("crm_messages")
+    .insert({ ...row, direction: "out", status: "failed", attachments: row.attachments ?? [] })
+    .select("id")
+    .single();
+  if (error) {
+    console.error("[crm] failed message:", error.message);
+    return null;
+  }
+  return data.id as string;
+}
+
+async function staffName(userId: string): Promise<string | null> {
+  const { data } = await getSupabaseAdmin()
+    .from("profiles")
+    .select("full_name")
+    .eq("id", userId)
+    .maybeSingle();
+  return (data?.full_name as string | null)?.trim() || null;
 }
 
 const tokenRejected = (e: unknown) =>
@@ -288,7 +316,7 @@ export async function connectMetaAccount(input: {
       await pageSubscribe(token);
     }
   } catch (e) {
-    throw new Error(channelError(e));
+    throw new Error(channelError(e, input.kind));
   }
   const row = {
     kind: input.kind,
@@ -492,7 +520,7 @@ async function ingestMeta(m: MetaIncoming): Promise<void> {
  * (повтор сообщение не задвоит).
  */
 export async function handleMetaWebhook(payload: unknown): Promise<boolean> {
-  const { messages, statuses, templates } = parseMetaWebhook(payload);
+  const { messages, statuses, receipts, templates } = parseMetaWebhook(payload);
   let ok = true;
   // События могут прийти не по порядку — раскладываем по времени.
   messages.sort((a, b) => a.message.sent_at.localeCompare(b.message.sent_at));
@@ -515,7 +543,8 @@ export async function handleMetaWebhook(payload: unknown): Promise<boolean> {
       })
       .eq("meta_id", t.metaId);
   for (const s of statuses) {
-    // «Прочитано» не откатываем к «доставлено», если статусы пришли не по порядку.
+    // Статусы приходят не по порядку: «прочитано» не откатываем к
+    // «доставлено», «не доставлено» поверх прочитанного не ставим.
     let q = admin
       .from("crm_messages")
       .update({ status: s.status, error: s.error })
@@ -523,9 +552,74 @@ export async function handleMetaWebhook(payload: unknown): Promise<boolean> {
       .eq("direction", "out");
     if (s.status === "sent") q = q.in("status", ["sent"]);
     if (s.status === "delivered") q = q.in("status", ["sent", "delivered"]);
-    await q;
+    if (s.status === "read") q = q.in("status", ["sent", "delivered", "read"]);
+    if (s.status === "failed") q = q.in("status", ["sent", "delivered", "failed"]);
+    const { error } = await q;
+    if (error) {
+      console.error("[crm] meta status:", error.message);
+      ok = false;
+    }
+  }
+  for (const r of receipts) {
+    try {
+      await applyReceipt(r);
+    } catch (e) {
+      console.error("[crm] meta receipt:", e instanceof Error ? e.message : e);
+      ok = false;
+    }
   }
   return ok;
+}
+
+/**
+ * Наше время сообщения — после ответа Meta на отправку, а watermark — время
+ * Meta; запас, чтобы сообщение у самой границы тоже попало.
+ */
+const WATERMARK_SLACK_MS = 15_000;
+
+/** Messenger и Instagram: клиент получил или прочитал наши сообщения. */
+async function applyReceipt(r: MetaReceipt): Promise<void> {
+  const admin = getSupabaseAdmin();
+  const { data: account } = await admin
+    .from("crm_channel_accounts")
+    .select("id")
+    .eq("kind", r.kind)
+    .eq("external_id", r.accountExternalId)
+    .maybeSingle();
+  if (!account) return;
+  const { data: conv } = await admin
+    .from("crm_conversations")
+    .select("id")
+    .eq("account_id", account.id)
+    .eq("external_chat_id", r.chatId)
+    .maybeSingle();
+  if (!conv) return;
+  const from = r.status === "read" ? ["sent", "delivered"] : ["sent"];
+  // Граница: watermark или время самого позднего из названных сообщений —
+  // всё отправленное раньше тоже доставлено (прочитано).
+  let until = r.watermark != null ? r.watermark + WATERMARK_SLACK_MS : null;
+  if (r.mids.length) {
+    const { data: named, error } = await admin
+      .from("crm_messages")
+      .select("created_at")
+      .eq("conversation_id", conv.id)
+      .eq("direction", "out")
+      .in("external_id", r.mids);
+    if (error) throw new Error(error.message);
+    for (const m of named ?? []) {
+      const t = new Date(m.created_at as string).getTime();
+      if (until == null || t > until) until = t;
+    }
+  }
+  if (until == null) return;
+  const { error } = await admin
+    .from("crm_messages")
+    .update({ status: r.status })
+    .eq("conversation_id", conv.id)
+    .eq("direction", "out")
+    .in("status", from)
+    .lte("created_at", new Date(until).toISOString());
+  if (error) throw new Error(error.message);
 }
 
 // Отправка --------------------------------------------------------------------
@@ -581,6 +675,14 @@ async function deliver(
   throw new Error("Отправка в этот канал пока не поддерживается");
 }
 
+const outAttachment = (out: OutFile): Attachment => ({
+  kind: attachmentKind(out.file.type),
+  path: out.path,
+  name: out.file.name,
+  mime: out.file.type || null,
+  size: out.file.size,
+});
+
 const ACCOUNT_COLUMNS =
   "id, external_chat_id, last_inbound_at, account:crm_channel_accounts(id, kind, status, external_id, waba_id)";
 
@@ -594,7 +696,7 @@ export async function sendToConversation(input: {
   conversationId: string;
   body: string;
   file: File | null;
-}): Promise<{ id: string }> {
+}): Promise<{ id: string; error?: string }> {
   const body = input.body.trim();
   if (!body && !input.file) throw new Error("Сообщение пустое");
   if (input.file && input.file.size > CRM_MAX_UPLOAD) throw new Error("Файл больше 20 МБ");
@@ -638,21 +740,28 @@ export async function sendToConversation(input: {
       (conv.last_inbound_at as string | null) ?? null,
     );
   } catch (e) {
-    if (out) await admin.storage.from(CRM_MEDIA_BUCKET).remove([out.path]);
-    const note = channelError(e);
+    const note = channelError(e, account.kind);
     if (tokenRejected(e))
       await admin
         .from("crm_channel_accounts")
         .update({ status: "error", status_note: note })
         .eq("id", account.id);
-    throw new Error(note);
+    // Не ушло — в переписку красным крестиком с причиной (файл остаётся при нём).
+    const failedId = await recordFailed({
+      conversation_id: input.conversationId,
+      body: body || null,
+      error: rawChannelError(e),
+      attachments: out ? [outAttachment(out)] : [],
+      sent_by: input.userId,
+      sent_by_name: await staffName(input.userId),
+    });
+    if (!failedId) {
+      if (out) await admin.storage.from(CRM_MEDIA_BUCKET).remove([out.path]);
+      throw new Error(note);
+    }
+    return { id: failedId, error: note };
   }
 
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("full_name")
-    .eq("id", input.userId)
-    .maybeSingle();
   const { data: msg, error: insErr } = await admin
     .from("crm_messages")
     .insert({
@@ -662,18 +771,8 @@ export async function sendToConversation(input: {
       external_id: externalId || null,
       status: "sent",
       sent_by: input.userId,
-      sent_by_name: (profile?.full_name as string | null)?.trim() || null,
-      attachments: out
-        ? [
-            {
-              kind: attachmentKind(out.file.type),
-              path: out.path,
-              name: out.file.name,
-              mime: out.file.type || null,
-              size: out.file.size,
-            },
-          ]
-        : [],
+      sent_by_name: await staffName(input.userId),
+      attachments: out ? [outAttachment(out)] : [],
     })
     .select("id")
     .single();
@@ -704,9 +803,22 @@ export async function sendAutoMessage(conversationId: string, body: string): Pro
   if (!secret) throw new Error("У аккаунта нет токена");
   let externalId: string;
   try {
-    externalId = await deliver(account, secret, conv.external_chat_id as string, body, null);
+    externalId = await deliver(
+      account,
+      secret,
+      conv.external_chat_id as string,
+      body,
+      null,
+      (conv.last_inbound_at as string | null) ?? null,
+    );
   } catch (e) {
-    throw new Error(channelError(e));
+    await recordFailed({
+      conversation_id: conversationId,
+      body,
+      error: rawChannelError(e),
+      auto: true,
+    });
+    throw new Error(channelError(e, account.kind));
   }
   const { error: insErr } = await admin.from("crm_messages").insert({
     conversation_id: conversationId,
@@ -972,13 +1084,16 @@ export async function sendWaTemplateMessage(input: {
       values,
     });
   } catch (e) {
-    throw new Error(channelError(e));
+    await recordFailed({
+      conversation_id: conversationId,
+      body: renderWaTemplate(tpl.body as string, values),
+      error: rawChannelError(e),
+      sent_by: input.userId,
+      sent_by_name: await staffName(input.userId),
+      template_id: tpl.id as string,
+    });
+    throw new Error(channelError(e, "whatsapp"));
   }
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("full_name")
-    .eq("id", input.userId)
-    .maybeSingle();
   const { error: insErr } = await admin.from("crm_messages").insert({
     conversation_id: conversationId,
     direction: "out",
@@ -986,7 +1101,7 @@ export async function sendWaTemplateMessage(input: {
     external_id: externalId || null,
     status: "sent",
     sent_by: input.userId,
-    sent_by_name: (profile?.full_name as string | null)?.trim() || null,
+    sent_by_name: await staffName(input.userId),
     template_id: tpl.id,
   });
   if (insErr) console.error("[crm] template message:", insErr.message);
@@ -1086,7 +1201,8 @@ type TgUserEvent =
       message: { external_id: string; body: string | null; sent_at: string };
       file_skipped: string | null;
     }
-  | { type: "status"; account_id: string; state: string; note: string | null };
+  | { type: "status"; account_id: string; state: string; note: string | null }
+  | { type: "read"; account_id: string; chat_id: string; max_id: number };
 
 /**
  * Событие от сервиса личного Telegram: входящее сообщение, сообщение,
@@ -1104,6 +1220,7 @@ export async function handleTgUserEvent(event: TgUserEvent, file: File | null): 
         .eq("kind", "telegram_user");
     return true;
   }
+  if (event.type === "read") return tgUserRead(event.account_id, event.chat_id, event.max_id);
   const { data: account } = await admin
     .from("crm_channel_accounts")
     .select("id, status")
@@ -1205,6 +1322,46 @@ export async function handleTgUserEvent(event: TgUserEvent, file: File | null): 
 }
 
 /**
+ * Собеседник прочитал наши сообщения в личном Telegram: id сообщений в
+ * личном чате растут, поэтому прочитано всё, что не позже max_id.
+ */
+async function tgUserRead(accountId: string, chatId: string, maxId: number): Promise<boolean> {
+  if (!Number.isFinite(maxId) || maxId <= 0) return true;
+  const admin = getSupabaseAdmin();
+  const { data: conv } = await admin
+    .from("crm_conversations")
+    .select("id")
+    .eq("account_id", accountId)
+    .eq("external_chat_id", chatId)
+    .maybeSingle();
+  if (!conv) return true;
+  const { data: rows, error } = await admin
+    .from("crm_messages")
+    .select("id, external_id")
+    .eq("conversation_id", conv.id)
+    .eq("direction", "out")
+    .in("status", ["sent", "delivered"])
+    .not("external_id", "is", null);
+  if (error) {
+    console.error("[crm] tg-user read:", error.message);
+    return false;
+  }
+  const ids = (rows ?? [])
+    .filter((r) => /^\d+$/.test(r.external_id as string) && Number(r.external_id) <= maxId)
+    .map((r) => r.id as string);
+  if (!ids.length) return true;
+  const { error: upErr } = await admin
+    .from("crm_messages")
+    .update({ status: "read" })
+    .in("id", ids);
+  if (upErr) {
+    console.error("[crm] tg-user read:", upErr.message);
+    return false;
+  }
+  return true;
+}
+
+/**
  * Написать первым с личного аккаунта Telegram: человек ищется по номеру или
  * @нику, диалог заводится, сообщение уходит. `user` — клиент от имени
  * сотрудника (право CRM и клуб аккаунта проверяются от его имени).
@@ -1260,12 +1417,20 @@ export async function startTelegramChat(input: {
       .eq("channel", "telegram")
       .eq("external_id", peer.chat_id);
 
-  const externalId = await tgUserSend(account.id as string, peer.chat_id, body, null);
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("full_name")
-    .eq("id", input.userId)
-    .maybeSingle();
+  const sentByName = await staffName(input.userId);
+  let externalId: string;
+  try {
+    externalId = await tgUserSend(account.id as string, peer.chat_id, body, null);
+  } catch (e) {
+    await recordFailed({
+      conversation_id: conversationId,
+      body,
+      error: rawChannelError(e),
+      sent_by: input.userId,
+      sent_by_name: sentByName,
+    });
+    throw e;
+  }
   const { error: insErr } = await admin.from("crm_messages").insert({
     conversation_id: conversationId,
     direction: "out",
@@ -1273,7 +1438,7 @@ export async function startTelegramChat(input: {
     external_id: externalId || null,
     status: "sent",
     sent_by: input.userId,
-    sent_by_name: (profile?.full_name as string | null)?.trim() || null,
+    sent_by_name: sentByName,
   });
   if (insErr && !/duplicate|unique/i.test(insErr.message))
     console.error("[crm] tg-start:", insErr.message);

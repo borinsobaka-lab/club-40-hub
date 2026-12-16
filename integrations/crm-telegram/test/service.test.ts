@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { Accounts, type Outbound } from "../src/accounts";
 import { configProblems, loadConfig, type Config } from "../src/config";
-import { tgErrorText, type TgDriver, type TgMessage, type TgPeer } from "../src/driver";
+import { isSessionDead, tgErrorText, type TgDriver, type TgMessage, type TgPeer, type TgRead } from "../src/driver";
 import { makeForwarder } from "../src/forward";
 import { makeHandler } from "../src/server";
 import { Store } from "../src/store";
@@ -46,8 +46,12 @@ class FakeDriver implements TgDriver {
   session() {
     return "saved-session";
   }
+  readHandler: ((r: TgRead) => void) | null = null;
   onMessage(handler: (m: TgMessage) => void) {
     this.handler = handler;
+  }
+  onRead(handler: (r: TgRead) => void) {
+    this.readHandler = handler;
   }
   async sendText(peer: { id: string; accessHash: string }, text: string) {
     if (this.fail) throw this.fail;
@@ -205,6 +209,10 @@ describe("сервис личного Telegram", () => {
     unknown.set("chat_id", "555");
     unknown.set("text", "x");
     expect((await call("POST", `/accounts/${ID}/send`, unknown)).body.error).toContain("не знает этого собеседника");
+    // Собеседник прочитал — админке «прочитано до».
+    d.readHandler!({ chatId: "777", maxId: 501 });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(out.at(-1)).toEqual({ type: "read", account_id: ID, chat_id: "777", max_id: 501 });
   });
 
   test("написать первым: по номеру и нику, суточный предел новых чатов", async () => {
@@ -297,5 +305,10 @@ describe("сервис личного Telegram", () => {
     expect(tgErrorText({ errorMessage: "PEER_FLOOD" })).toContain("ограничил аккаунт");
     expect(tgErrorText({ errorMessage: "USER_PRIVACY_RESTRICTED" })).toContain("запретил");
     expect(tgErrorText({ errorMessage: "SOMETHING_NEW" })).toBe("Telegram: SOMETHING_NEW");
+    // Удалён аккаунт собеседника — не наш: вход не сбрасывается.
+    expect(tgErrorText({ errorMessage: "INPUT_USER_DEACTIVATED" })).toContain("клиента");
+    expect(isSessionDead({ errorMessage: "INPUT_USER_DEACTIVATED" })).toBe(false);
+    expect(isSessionDead({ errorMessage: "USER_DEACTIVATED" })).toBe(true);
+    expect(tgErrorText({ errorMessage: "MESSAGE_TOO_LONG" })).toContain("4096");
   });
 });

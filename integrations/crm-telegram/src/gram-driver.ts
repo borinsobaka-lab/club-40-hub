@@ -1,11 +1,11 @@
 import bigInt from "big-integer";
 import { Api, TelegramClient } from "telegram";
 import { CustomFile } from "telegram/client/uploads";
-import { NewMessage, type NewMessageEvent } from "telegram/events";
+import { NewMessage, Raw, type NewMessageEvent } from "telegram/events";
 import { Logger } from "telegram/extensions/Logger";
 import { StringSession } from "telegram/sessions";
 
-import type { LoginCodeResult, TgDriver, TgMessage, TgPeer, TgUser } from "./driver";
+import type { LoginCodeResult, TgDriver, TgMessage, TgPeer, TgRead, TgUser } from "./driver";
 
 /** Файлы входящих больше этого не скачиваем (как у бота). */
 const MAX_DOWNLOAD = 20 * 1024 * 1024;
@@ -59,6 +59,7 @@ export class GramDriver implements TgDriver {
   private phone = "";
   private codeHash = "";
   private handler: ((message: TgMessage) => void) | null = null;
+  private readHandler: ((read: TgRead) => void) | null = null;
 
   constructor(
     private readonly apiId: number,
@@ -74,6 +75,14 @@ export class GramDriver implements TgDriver {
       appVersion: "1.0",
     });
     client.addEventHandler((event: NewMessageEvent) => void this.onEvent(event), new NewMessage({}));
+    // Собеседник прочитал наши сообщения (две галочки в Telegram).
+    client.addEventHandler(
+      (update: Api.UpdateReadHistoryOutbox) => {
+        if (!this.readHandler || !(update.peer instanceof Api.PeerUser)) return;
+        this.readHandler({ chatId: update.peer.userId.toString(), maxId: update.maxId });
+      },
+      new Raw({ types: [Api.UpdateReadHistoryOutbox] }),
+    );
     return client;
   }
 
@@ -131,6 +140,10 @@ export class GramDriver implements TgDriver {
 
   onMessage(handler: (message: TgMessage) => void) {
     this.handler = handler;
+  }
+
+  onRead(handler: (read: TgRead) => void) {
+    this.readHandler = handler;
   }
 
   private async onEvent(event: NewMessageEvent) {

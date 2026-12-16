@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api/crm/tg-user")({
         }
         const event = meta as { type?: string; account_id?: string };
         if (
-          (event.type !== "message" && event.type !== "status") ||
+          (event.type !== "message" && event.type !== "status" && event.type !== "read") ||
           typeof event.account_id !== "string"
         )
           return new Response("bad request", { status: 400 });
