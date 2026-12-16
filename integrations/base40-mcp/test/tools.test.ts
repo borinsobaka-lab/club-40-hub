@@ -42,7 +42,7 @@ describe.skipIf(!url)("инструменты на базе (роль mcp_reader
 
   const tool = (name: string) => TOOLS.find((t) => t.name === name)!;
 
-  test("все восемь инструментов отвечают, персональных данных в ответе нет", async () => {
+  test("все инструменты отвечают, персональных данных в ответе нет", async () => {
     try {
       await db.begin(async (tx) => {
         const [{ id: s }] = await tx`insert into studios (name, format) values ('Ваке MCP', 'packages') returning id`;
@@ -52,9 +52,11 @@ describe.skipIf(!url)("инструменты на базе (роль mcp_reader
         const [{ id: c }] = await tx`
           insert into clients (studio_id, first_name, last_name, email, phone, registration_date)
           values (${s}, 'Тамара', 'Квернадзе', 'tamara@example.com', '+995555123456', current_date) returning id`;
+        const [{ id: adm }] = await tx`insert into trainers (full_name, role) values ('Нино Админ', 'admin') returning id`;
+        await tx`insert into admin_shifts (studio_id, trainer_id, shift_date) values (${s}, ${adm}, current_date)`;
         await tx`
-          insert into sales (studio_id, client_id, membership_id, total_amount, sold_at, sale_kind, payment_method)
-          values (${s}, ${c}, ${m}, 300, current_date, 'new', 'cash')`;
+          insert into sales (studio_id, client_id, membership_id, total_amount, sold_at, sale_kind, payment_method, seller_id)
+          values (${s}, ${c}, ${m}, 300, current_date, 'new', 'cash', ${adm})`;
         const [{ id: w }] = await tx`insert into workouts (studio_id, name, capacity) values (${s}, 'Стретчинг', 8) returning id`;
         const [{ id: e }] = await tx`
           insert into schedule_entries (studio_id, workout_id, kind, starts_at, ends_at)
@@ -96,6 +98,12 @@ describe.skipIf(!url)("инструменты на базе (роль mcp_reader
         const an = out.analytics as { sales: { tiles: { membership_revenue: number } }; classes: { tiles: { visits: number } } };
         expect(an.sales.tiles.membership_revenue).toBe(300);
         expect(an.classes.tiles.visits).toBe(1);
+
+        const sh = out.admin_shifts as { totals: { shifts: number }; by_staff: Record<string, unknown>[] };
+        expect(sh.totals.shifts).toBe(1);
+        expect(sh.by_staff[0]).toMatchObject({ staff_name: "Нино Админ", shifts: 1, own_sales: 1, own_sales_amount: 300, studio_sales_amount_on_shift_days: 300, own_payments_amount: 300 });
+        const shRows = (await tool("admin_shifts").run(tx as unknown as SQL, { ...args, view: "shifts", staff_ids: [adm] })) as { shifts: { total: number } };
+        expect(shRows.shifts.total).toBe(1);
 
         // Строками и с прошлым периодом — тоже отвечают.
         for (const view of ["sales", "payments", "debts"])

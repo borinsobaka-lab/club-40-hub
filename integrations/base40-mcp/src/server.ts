@@ -488,7 +488,7 @@ export function makeHandler(d: Deps) {
           instructions:
             "Данные фитнес-клубов Base40 / Lady Stretch (Грузия, суммы в лари ₾, даты по Тбилиси), только чтение. " +
             "id клубов — инструмент catalog (studios). Персональных данных клиентов нет: клиент — только client_id. " +
-            "Для показателей «как в дашборде» — analytics; для разделов — membership_sales, schedule, bookings, clients_stats, cash, feedback.",
+            "Для показателей «как в дашборде» — analytics; для разделов — membership_sales, schedule, bookings, clients_stats, cash, feedback; смены администраторов — admin_shifts.",
         });
       }
       case "ping":

@@ -176,6 +176,7 @@ describe("OAuth и MCP", () => {
       "clients_stats",
       "cash",
       "feedback",
+      "admin_shifts",
       "catalog",
       "analytics",
     ]);

@@ -638,6 +638,84 @@ async function analytics(sql: SQL, args: Json) {
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
+// --- 9. Смены администраторов ----------------------------------------------
+
+const SHIFT_VIEWS = ["summary", "shifts"] as const;
+
+async function adminShifts(sql: SQL, args: Json) {
+  const ids = await resolveStudios(sql, args);
+  const { from, to } = parsePeriod(args);
+  const view = enumArg(args, "view", SHIFT_VIEWS, "summary");
+  const staff = args.staff_ids;
+  if (staff != null && (!Array.isArray(staff) || staff.some((x) => typeof x !== "string" || !UUID.test(x))))
+    throw new ToolInputError("staff_ids — список id сотрудников (uuid); сотрудники — инструмент catalog, раздел staff");
+  const staffIds = staff && (staff as string[]).length ? (staff as string[]).map((x) => x.toLowerCase()) : null;
+  const limit = intArg(args, "limit", 500, 1, 2000);
+  const offset = intArg(args, "offset", 0, 0, 1_000_000);
+  // Смена × день: продажи этого сотрудника (продавец) в клубе смены и
+  // выручка клуба в тот же день — продажи абонементов (сумма продажи),
+  // внесённые платежи по абонементам, прочие продажи.
+  const data = await one(sql`
+    with sh as (
+      select * from mcp.admin_shifts
+       where studio_id = any (${pgArray(ids)}::uuid[])
+         and shift_date between ${from}::date and ${to}::date
+         and (${pgArray(staffIds)}::uuid[] is null or staff_id = any (${pgArray(staffIds)}::uuid[]))),
+    d as (
+      select sh.*,
+             (select count(*) from mcp.sales x where x.studio_id = sh.studio_id and x.sold_at = sh.shift_date
+                 and x.seller_id = sh.staff_id) own_sales,
+             (select coalesce(sum(total_amount), 0) from mcp.sales x where x.studio_id = sh.studio_id
+                 and x.sold_at = sh.shift_date and x.seller_id = sh.staff_id) own_sales_amount,
+             (select coalesce(sum(amount), 0) from mcp.sale_payments x where x.studio_id = sh.studio_id
+                 and x.paid and not x.written_off and x.paid_on = sh.shift_date and x.seller_id = sh.staff_id) own_payments_amount,
+             (select coalesce(sum(total_amount), 0) from mcp.other_sales x where x.studio_id = sh.studio_id
+                 and x.sold_at = sh.shift_date and x.seller_id = sh.staff_id) own_other_sales_amount,
+             (select count(*) from mcp.sales x where x.studio_id = sh.studio_id and x.sold_at = sh.shift_date) studio_sales,
+             (select coalesce(sum(total_amount), 0) from mcp.sales x where x.studio_id = sh.studio_id
+                 and x.sold_at = sh.shift_date) studio_sales_amount,
+             (select coalesce(sum(amount), 0) from mcp.sale_payments x where x.studio_id = sh.studio_id
+                 and x.paid and not x.written_off and x.paid_on = sh.shift_date) studio_payments_amount,
+             (select coalesce(sum(total_amount), 0) from mcp.other_sales x where x.studio_id = sh.studio_id
+                 and x.sold_at = sh.shift_date) studio_other_sales_amount,
+             (select coalesce(jsonb_agg(o.staff_name order by o.staff_name), '[]') from sh o
+               where o.studio_id = sh.studio_id and o.shift_date = sh.shift_date and o.staff_id <> sh.staff_id) also_on_shift
+        from sh)
+    select jsonb_build_object(
+      'totals', (select jsonb_build_object('shifts', count(*), 'staff', count(distinct staff_id),
+                   'days', count(distinct (studio_id, shift_date))) from d),
+      'by_staff', (select coalesce(jsonb_agg(to_jsonb(q) order by q.studio_name, q.staff_name), '[]') from (
+          select staff_id, staff_name, staff_role, studio_id, studio_name,
+                 count(*) shifts, min(shift_date) first_shift, max(shift_date) last_shift,
+                 jsonb_agg(shift_date order by shift_date) dates,
+                 sum(own_sales) own_sales, sum(own_sales_amount) own_sales_amount,
+                 sum(own_payments_amount) own_payments_amount, sum(own_other_sales_amount) own_other_sales_amount,
+                 sum(studio_sales) studio_sales_on_shift_days, sum(studio_sales_amount) studio_sales_amount_on_shift_days,
+                 sum(studio_payments_amount) studio_payments_amount_on_shift_days,
+                 sum(studio_other_sales_amount) studio_other_sales_amount_on_shift_days,
+                 round(sum(studio_sales_amount) / count(*), 2) studio_sales_amount_per_shift,
+                 round(sum(studio_payments_amount) / count(*), 2) studio_payments_amount_per_shift
+            from d group by staff_id, staff_name, staff_role, studio_id, studio_name) q),
+      'shifts', case when ${view} = 'shifts' then (
+          select jsonb_build_object('total', (select count(*) from d),
+            'rows', coalesce(jsonb_agg(to_jsonb(t)), '[]')) from (
+            select shift_date, studio_id, studio_name, staff_id, staff_name, staff_role, also_on_shift,
+                   own_sales, own_sales_amount, own_payments_amount, own_other_sales_amount,
+                   studio_sales, studio_sales_amount, studio_payments_amount, studio_other_sales_amount
+              from d order by shift_date, studio_name, staff_name limit ${limit} offset ${offset}) t) end
+    ) as j`);
+  return {
+    period: { from, to },
+    studio_ids: ids,
+    view,
+    note:
+      "График смен администраторов (раздел «Сотрудники» → смены). Смена — рабочий день в клубе, времени начала и конца в графике нет. " +
+      "own_* — продажи, где сотрудник указан продавцом: own_sales / own_sales_amount — проданные абонементы (сумма продажи) в день смены, own_payments_amount — внесённые в этот день платежи по его продажам (с рассрочкой), own_other_sales_amount — прочие продажи. " +
+      "studio_* — то же по всему клубу в этот день, кто бы ни продал. Если в день смены в клубе несколько администраторов — они в also_on_shift, выручка клуба у каждого своя (не делится).",
+    ...(data as Json),
+  };
+}
+
 export const TOOLS: (ToolDef & { annotations: Json })[] = [
   {
     name: "membership_sales",
@@ -712,6 +790,22 @@ export const TOOLS: (ToolDef & { annotations: Json })[] = [
     }),
     annotations: READ_ONLY,
     run: feedback,
+  },
+  {
+    name: "admin_shifts",
+    title: "Смены администраторов",
+    description:
+      "График смен администраторов из раздела «Сотрудники» (смена — день в клубе, без времени). По каждому сотруднику и клубу: число смен, даты, " +
+      "его продажи в дни смен (абонементы, внесённые платежи, прочие продажи — где он продавец) и выручка всего клуба в дни его смен — чтобы сравнивать администраторов по их рабочим дням. " +
+      "view = shifts — ещё и по сменам строками (кто ещё был на смене в тот день). staff_ids — только эти сотрудники (id — catalog, раздел staff).",
+    inputSchema: schema({
+      view: { type: "string", enum: SHIFT_VIEWS, description: "summary (по умолчанию) — итоги по сотрудникам; shifts — и строки смен" },
+      staff_ids: { type: "array", items: { type: "string", format: "uuid" }, description: "Только эти сотрудники" },
+      limit: { type: "integer", minimum: 1, maximum: 2000, description: "Строк смен, по умолчанию 500" },
+      offset: { type: "integer", minimum: 0 },
+    }),
+    annotations: READ_ONLY,
+    run: adminShifts,
   },
   {
     name: "catalog",
