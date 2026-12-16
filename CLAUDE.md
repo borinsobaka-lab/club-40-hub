@@ -168,7 +168,7 @@ AGENT_TASKS.md, Задача 15.
 
 Сервис личного Telegram для CRM (`integrations/crm-telegram/Dockerfile`,
 Watch Paths `integrations/crm-telegram/**`, том `/data`, один экземпляр) —
-https://tg.base40.fit; установка — его README и AGENT_TASKS.md, Задача 18, B8.
+https://tg.base40.fit; установка — его README и AGENT_TASKS.md, Задача 21, часть 2.
 
 MCP-сервер для Claude (`integrations/base40-mcp/Dockerfile`, Watch Paths
 `integrations/base40-mcp/**`, том `/data`, один экземпляр) —
@@ -1685,7 +1685,7 @@ own"` оставить). Альтернатива — выдача абонем�
 - `CRM.md` — своя CRM вместо amoCRM (2026-11-17): что берём из amoCRM,
   модель данных, интерфейс, каналы (Instagram, Facebook, WhatsApp, Telegram)
   и их ограничения, этапы работ и что сделано, решения владельца; агенту —
-  AGENT_TASKS.md, Задача 18.
+  AGENT_TASKS.md, Задача 21.
 - `RU_SELECTEL.md` — копия портала для Lady Stretch в России (Selectel,
   2026-10-26): решения владельца (один сервер — экономия, публичный
   репозиторий без истории, домен и почта на reg.ru, контент с нуля), кто что

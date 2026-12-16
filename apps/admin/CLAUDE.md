@@ -922,7 +922,7 @@ kb`. Доступ — ролями «Пользователей и ролей» 
   ответственными (`crmDistributionQuery`, `saveDistributionStudio`).
   **Каналы Meta** (WhatsApp Cloud API, Messenger, Instagram через страницу
   Facebook; код написан по документации Graph API v27.0, **на живых
-  аккаунтах не проверен** — проверка в AGENT_TASKS.md, Задача 18, часть B):
+  аккаунтах не проверен** — проверка в AGENT_TASKS.md, Задача 21):
   общий вебхук `/api/crm/meta` (GET — проверка адреса `META_VERIFY_TOKEN`,
   POST — подпись `X-Hub-Signature-256` секретом `META_APP_SECRET`; без этих
   переменных — 503), разбор — `lib/crm/meta.ts` (+ тест), Graph API —
