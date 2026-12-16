@@ -231,6 +231,7 @@ export function ClientChatPanel({
           <ChatThread
             key={conversation.id}
             conversationId={conversation.id}
+            channelKind={account?.kind}
             contactName={client.name}
             studioName={studioName}
             disabledReason={replyBlock(account, conversation.last_inbound_at)}

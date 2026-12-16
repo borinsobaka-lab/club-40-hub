@@ -519,7 +519,15 @@ export async function findContactDeal(contactId: string): Promise<string | null>
 }
 
 /** Ответ в диалог — через сервер админки (токен канала есть только там). */
-export async function sendCrmMessage(conversationId: string, body: string, file: File | null) {
+/**
+ * Отправить ответ. Канал не принял — сообщение всё равно в переписке
+ * («Не доставлено» с причиной), а `failed` — причина для тоста.
+ */
+export async function sendCrmMessage(
+  conversationId: string,
+  body: string,
+  file: File | null,
+): Promise<{ failed: string | null }> {
   const { data } = await supabase.auth.getSession();
   const form = new FormData();
   form.set("conversation_id", conversationId);
@@ -530,8 +538,12 @@ export async function sendCrmMessage(conversationId: string, body: string, file:
     headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` },
     body: form,
   });
-  const json = (await res.json().catch(() => null)) as { error?: string } | null;
+  const json = (await res.json().catch(() => null)) as {
+    error?: string;
+    failed?: string | null;
+  } | null;
   if (!res.ok) throw new Error(json?.error ?? "Не удалось отправить сообщение");
+  return { failed: json?.failed ?? null };
 }
 
 /** Подписанная ссылка на файл переписки (бакет crm-media), на час. */

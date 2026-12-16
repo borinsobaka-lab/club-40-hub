@@ -40,7 +40,8 @@ export const Route = createFileRoute("/api/crm/send")({
             body,
             file: file instanceof File && file.size > 0 ? file : null,
           });
-          return Response.json({ ok: true, id: res.id });
+          // Канал не принял: сообщение уже в переписке как «Не доставлено».
+          return Response.json({ ok: !res.error, id: res.id, failed: res.error ?? null });
         } catch (e) {
           return fail(e instanceof Error ? e.message : "Не удалось отправить", 422);
         }

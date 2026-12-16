@@ -19,7 +19,9 @@ export type Outbound =
       /** Вложение было, но не скачалось (больше 20 МБ). */
       file_skipped: string | null;
     }
-  | { type: "status"; account_id: string; state: AccountState; note: string | null };
+  | { type: "status"; account_id: string; state: AccountState; note: string | null }
+  /** Собеседник прочитал наши сообщения до max_id включительно. */
+  | { type: "read"; account_id: string; chat_id: string; max_id: number };
 
 type Entry = { driver: TgDriver; state: AccountState; note: string | null };
 
@@ -84,6 +86,11 @@ export class Accounts {
     entry.state = "online";
     entry.note = null;
     entry.driver.onMessage((m) => void this.onMessage(id, m));
+    entry.driver.onRead((r) =>
+      void this.forward({ type: "read", account_id: id, chat_id: r.chatId, max_id: r.maxId }).catch((e) =>
+        console.error("[tg] прочтение:", e instanceof Error ? e.message : e),
+      ),
+    );
   }
 
   private async fail(id: string, entry: Entry, note: string) {

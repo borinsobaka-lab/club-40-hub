@@ -36,7 +36,21 @@ export type MetaTemplateEvent = { metaId: string; status: string; reason: string
 export type MetaStatus = {
   externalId: string;
   status: "sent" | "delivered" | "read" | "failed";
+  /** «код: заголовок. подробности» — разбирает lib/crm/delivery.ts. */
   error: string | null;
+};
+
+/**
+ * Messenger и Instagram: клиент получил или прочитал наши сообщения. mids —
+ * какие именно; watermark (мс) — все отправленные до этого времени.
+ */
+export type MetaReceipt = {
+  kind: "facebook" | "instagram";
+  accountExternalId: string;
+  chatId: string;
+  status: "delivered" | "read";
+  mids: string[];
+  watermark: number | null;
 };
 
 type Rec = Record<string, unknown>;
@@ -123,8 +137,37 @@ function whatsapp(value: Rec, out: MetaIncoming[], statuses: MetaStatus[]) {
     statuses.push({
       externalId: id,
       status: status as MetaStatus["status"],
-      error: e ? [str(e.code), str(e.title) ?? str(e.message)].filter(Boolean).join(": ") : null,
+      error: status === "failed" ? waErrorText(e) : null,
     });
+  }
+}
+
+/** Ошибка из статуса WhatsApp: «131026: Message undeliverable. подробности». */
+function waErrorText(e: Rec | undefined): string {
+  if (!e) return "Сообщение не доставлено";
+  const code = str(e.code);
+  const title = str(e.title) ?? str(e.message);
+  const details = str(rec(e.error_data).details);
+  const text = [title, details && details !== title ? details : null].filter(Boolean).join(". ");
+  return code ? `${code}: ${text || "ошибка"}` : text || "Сообщение не доставлено";
+}
+
+function receipts(kind: "facebook" | "instagram", accountId: string, ev: Rec, out: MetaReceipt[]) {
+  const chatId = str(rec(ev.sender).id);
+  if (!chatId || chatId === accountId) return;
+  for (const [key, status] of [
+    ["delivery", "delivered"],
+    ["read", "read"],
+  ] as const) {
+    if (!ev[key] || typeof ev[key] !== "object") continue;
+    const r = rec(ev[key]);
+    const mids = Array.isArray(r.mids) ? r.mids.map(str).filter((m): m is string => !!m) : [];
+    const mid = str(r.mid);
+    if (mid) mids.push(mid);
+    const w = Number(r.watermark);
+    const watermark = Number.isFinite(w) && w > 0 ? (w < 1e12 ? w * 1000 : w) : null;
+    if (mids.length || watermark)
+      out.push({ kind, accountExternalId: accountId, chatId, status, mids, watermark });
   }
 }
 
@@ -133,8 +176,10 @@ function messaging(
   accountId: string,
   events: Rec[],
   out: MetaIncoming[],
+  receiptsOut: MetaReceipt[],
 ) {
   for (const ev of events) {
+    receipts(kind, accountId, ev, receiptsOut);
     const message = rec(ev.message);
     const mid = str(message.mid);
     const sender = str(rec(ev.sender).id);
@@ -171,12 +216,14 @@ function messaging(
 export function parseMetaWebhook(payload: unknown): {
   messages: MetaIncoming[];
   statuses: MetaStatus[];
+  receipts: MetaReceipt[];
   templates: MetaTemplateEvent[];
 } {
   const root = rec(payload);
   const object = str(root.object);
   const messages: MetaIncoming[] = [];
   const statuses: MetaStatus[] = [];
+  const receiptList: MetaReceipt[] = [];
   const templates: MetaTemplateEvent[] = [];
   for (const entry of arr(root.entry)) {
     const entryId = str(entry.id);
@@ -206,7 +253,7 @@ export function parseMetaWebhook(payload: unknown): {
       }
     } else if ((object === "page" || object === "instagram") && entryId) {
       const kind = object === "page" ? "facebook" : "instagram";
-      messaging(kind, entryId, arr(entry.messaging), messages);
+      messaging(kind, entryId, arr(entry.messaging), messages, receiptList);
       // Часть установок присылает то же событие в changes[].value.
       messaging(
         kind,
@@ -215,10 +262,11 @@ export function parseMetaWebhook(payload: unknown): {
           .filter((c) => c.field === "messages")
           .map((c) => rec(c.value)),
         messages,
+        receiptList,
       );
     }
   }
-  return { messages, statuses, templates };
+  return { messages, statuses, receipts: receiptList, templates };
 }
 
 const HOUR = 3600_000;

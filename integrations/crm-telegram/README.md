@@ -27,7 +27,10 @@ Telegram ⇄ crm-telegram (вход, сессии в /data) ⇄ админка (
   телефона) сервис пересылает админке: `POST {ADMIN_URL}/api/crm/tg-user`,
   multipart (`meta` — JSON, `file` — вложение до 20 МБ), заголовок
   `Authorization: Bearer <CRM_TG_SECRET>`. Группы, каналы и боты не
-  пересылаются.
+  пересылаются. Туда же — «собеседник прочитал» (`meta` = `{type: "read",
+  account_id, chat_id, max_id}`, из `UpdateReadHistoryOutbox`): админка
+  ставит наши сообщения в этом чате до `max_id` в «Прочитано» (зелёные
+  галочки в «Диалогах»).
 - Админка зовёт сервис с тем же секретом: `GET /accounts/:id` (состояние),
   `POST /accounts/:id/login | code | password`, `POST /accounts/:id/send`,
   `POST /accounts/:id/resolve` (найти человека, чтобы написать первым),

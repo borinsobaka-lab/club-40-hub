@@ -14,6 +14,8 @@ export class MetaError extends Error {
   constructor(
     message: string,
     readonly code: number,
+    /** error_subcode (Messenger, Instagram): 2018278 — вне окна и т. п. */
+    readonly subcode: number | null = null,
   ) {
     super(message);
   }
@@ -58,13 +60,24 @@ async function call<T>(
     throw new MetaError("Meta не отвечает", 0);
   }
   const json = (await res.json().catch(() => null)) as {
-    error?: { message?: string; code?: number };
+    error?: {
+      message?: string;
+      code?: number;
+      error_subcode?: number;
+      error_data?: { details?: string };
+    };
   } | null;
-  if (!res.ok || json?.error)
+  if (!res.ok || json?.error) {
+    const err = json?.error;
+    // WhatsApp кладёт суть ошибки в error_data.details.
+    const details = err?.error_data?.details;
+    const message = err?.message ?? `Ошибка Meta ${res.status}`;
     throw new MetaError(
-      json?.error?.message ?? `Ошибка Meta ${res.status}`,
-      json?.error?.code ?? res.status,
+      details && !message.includes(details) ? `${message}. ${details}` : message,
+      err?.code ?? res.status,
+      err?.error_subcode ?? null,
     );
+  }
   return json as T;
 }
 
@@ -262,11 +275,17 @@ export const pageInfo = (pageToken: string) =>
     instagram_business_account?: { id: string; username?: string };
   }>(pageToken, "me?fields=id,name,instagram_business_account{id,username}");
 
-/** Подписать страницу на сообщения (Messenger и связанный Instagram). */
+/**
+ * Подписать страницу на сообщения (Messenger и связанный Instagram) и на
+ * отчёты Messenger о доставке и прочтении. Прочтение в Instagram
+ * (messaging_seen) включается в кабинете приложения — AGENT_TASKS.md, Задача 21.
+ */
 export const pageSubscribe = (pageToken: string) =>
-  call<{ success: boolean }>(pageToken, "me/subscribed_apps?subscribed_fields=messages", {
-    method: "POST",
-  });
+  call<{ success: boolean }>(
+    pageToken,
+    "me/subscribed_apps?subscribed_fields=messages,message_deliveries,message_reads",
+    { method: "POST" },
+  );
 
 /** Имя и ник собеседника; пусто — Meta не отдала (нет доступа к профилям). */
 export async function messagingProfile(
