@@ -9,6 +9,7 @@
 
 | Задача                                                                   | Статус                                                                                                        |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 20. 🟠 Плановый осмотр сервера: место, нагрузка, бэкапы (только чтение) | ⏳ см. Задачу 20 — отчёт по шаблону в конце задачи |
 | 19. 🟠 MCP-сервер для Claude: mcp.base40.fit (DNS, пароль роли, Coolify) | ⏳ см. Задачу 19 — после merge ветки с миграцией `2026-12-10_zz_mcp_readonly.sql` |
 | 18. 🟠 CRM: кабинет разработчика Meta, приложение, верификация бизнеса, Telegram API | ⏳ см. Задачу 18 — Часть A (кабинет, верификация), затем Часть B (подключение каналов; B1 Telegram-бот и B8 сервис личного Telegram — можно сразу) |
 | 17. 🔴 Вход по телефону: Prelude (SMS) + Coolify + GoTrue               | ⏳ см. Задачу 17 — ключ Prelude даёт владелец; без него кнопка «Телефон» отвечает «не удалось войти» |
@@ -41,6 +42,248 @@ Supabase — self-hosted в Coolify (Studio в ресурсе Supabase, API
 переменных `GOTRUE_*` сервиса auth), Coolify
 (https://coolify.base40.fit), Resend, GitHub (`borinsobaka-lab`),
 Hetzner Cloud. **Ничего не удаляй**, ключи и пароли никуда не пересылай.
+
+---
+
+# Задача 20. 🟠 Плановый осмотр сервера: место, нагрузка, здоровье (2026-12-16)
+
+Владелец давно не смотрел сервер. Нужен **осмотр без изменений**: сколько
+осталось места, какая нагрузка, всё ли живо, есть ли бэкапы, — и отчёт
+простым языком с цветами 🟢 / 🟠 / 🔴. Со времени Задачи 14 (2026-10-16) на
+тот же сервер добавились сервисы: очередь amoCRM (rr.base40.fit), личный
+Telegram для CRM (tg.base40.fit), MCP-сервер (mcp.base40.fit); база выросла
+(CRM, база знаний, «Академия», диагностики с фото).
+
+**Правила.** Только смотреть. Ничего не удаляй, сервер, базу (`supabase-db`)
+и приложения **не перезагружай и не передеплоивай**, тарифы не меняй, ничего
+не покупай. Единственное разрешённое изменение — Часть 3, шаг 4 (очистка
+Docker), и только при условии, написанном там. Ключи и пароли не копируй в
+отчёт. Команды ниже — только чтение; выполняй по одной и копируй вывод.
+Интерфейс не похож на описание — опиши, что видишь, и иди дальше.
+
+Если в репозитории или у владельца есть отчёт по Задаче 14 — сравни цифры
+с ним («было в октябре → стало сейчас»), это главное, что хочет видеть
+владелец: как быстро растёт.
+
+## Часть 1. Hetzner — сервер
+
+https://console.hetzner.com → проект **club40** → сервер **club40-coolify**
+(IP 62.238.104.251).
+
+1. Тип сервера (CX…/CCX…), vCPU, RAM, диск, цена в месяц. Есть ли
+   подключённые **Volumes** (доп. диски) — размер.
+2. **Graphs** — периоды **30 дней** и **24 часа**: CPU (обычный уровень и
+   пики, когда были; шкала 100 % или 100 % × число vCPU), Disk
+   (IOPS/throughput), Network. Числа или скриншоты — в отчёт.
+3. **Traffic** — использовано в этом месяце / включено в тариф.
+4. **Backups** — включены ли, дата последнего бэкапа, сколько копий.
+   **Snapshots** — какие есть, даты, размер.
+5. **Firewalls** — привязан ли к серверу; входящие правила. Открыты не
+   только 22, 80, 443 и ICMP (например 5432, 6543, 8000, 3000, 9000, «All»)
+   — 🔴 в отчёт, **ничего не менять**.
+6. Уведомления / письма от Hetzner за последние 2 месяца (в консоли —
+   колокольчик или раздел событий): обслуживание, аварии, abuse — переписать.
+
+## Часть 2. Внутри сервера — место, память, нагрузка
+
+Coolify https://coolify.base40.fit → **Servers** → сервер (localhost) →
+**Terminal**. По одной команде, вывод — в отчёт:
+
+```bash
+uptime; nproc
+```
+
+```bash
+free -h; swapon --show
+```
+
+```bash
+df -h -x tmpfs -x overlay
+```
+
+```bash
+df -i /
+```
+
+```bash
+docker system df
+```
+
+```bash
+docker system df -v | sed -n '/Local Volumes space usage/,/Build cache usage/p' | sort -k3 -h | tail -20
+```
+
+```bash
+du -sh /var/lib/docker/containers 2>/dev/null; find /var/lib/docker/containers -name '*-json.log' -size +200M -exec ls -lh {} \; 2>/dev/null
+```
+
+```bash
+du -sh /var/log /var/lib/docker/volumes /data 2>/dev/null
+```
+
+```bash
+docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}" | sort -k3 -h | tail -30
+```
+
+```bash
+docker ps -a --format "table {{.Names}}\t{{.Status}}" | head -60
+```
+
+```bash
+dmesg -T 2>/dev/null | grep -iE "out of memory|oom-kill|killed process|I/O error|EXT4-fs error" | tail -20
+```
+
+```bash
+journalctl -k --since "60 days ago" 2>/dev/null | grep -iE "oom|killed process|I/O error" | tail -20
+```
+
+```bash
+cat /var/run/reboot-required 2>/dev/null; last -x reboot | head -5
+```
+
+Оценка:
+
+- **Диск** (`df`, корень `/` и любые другие разделы): занято < 70 % — 🟢,
+  70–85 % — 🟠, > 85 % — 🔴 (на заполненном диске база останавливается).
+  Посчитай и запиши: сколько GB свободно и, если есть цифра из Задачи 14,
+  на сколько GB выросло за 2 месяца → **на сколько месяцев хватит**.
+- **Inodes** (`df -i`): > 80 % — 🔴.
+- **Что занимает место**: 5 самых больших томов Docker (по имени —
+  угадай, чей: `supabase-db…` — база, `…storage…`/`minio` — файлы
+  приложений, `…/data` сервисов rr/tg/mcp), размер образов и **Build
+  Cache** (`docker system df`, колонка RECLAIMABLE), логи контейнеров
+  больше 200 MB — какие.
+- **Память** (`free -h`, available): > 3 GB — 🟢, 1,5–3 GB — 🟠,
+  < 1,5 GB — 🔴. Swap есть / нет.
+- **Нагрузка** (`uptime`, load average за 15 мин): меньше числа vCPU — 🟢.
+- **Топ-5 по памяти и CPU** из `docker stats`.
+- **Контейнеры**: `Restarting`, `Exited` (кроме старых сборок), `Up` меньше
+  суток без деплоя, `unhealthy` — переписать.
+- **OOM / killed process / I/O error** за 60 дней — 🔴, что и когда.
+- Нужна ли перезагрузка ОС (`reboot-required`) и когда был последний
+  ребут — просто записать, **не перезагружать**.
+
+## Часть 3. Coolify
+
+1. Версия Coolify (внизу или в Settings) и есть ли предложение обновиться —
+   записать, **не обновлять**.
+2. Сервер → **Configuration / Advanced**: **Docker Cleanup** (включена ли,
+   порог, частота), **Concurrent Builds**. Только записать.
+3. Проект **club40** → статус и дата последнего деплоя у всех ресурсов:
+   `club40-admin`, `club40-client`, `club40-client-packages`, Supabase,
+   сервер очереди amoCRM (rr.base40.fit), сервис Telegram CRM
+   (tg.base40.fit), MCP-сервер (mcp.base40.fit) и всё прочее, что там есть.
+   Running / Healthy / Unhealthy / Exited. Последние деплои с ошибкой —
+   какие и когда.
+4. **Очистка (единственное разрешённое изменение):** только если диск по
+   Части 2 в 🟠 или 🔴 — сервер → **Docker Cleanup** / Cleanup Storage →
+   запустить (убирает неиспользуемые образы и кэш сборок, работающие
+   контейнеры и тома не трогает). Затем снова `df -h /` и
+   `docker system df` — записать «было → стало». Диск 🟢 — не запускать.
+5. Ресурс **Supabase** → сервисы (db, auth, rest, kong, storage, realtime,
+   studio, meta, imgproxy, analytics, vector, supavisor…): статус каждого.
+   Логи **db** и **auth** за сутки: строки `FATAL`, `PANIC`, `too many
+   connections`, `could not`, `rate limit`, `error` — сколько и примеры.
+6. `club40-admin` → **Logs** за сутки: ошибки с `[migrate]`, `[push]`,
+   `[mail]`, `[auth-email]`, `[crm]` — переписать без ключей.
+7. **Notifications** — настроены ли уведомления (на падение деплоя,
+   остановку контейнера, заполнение диска, недоступность сервера), какой
+   канал. Только записать.
+
+## Часть 4. База данных — размер (только чтение)
+
+Coolify → Supabase → **Studio** → **SQL Editor**. Выполнить по одному
+запросу (все только читают), результат — в отчёт:
+
+```sql
+select pg_size_pretty(pg_database_size(current_database())) as db_size;
+```
+
+```sql
+select n.nspname || '.' || c.relname as table,
+       pg_size_pretty(pg_total_relation_size(c.oid)) as total,
+       c.reltuples::bigint as rows_approx
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where c.relkind = 'r' and n.nspname not in ('pg_catalog','information_schema')
+order by pg_total_relation_size(c.oid) desc limit 20;
+```
+
+```sql
+select bucket_id, count(*) as files,
+       pg_size_pretty(sum(coalesce((metadata->>'size')::bigint,0))) as size
+from storage.objects group by bucket_id order by sum(coalesce((metadata->>'size')::bigint,0)) desc;
+```
+
+```sql
+select state, count(*) from pg_stat_activity group by state order by 2 desc;
+```
+
+```sql
+show max_connections;
+```
+
+```sql
+select max(now() - xact_start) as longest_open_tx from pg_stat_activity where state <> 'idle';
+```
+
+Оценка: соединений занято больше 70 % от `max_connections` — 🟠; открытая
+транзакция дольше 10 минут — 🟠 (записать, **не завершать**). Большие
+таблицы — просто список, особенно если какая-то служебная (журналы
+`push_deliveries`, `app_activity_days`, `crm_messages`, `kb_read_days`,
+`auth.audit_log_entries`) больше 1 GB.
+
+## Часть 5. Бэкапы
+
+1. Hetzner Backups — Часть 1, шаг 4.
+2. Coolify → Supabase → **db** → **Backups** (Scheduled Backups):
+   расписание, куда (локально / S3), дата последнего **успешного**, размер.
+   Если бэкапы локальные — они лежат на том же диске (учесть в месте).
+3. Нет бэкапов ни в Hetzner, ни в Coolify, или последний старше 3 дней —
+   🔴 **первой строкой отчёта**. Ничего не настраивать — только
+   предложить.
+
+## Часть 6. Сайты отвечают (открыть в браузере)
+
+https://admin.base40.fit, https://app.lady-stretch.one,
+https://app.base40.fit, https://api.base40.fit/auth/v1/health (ответ 401
+«No API key» — значит жив), https://rr.base40.fit, https://tg.base40.fit,
+https://mcp.base40.fit — открывается / ошибка (какая). У каждого — срок
+сертификата (замок в адресной строке → сертификат → «действителен до»);
+меньше 14 дней — 🟠.
+
+## Отчёт владельцу (шаблон)
+
+Коротко, простым языком, сначала главное:
+
+```
+Осмотр сервера 2026-12-__
+
+ГЛАВНОЕ
+🔴/🟠/🟢 Диск: занято __ из __ GB (__ %), свободно __ GB. С октября +__ GB →
+         хватит примерно на __ мес. Больше всего места: __ (__ GB), __ (__ GB).
+🔴/🟠/🟢 Память: свободно __ из __ GB, swap __. Падений по памяти: нет / __.
+🔴/🟠/🟢 Нагрузка: CPU обычно __ %, пики __ % (когда); load __ при __ vCPU.
+🔴/🟠/🟢 Бэкапы: Hetzner __, Coolify __, последний __.
+🔴/🟠/🟢 Сервисы: все живы / не работает __.
+
+ПОДРОБНО
+Сервер: тип __, __ vCPU / __ GB / диск __ GB, __ €/мес. Трафик __ из __.
+База: __ GB; крупные таблицы: __. Файлы (бакеты): __.
+Соединения с базой: __ из __.
+Контейнеры с проблемами: __.
+Coolify: версия __ (есть обновление: да/нет), автоочистка __, деплои с
+ошибкой: __.
+Ошибки в логах за сутки: __.
+Сертификаты: всё ок / __.
+Файрвол: ок / открыто __.
+
+ЧТО Я ИЗМЕНИЛ
+Ничего / Docker Cleanup: диск было __ → стало __.
+
+ЧТО РЕКОМЕНДУЮ (с ценой)
+1. __
+2. __
+```
 
 ---
 
