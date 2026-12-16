@@ -188,18 +188,22 @@ export const DASHBOARD_ITEM: ClubNavItem = {
   section: "dashboard",
 };
 
+/** «Руководителю» — первая страница дашборда: на неё ведёт «Дашборд» в рейке. */
+export const DASHBOARD_CONTROL_URL = "/dashboard/control";
+
 /**
  * Меню раздела «Дашборд»: подразделы показателей. Как и сам дашборд, они
  * над клубами — на каждой странице все клубы сотрудника, где открыт дашборд.
  */
 export const DASHBOARD_ITEMS: NavItem[] = [
+  // Сводка руководителя (2026-11-10, lib/dashboard-control.ts) — первой:
+  // с неё начинается дашборд (решение владельца 2026-12-16).
+  { title: DASHBOARD_TITLES.control, url: DASHBOARD_CONTROL_URL, icon: Crown },
   { title: DASHBOARD_TITLES.overview, url: DASHBOARD_ITEM.url, icon: PieChart2, exact: true },
   { title: DASHBOARD_TITLES.sales, url: "/dashboard/sales", icon: GraphUp },
   { title: DASHBOARD_TITLES.clients, url: "/dashboard/clients", icon: UsersGroupRounded },
   { title: DASHBOARD_TITLES.classes, url: "/dashboard/classes", icon: Dumbbell },
   { title: DASHBOARD_TITLES.marketing, url: "/dashboard/marketing", icon: Target },
-  // Сводка проверок руководителя (2026-11-10, lib/dashboard-control.ts).
-  { title: DASHBOARD_TITLES.control, url: "/dashboard/control", icon: Crown },
 ];
 
 /**
@@ -372,7 +376,7 @@ export const SECTIONS: RailSection[] = [
   {
     key: "dashboard",
     title: "Дашборд",
-    url: DASHBOARD_ITEM.url,
+    url: DASHBOARD_CONTROL_URL,
     icon: Widget5,
     paths: DASHBOARD_ITEMS.map((i) => i.url),
   },

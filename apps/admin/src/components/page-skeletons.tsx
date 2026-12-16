@@ -20,6 +20,8 @@ import { todayISO } from "@/lib/format";
 import { defaultPeriod, periodLabel, type PeriodKey } from "@/lib/payroll";
 import { STAFF_ITEMS } from "@/lib/nav-sections";
 import { CONTROL_RULES, CONTROL_RULE_ORDER } from "@/lib/dashboard-control";
+import { PULSE_GROUPS } from "@/lib/dashboard-pulse";
+import { PulseSection, PulseTile } from "@/components/dashboard/pulse-tiles";
 import { SCHEDULE_SKELETON_HOURS, isScheduleSkeletonCell } from "@/lib/page-skeleton-layout";
 import {
   CLASSES_CHARTS,
@@ -2761,13 +2763,25 @@ export function AnalyticsPartnersPageSkeleton() {
 /** «Руководителю»: три списка проверок (routes/_authenticated/dashboard/control.tsx). */
 export function DashboardControlSkeleton() {
   return (
-    <div className="grid gap-3 xl:grid-cols-3">
-      {CONTROL_RULE_ORDER.map((key) => (
-        <DashboardChartSkeleton key={key} title={CONTROL_RULES[key].title}>
-          <DashboardControlRowsSkeleton />
-        </DashboardChartSkeleton>
-      ))}
-    </div>
+    <>
+      {/* Сводка: настоящие заголовки и подписи плиток, болванки значений. */}
+      <div className="space-y-4">
+        {PULSE_GROUPS.map((g) => (
+          <PulseSection key={g.key} title={g.title} tip={g.tip}>
+            {g.tiles.map((t) => (
+              <PulseTile key={t.key} label={t.label} tip={t.tip} value={undefined} />
+            ))}
+          </PulseSection>
+        ))}
+      </div>
+      <div className="grid gap-3 xl:grid-cols-3">
+        {CONTROL_RULE_ORDER.map((key) => (
+          <DashboardChartSkeleton key={key} title={CONTROL_RULES[key].title}>
+            <DashboardControlRowsSkeleton />
+          </DashboardChartSkeleton>
+        ))}
+      </div>
+    </>
   );
 }
 

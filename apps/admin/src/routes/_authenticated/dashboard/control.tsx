@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Copy, Phone } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +8,8 @@ import { ClientNameLink } from "@/components/client-name-link";
 import { CommentsButton } from "@/components/client-comments";
 import { ChartPanel } from "@/components/dashboard/chart-panel";
 import { DashboardShell, type DashboardView } from "@/components/dashboard/dashboard-shell";
+import { PulseDelta, PulseSection, PulseTile } from "@/components/dashboard/pulse-tiles";
+import { useSalesHistory } from "@/components/dashboard/queries";
 import {
   DashboardControlPageSkeleton,
   DashboardControlRowsSkeleton,
@@ -32,14 +34,39 @@ import {
   endingWindow,
   hasFreshComment,
   isRenewed,
+  overdueDebt,
   renewedClients,
   type ControlItem,
   type ControlRuleKey,
   type ControlSale,
   type QueuedRenewal,
 } from "@/lib/dashboard-control";
+import { loadSnapshotMetrics, reportErrors } from "@/lib/dashboard-data";
+import {
+  PULSE_GROUPS,
+  RENEWAL_TONE,
+  TRIAL_TONE,
+  cashIn,
+  changePct,
+  changeTone,
+  countTone,
+  monthForecast,
+  monthToDate,
+  oldestDays,
+  rateTone,
+  renewalWindow,
+  soldMemberships,
+  trialWindow,
+  workdayByClub,
+  workdayTotal,
+  type DayRange,
+  type PulseKey,
+  type PulseTone,
+} from "@/lib/dashboard-pulse";
 import { DASHBOARD_TITLES } from "@/lib/dashboard-stats";
-import { formatNumber, todayISO } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber, todayISO } from "@/lib/format";
+import { REQUESTS_URL } from "@/lib/nav-sections";
+import { tbilisiNow, type WorkdayData } from "@/lib/workday/logic";
 import { plural } from "@/lib/payroll";
 import { copyText } from "@/lib/scripts/logic";
 import { cn } from "@/lib/utils";
@@ -51,12 +78,15 @@ export const Route = createFileRoute("/_authenticated/dashboard/control")({
 });
 
 /**
- * «Руководителю» (решение владельца 2026-11-10): абонементы пакетных клубов,
- * по клиентам которых давно не писали комментарий, — просрочен платёж,
- * заканчивается срок, мало тренировок. Правила и подписи —
- * lib/dashboard-control.ts. Данные — вью client_packages_list (как
- * «Абонементы»: продажи выбранных клубов) и сводка комментариев
- * client_comment_stats. Период дашборда не нужен — всё «на сейчас».
+ * «Руководителю» (решение владельца 2026-11-10; первая страница дашборда и
+ * все клубы по умолчанию — 2026-12-16). Сверху — сводка за секунду
+ * (lib/dashboard-pulse.ts): «Бизнес» с начала месяца и «Работа
+ * администраторов» сейчас. Ниже — абонементы, по клиентам которых давно не
+ * писали комментарий, — просрочен платёж, заканчивается срок, мало
+ * тренировок. Правила и подписи — lib/dashboard-control.ts. Данные — вью
+ * client_packages_list (как «Абонементы»: продажи выбранных клубов) и
+ * сводка комментариев client_comment_stats. Период дашборда не нужен —
+ * всё «на сейчас» и «с начала месяца».
  */
 function ControlPage() {
   return (
@@ -64,6 +94,7 @@ function ControlPage() {
       title={DASHBOARD_TITLES.control}
       skeleton={<DashboardControlSkeleton />}
       withPeriod={false}
+      allClubsByDefault
     >
       {(view) => <ControlBody {...view} />}
     </DashboardShell>
@@ -200,21 +231,434 @@ function ControlBody(view: DashboardView) {
   const today = todayISO();
   const multiClub = view.clubIds.length > 1;
 
+  // Для сводки: клиенты без свежего комментария по спискам и просроченный долг.
+  const summary = useMemo((): ControlSummary | undefined => {
+    if (!rules || !statsReady || comments.isError) return undefined;
+    const now = new Date();
+    const open = (key: ControlRuleKey) =>
+      rules[key].filter((s) => !hasFreshComment(comments.byClient.get(s.client_id), now));
+    const byRule = Object.fromEntries(
+      CONTROL_RULE_ORDER.map((k) => [k, new Set(open(k).map((s) => s.client_id)).size]),
+    ) as Record<ControlRuleKey, number>;
+    const clients = new Set(CONTROL_RULE_ORDER.flatMap((k) => open(k).map((s) => s.client_id)));
+    return {
+      byRule,
+      clients: clients.size,
+      overdueAmount: rules.overdue.reduce(
+        (sum, s) => sum + overdueDebt(s.payments, today).amount,
+        0,
+      ),
+      overdueSales: rules.overdue.length,
+    };
+  }, [rules, statsReady, comments.isError, comments.byClient, today]);
+
   return (
-    <div className="grid items-start gap-3 xl:grid-cols-3">
-      {CONTROL_RULE_ORDER.map((key) => (
-        <RulePanel
-          key={key}
-          rule={key}
-          sales={rules?.[key]}
-          stats={comments.byClient}
-          seen={seen}
-          loading={query.isLoading || (!!rules && !statsReady)}
-          error={query.isError || comments.isError}
-          today={today}
-          crm={query.data?.crm}
-          showClub={multiClub}
-        />
+    <>
+      <Pulse view={view} control={summary} controlFailed={query.isError || comments.isError} />
+      <div id="control-lists" className="grid scroll-mt-4 items-start gap-3 xl:grid-cols-3">
+        {CONTROL_RULE_ORDER.map((key) => (
+          <RulePanel
+            key={key}
+            rule={key}
+            sales={rules?.[key]}
+            stats={comments.byClient}
+            seen={seen}
+            loading={query.isLoading || (!!rules && !statsReady)}
+            error={query.isError || comments.isError}
+            today={today}
+            crm={query.data?.crm}
+            showClub={multiClub}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Сводка «за секунду» (lib/dashboard-pulse.ts)
+
+type ControlSummary = {
+  /** Клиентов без свежего комментария — по каждому списку и всего. */
+  byRule: Record<ControlRuleKey, number>;
+  clients: number;
+  overdueAmount: number;
+  overdueSales: number;
+};
+
+type Counted = { count: number; oldest: string | null };
+
+type TeamData = {
+  /** undefined — не удалось загрузить (у плитки «—»). */
+  workday?: WorkdayData;
+  unmarked?: { bookings: number; classes: number };
+  requests?: Counted;
+  feedback?: Counted;
+};
+
+/** Сколько ждёт и с какого времени самое старое: запрос с count и одной строкой. */
+async function countOldest(
+  query: () => PromiseLike<{
+    data: unknown;
+    count: number | null;
+    error: { message: string } | null;
+  }>,
+): Promise<Counted> {
+  const { data, count, error } = await query();
+  if (error) throw new Error(error.message);
+  const first = ((data ?? []) as { created_at: string | null }[])[0];
+  return { count: count ?? 0, oldest: first?.created_at ?? null };
+}
+
+/** Посещения с отметкой «Посетил» за отрезок (по дате занятия). */
+async function countVisits(clubIds: string[], range: DayRange) {
+  const start = (d: string) => new Date(`${d}T00:00:00`).toISOString();
+  const next = (d: string) => {
+    const x = new Date(`${d}T00:00:00`);
+    x.setDate(x.getDate() + 1);
+    return x.toISOString();
+  };
+  const { count, error } = await supabase
+    .from("bookings_log")
+    .select("id", { count: "exact", head: true })
+    .in("studio_id", clubIds)
+    .eq("status", "attended")
+    .gte("starts_at", start(range.from))
+    .lt("starts_at", next(range.to));
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+/**
+ * Работа администраторов «сейчас». Запросы независимы: упавший даёт «—»
+ * только своей плитке, остальные считаются (текст ошибки — в общий тост).
+ */
+async function loadTeam(clubIds: string[], day: string, name: string): Promise<TeamData> {
+  const errors: string[] = [];
+  const guard = async <T,>(p: () => Promise<T>) => {
+    try {
+      return await p();
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e));
+      return undefined;
+    }
+  };
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+  const [workday, unmarked, requests, feedback] = await Promise.all([
+    guard(async (): Promise<WorkdayData> => {
+      const run = async <T,>(
+        q: PromiseLike<{ data: unknown; error: { message: string } | null }>,
+      ) => {
+        const { data, error } = await q;
+        if (error) throw new Error(error.message);
+        return (data ?? []) as T[];
+      };
+      const [sections, items, checks] = await Promise.all([
+        run<WorkdayData["sections"][number]>(
+          supabase
+            .from("workday_sections")
+            .select("id, studio_id, title, sort_order")
+            .in("studio_id", clubIds),
+        ),
+        run<WorkdayData["items"][number]>(
+          supabase
+            .from("workday_items")
+            .select(
+              "id, studio_id, section_id, title, details, details_expanded, start_time, due_time, sort_order",
+            )
+            .in("studio_id", clubIds),
+        ),
+        run<WorkdayData["checks"][number]>(
+          supabase
+            .from("workday_checks")
+            .select("item_id, day, checked_by, checked_by_name, checked_at")
+            .in("studio_id", clubIds)
+            .eq("day", day),
+        ),
+      ]);
+      return { sections, items, checks };
+    }),
+    // Записи «Забронировано» на занятиях, которые закончились за 7 дней и не
+    // отменены клубом, — отметку забыли.
+    guard(async () => {
+      const rows = await loadAll<{ entry_id: string }>((lo, hi) =>
+        supabase
+          .from("schedule_bookings")
+          .select("id, entry_id, entry:schedule_entries!inner(id)")
+          .in("studio_id", clubIds)
+          .eq("status", "booked")
+          .lt("entry.ends_at", now.toISOString())
+          .gte("entry.starts_at", weekAgo.toISOString())
+          .is("entry.cancelled_at", null)
+          .order("id")
+          .range(lo, hi),
+      );
+      return { bookings: rows.length, classes: new Set(rows.map((r) => r.entry_id)).size };
+    }),
+    guard(() =>
+      countOldest(() =>
+        supabase
+          .from("client_requests")
+          .select("created_at", { count: "exact" })
+          .in("studio_id", clubIds)
+          .is("processed_at", null)
+          .order("created_at")
+          .limit(1),
+      ),
+    ),
+    guard(() =>
+      countOldest(() =>
+        supabase
+          .from("feedback")
+          .select("created_at", { count: "exact" })
+          .in("studio_id", clubIds)
+          .eq("status", "pending")
+          .order("created_at")
+          .limit(1),
+      ),
+    ),
+  ]);
+  reportErrors(`${name}: часть сводки не загрузилась`, errors);
+  return { workday, unmarked, requests, feedback };
+}
+
+const CLIENTS_UNIT: [string, string, string] = ["клиент", "клиента", "клиентов"];
+const DAYS_UNIT: [string, string, string] = ["день", "дня", "дней"];
+const CLASSES_UNIT: [string, string, string] = ["занятии", "занятиях", "занятиях"];
+
+/** «1–16 дек.» — отрезок одной строкой. */
+function rangeText(r: DayRange) {
+  return r.from === r.to ? formatDate(r.from) : `${formatDate(r.from)}–${formatDate(r.to)}`;
+}
+
+function waitingLine(c: Counted | undefined) {
+  if (!c?.count || !c.oldest) return null;
+  const days = oldestDays(c.oldest) ?? 0;
+  return days === 0
+    ? "самая старая — сегодня"
+    : `самая старая ждёт ${formatNumber(days)} ${plural(days, DAYS_UNIT)}`;
+}
+
+function Pulse({
+  view,
+  control,
+  controlFailed,
+}: {
+  view: DashboardView;
+  control: ControlSummary | undefined;
+  controlFailed: boolean;
+}) {
+  const today = todayISO();
+  const tbilisi = tbilisiNow();
+  const month = monthToDate(today);
+
+  const history = useSalesHistory(view);
+  // Тот же ключ, что у «Общих показателей»: перешли туда — уже загружено.
+  const snapshot = useQuery({
+    queryKey: ["dashboard", view.scope, "snapshot"],
+    queryFn: async () => {
+      const { metrics, errors } = await loadSnapshotMetrics(view.clubIds);
+      reportErrors(`${view.name}: часть текущих показателей не загрузилась`, errors);
+      return metrics;
+    },
+    meta: { errorMessage: `${view.name}: не удалось загрузить текущие показатели` },
+  });
+  const visits = useQuery({
+    queryKey: ["dashboard", view.scope, "pulse-visits", today],
+    queryFn: async () => {
+      const [current, previous] = await Promise.all([
+        countVisits(view.clubIds, month.current),
+        countVisits(view.clubIds, month.previous),
+      ]);
+      return { current, previous };
+    },
+    meta: { errorMessage: `${view.name}: не удалось посчитать посещения` },
+  });
+  const team = useQuery({
+    queryKey: ["dashboard", view.scope, "pulse-team", tbilisi.day],
+    queryFn: () => loadTeam(view.clubIds, tbilisi.day, view.name),
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    meta: { errorMessage: `${view.name}: не удалось загрузить работу администраторов` },
+  });
+
+  const business = useMemo(() => {
+    if (!history.data) return undefined;
+    const h = history.data;
+    const month = monthToDate(today);
+    const cash = cashIn(h, month.current);
+    const cashPrev = cashIn(h, month.previous);
+    return {
+      cash,
+      cashPrev,
+      forecast: monthForecast(cash, month.daysElapsed, month.daysInMonth),
+      sold: soldMemberships(h.sales, month.current),
+      soldPrev: soldMemberships(h.sales, month.previous).total,
+      renewal: renewalWindow(h.sales, today),
+      trials: trialWindow(h.sales, today),
+    };
+  }, [history.data, today]);
+
+  const prevText = `к ${rangeText(month.previous)}`;
+  const tiles: Record<
+    PulseKey,
+    { value: string | null | undefined; tone?: PulseTone; lines?: ReactNode[]; href?: string }
+  > = (() => {
+    const b = business;
+    const failed = history.isError ? null : undefined;
+    const t = team.data;
+    const teamValue = <T,>(v: T | undefined, f: (v: T) => string) =>
+      team.isError ? null : !t ? undefined : v === undefined ? null : f(v);
+
+    const workdayClubs = t?.workday
+      ? workdayByClub(t.workday, view.clubIds, tbilisi.minutes)
+      : undefined;
+    const wd = workdayClubs && workdayTotal(workdayClubs);
+    const clubName = (id: string) => view.clubs.find((c) => c.id === id)?.name ?? "Клуб";
+
+    return {
+      cash: {
+        value: b ? formatMoney(b.cash) : failed,
+        tone: b ? changeTone(changePct(b.cash, b.cashPrev)) : undefined,
+        lines: b && [
+          <PulseDelta key="d" pct={changePct(b.cash, b.cashPrev)} suffix={prevText} />,
+          `прогноз на месяц ≈ ${formatMoney(b.forecast)}`,
+        ],
+      },
+      sold: {
+        value: b ? formatNumber(b.sold.total) : failed,
+        tone: b ? changeTone(changePct(b.sold.total, b.soldPrev)) : undefined,
+        lines: b && [
+          <PulseDelta key="d" pct={changePct(b.sold.total, b.soldPrev)} suffix={prevText} />,
+          `новых ${formatNumber(b.sold.new)} · продлений ${formatNumber(b.sold.renewal)} · вернулись ${formatNumber(b.sold.return)}`,
+        ],
+      },
+      renewal: {
+        value: b ? (b.renewal.rate === null ? "—" : `${b.renewal.rate.toFixed(0)} %`) : failed,
+        tone: b ? rateTone(b.renewal.rate, RENEWAL_TONE.good, RENEWAL_TONE.bad) : undefined,
+        lines: b && [
+          b.renewal.base
+            ? `продлили ${formatNumber(b.renewal.renewed)} из ${formatNumber(b.renewal.base)}`
+            : "за 30 дней абонементы не заканчивались",
+          b.renewal.lost > 0 &&
+            `ушли ${formatNumber(b.renewal.lost)} ${plural(b.renewal.lost, CLIENTS_UNIT)}`,
+        ],
+      },
+      trials: {
+        value: b ? (b.trials.rate === null ? "—" : `${b.trials.rate.toFixed(0)} %`) : failed,
+        tone: b ? rateTone(b.trials.rate, TRIAL_TONE.good, TRIAL_TONE.bad) : undefined,
+        lines: b && [
+          b.trials.trials
+            ? `купили ${formatNumber(b.trials.converted)} из ${formatNumber(b.trials.trials)} за 30 дней`
+            : "за 30 дней пробных не было",
+          b.trials.lost > 0 && `не купили ${formatNumber(b.trials.lost)}`,
+        ],
+      },
+      active: {
+        value: snapshot.isError
+          ? null
+          : snapshot.data
+            ? snapshot.data.activeClients === undefined
+              ? null
+              : formatNumber(snapshot.data.activeClients)
+            : undefined,
+        lines: ["с действующим абонементом сейчас"],
+      },
+      visits: {
+        value: visits.isError ? null : visits.data ? formatNumber(visits.data.current) : undefined,
+        tone: visits.data
+          ? changeTone(changePct(visits.data.current, visits.data.previous))
+          : undefined,
+        lines: visits.data && [
+          <PulseDelta
+            key="d"
+            pct={changePct(visits.data.current, visits.data.previous)}
+            suffix={prevText}
+          />,
+        ],
+      },
+      workday: {
+        value: teamValue(wd, (w) =>
+          w.total ? `${formatNumber(w.done)} из ${formatNumber(w.total)}` : "—",
+        ),
+        tone: wd?.tone,
+        lines: wd && [
+          wd.total === 0
+            ? "пункты не настроены"
+            : wd.overdue > 0
+              ? `просрочено ${formatNumber(wd.overdue)}`
+              : wd.done === wd.total
+                ? "всё сделано"
+                : "без просрочек",
+          workdayClubs &&
+            workdayClubs.length > 1 &&
+            workdayClubs
+              .map(
+                (c) =>
+                  `${clubName(c.studioId)} ${c.done}/${c.total}${c.overdue ? ` (!${c.overdue})` : ""}`,
+              )
+              .join(" · "),
+        ],
+      },
+      unmarked: {
+        value: teamValue(t?.unmarked, (u) => formatNumber(u.bookings)),
+        tone: t?.unmarked ? countTone(t.unmarked.bookings, 3) : undefined,
+        lines: t?.unmarked && [
+          t.unmarked.bookings
+            ? `записей на ${formatNumber(t.unmarked.classes)} ${plural(t.unmarked.classes, CLASSES_UNIT)} за 7 дней`
+            : "все прошедшие занятия отмечены",
+        ],
+      },
+      comments: {
+        value: controlFailed ? null : control ? formatNumber(control.clients) : undefined,
+        tone: control ? countTone(control.clients) : undefined,
+        href: "#control-lists",
+        lines: control && [
+          control.clients
+            ? `просрочка ${control.byRule.overdue} · срок ${control.byRule.ending} · остаток ${control.byRule.balance}`
+            : "со всеми на связи",
+        ],
+      },
+      overdue: {
+        value: controlFailed ? null : control ? formatMoney(control.overdueAmount) : undefined,
+        tone: control ? (control.overdueAmount > 0 ? "bad" : "good") : undefined,
+        lines: control && [
+          control.overdueSales
+            ? `${formatNumber(control.overdueSales)} ${plural(control.overdueSales, SALES_UNIT)}`
+            : "просрочек нет",
+          snapshot.data?.debtTotal !== undefined &&
+            `весь долг ${formatMoney(snapshot.data.debtTotal)}`,
+        ],
+      },
+      requests: {
+        value: teamValue(t?.requests, (r) => formatNumber(r.count)),
+        tone: t?.requests ? countTone(t.requests.count) : undefined,
+        href: REQUESTS_URL,
+        lines: t?.requests && [waitingLine(t.requests) ?? "все отработаны"],
+      },
+      feedback: {
+        value: teamValue(t?.feedback, (r) => formatNumber(r.count)),
+        tone: t?.feedback ? countTone(t.feedback.count) : undefined,
+        href: "/feedback",
+        lines: t?.feedback && [waitingLine(t.feedback) ?? "все отработаны"],
+      },
+    };
+  })();
+
+  const notes = {
+    business: `${rangeText(month.current)}`,
+    team: "сейчас",
+  };
+
+  return (
+    <div className="space-y-4">
+      {PULSE_GROUPS.map((g) => (
+        <PulseSection key={g.key} title={g.title} tip={g.tip} note={notes[g.key]}>
+          {g.tiles.map((tile) => (
+            <PulseTile key={tile.key} label={tile.label} tip={tile.tip} {...tiles[tile.key]} />
+          ))}
+        </PulseSection>
       ))}
     </div>
   );

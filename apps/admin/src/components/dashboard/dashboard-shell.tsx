@@ -47,6 +47,7 @@ export function DashboardShell({
   title,
   skeleton,
   withPeriod = true,
+  allClubsByDefault = false,
   children,
 }: {
   title: string;
@@ -55,6 +56,11 @@ export function DashboardShell({
    * период ему не нужен и сбросом не считается.
    */
   withPeriod?: boolean;
+  /**
+   * Пока клубы не выбирали — все клубы, а не клуб из шапки («Руководителю»,
+   * решение владельца 2026-12-16); «Сбросить» тоже возвращает все.
+   */
+  allClubsByDefault?: boolean;
   /** Тело подраздела, пока данных нет (то же, что в скелетоне страницы). */
   skeleton: ReactNode;
   children: (view: DashboardView) => ReactNode;
@@ -83,16 +89,17 @@ export function DashboardShell({
       </AdminShell>
     );
 
-  const clubIds = resolveClubIds(clubs, activeId, filters.clubIds);
+  const clubIds = resolveClubIds(clubs, activeId, filters.clubIds, allClubsByDefault);
   const selected = clubs.filter((c) => clubIds.includes(c.id));
   const fromDate = filters.range?.from;
   const toDate = filters.range?.to ?? filters.range?.from;
   const period = fromDate && toDate ? { from: toISO(fromDate), to: toISO(toDate) } : null;
-  // Сбросить есть что, если период — не текущий месяц или клубы — не клуб из шапки.
-  const changed =
-    (withPeriod && !isCurrentMonth(filters.range)) ||
-    clubIds.length !== 1 ||
-    clubIds[0] !== defaultClubId(clubs, activeId);
+  // Сбросить есть что, если период — не текущий месяц или клубы — не те, что
+  // по умолчанию (клуб из шапки или все клубы).
+  const clubsChanged = allClubsByDefault
+    ? clubIds.length !== clubs.length
+    : clubIds.length !== 1 || clubIds[0] !== defaultClubId(clubs, activeId);
+  const changed = (withPeriod && !isCurrentMonth(filters.range)) || clubsChanged;
 
   const view: DashboardView = {
     clubs: selected,

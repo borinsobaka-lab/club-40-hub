@@ -13,16 +13,19 @@ export function defaultClubId(clubs: ClubLite[], activeId: string | null): strin
 
 /**
  * Выбранные клубы: сохранённый выбор без недоступных; пусто или не выбрано —
- * клуб по умолчанию.
+ * клуб по умолчанию, а у подраздела с `allByDefault` («Руководителю») — все
+ * клубы.
  */
 export function resolveClubIds(
   clubs: ClubLite[],
   activeId: string | null,
   chosen: string[] | null,
+  allByDefault = false,
 ): string[] {
   const valid = new Set(chosen ?? []);
   const kept = clubs.filter((c) => valid.has(c.id)).map((c) => c.id);
   if (kept.length) return kept;
+  if (allByDefault) return clubs.map((c) => c.id);
   const fallback = defaultClubId(clubs, activeId);
   return fallback ? [fallback] : [];
 }

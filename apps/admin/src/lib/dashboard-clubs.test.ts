@@ -26,6 +26,11 @@ describe("клуб по умолчанию", () => {
     expect(resolveClubIds(clubs, "b", null)).toEqual(["b"]);
   });
 
+  test("«Руководителю»: без выбора — все клубы, выбор сохраняется", () => {
+    expect(resolveClubIds(clubs, "b", null, true)).toEqual(["a", "b", "c"]);
+    expect(resolveClubIds(clubs, "b", ["c"], true)).toEqual(["c"]);
+  });
+
   test("недоступные отбрасываются, порядок — как в списке клубов", () => {
     expect(resolveClubIds(clubs, "b", ["x", "c", "a"])).toEqual(["a", "c"]);
     expect(resolveClubIds(clubs, "b", ["x"])).toEqual(["b"]);

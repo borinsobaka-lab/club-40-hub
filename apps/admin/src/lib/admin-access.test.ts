@@ -157,7 +157,9 @@ describe("права в админке", () => {
     // Раздел рейки открыт из любой студии — от активной не зависит.
     expect(canOpenPath(mixed, B, "/dashboard")).toBe(true);
     expect(firstAllowedUrl(mixed, B)).toBe("/cash");
-    expect(firstAllowedUrl({ ...mixed, studios: { [A]: mixed.studios[A] } }, A)).toBe("/dashboard");
+    expect(firstAllowedUrl({ ...mixed, studios: { [A]: mixed.studios[A] } }, A)).toBe(
+      "/dashboard/control",
+    );
     // Без «Клуба» в рейке дашборд закрыт, как и разделы студий.
     expect(canOpenPath({ ...mixed, rail: ["app"] }, A, "/dashboard")).toBe(false);
   });
