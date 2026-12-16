@@ -3,13 +3,14 @@
  * внешних хранилищ и CDN нет — решение владельца 2026-10-24).
  *
  * В документе статьи файл хранится ссылкой `kbfile:<путь в бакете>`, а не
- * адресом: адрес подписанный и живёт час. Показать — resolveKbFileUrl
- * (подписанная ссылка, кэш до истечения). Путь — {база}/{статья}/{файл}:
+ * адресом: адрес подписанный и временный. Показать — resolveKbFileUrl
+ * (подписанная ссылка, запоминается между открытиями — lib/signed-url-cache). Путь — {база}/{статья}/{файл}:
  * по первой папке Storage проверяет доступ к базе.
  */
 import { supabase } from "@/integrations/supabase/client";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/integrations/supabase/env";
 import { documentFilePaths, replaceDocumentFiles } from "@/lib/kb/document";
+import { cachedSignedUrl } from "@/lib/signed-url-cache";
 import { fitImage } from "@/lib/storage";
 
 export const KB_BUCKET = "kb-media";
@@ -18,7 +19,6 @@ export const KB_FILE_PREFIX = "kbfile:";
 export const KB_MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 const SIGNED_TTL_S = 60 * 60;
-const cache = new Map<string, { url: string; expires: number }>();
 
 export function isKbFile(url: string | null | undefined): boolean {
   return !!url && url.startsWith(KB_FILE_PREFIX);
@@ -126,18 +126,10 @@ function storageError(xhr: XMLHttpRequest): string {
   }
 }
 
-/** Адрес для показа: у своих файлов — подписанная ссылка на час. */
+/** Адрес для показа: у своих файлов — подписанная ссылка (запоминается). */
 export async function resolveKbFileUrl(url: string): Promise<string> {
   if (!isKbFile(url)) return url;
-  const path = kbFilePath(url);
-  const hit = cache.get(path);
-  if (hit && hit.expires > Date.now() + 60_000) return hit.url;
-  const { data, error } = await supabase.storage
-    .from(KB_BUCKET)
-    .createSignedUrl(path, SIGNED_TTL_S);
-  if (error || !data) throw new Error(error?.message ?? "Файл недоступен");
-  cache.set(path, { url: data.signedUrl, expires: Date.now() + SIGNED_TTL_S * 1000 });
-  return data.signedUrl;
+  return cachedSignedUrl(KB_BUCKET, kbFilePath(url));
 }
 
 /** Ссылка «Скачать»: браузер сохранит файл под его именем, а не откроет. */
