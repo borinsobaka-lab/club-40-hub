@@ -608,6 +608,15 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 /* Запас снизу у рабочей области, пока на странице есть плавающие действия:
    конец таблицы и пагинация прокручиваются из-под кнопок. */
+/* Доска листается мышью (useDragScroll): пока тянут — «сжатая рука» везде и
+   без выделения текста. */
+html.drag-scrolling,
+html.drag-scrolling * {
+  cursor: grabbing !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
 .admin-main:has(.fab-actions) {
   padding-bottom: 6.5rem;
 }

@@ -51,7 +51,13 @@ export function Kanban({
 }) {
   const boardRef = useDragScroll<HTMLDivElement>();
   return (
-    <div ref={boardRef} className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
+    // Отрицательные поля = поля рабочей области (`p-3 sm:p-4 lg:p-6` у <main> в
+    // AdminShell): при прокрутке колонки уходят под самый край рабочей зоны,
+    // а не обрезаются в её отступе; в начале и в конце отступ прежний.
+    <div
+      ref={boardRef}
+      className="-mx-3 flex min-h-0 flex-1 cursor-grab gap-3 overflow-x-auto px-3 pb-2 sm:-mx-4 sm:px-4 lg:-mx-6 lg:px-6"
+    >
       {stages.map((stage) => (
         <Column
           key={stage.id}
