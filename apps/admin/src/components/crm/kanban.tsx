@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 
 import { StaffAvatar } from "@/components/employee-photo";
 import { Button } from "@/components/ui/button";
+import { useDragScroll } from "@/hooks/use-drag-scroll";
 import type { ContactUnread } from "@/lib/crm/data";
 import { ageLabel, sumBudget } from "@/lib/crm/logic";
 import type { CrmDeal, CrmPerson, CrmStage } from "@/lib/crm/types";
@@ -18,7 +19,9 @@ const DRAG_TYPE = "crm-deal";
 
 /**
  * Канбан воронки: колонка на этап (число сделок и сумма бюджета), карточки
- * перетаскиваются между этапами. На телефоне — прокрутка вбок, этап сделки
+ * перетаскиваются между этапами. Доску листают вбок и мышью: нажать на
+ * пустое место и вести в сторону (`useDragScroll`; у мыши на Windows
+ * горизонтальной прокрутки нет). На телефоне — прокрутка вбок, этап сделки
  * меняется в её карточке.
  */
 export function Kanban({
@@ -46,8 +49,9 @@ export function Kanban({
   onMove: (deal: CrmDeal, stage: CrmStage) => void;
   onAdd: (stageId: string) => void;
 }) {
+  const boardRef = useDragScroll<HTMLDivElement>();
   return (
-    <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
+    <div ref={boardRef} className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
       {stages.map((stage) => (
         <Column
           key={stage.id}
