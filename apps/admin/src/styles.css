@@ -170,9 +170,11 @@
   --sidebar-ring: oklch(0.704 0.04 256.788);
 
   /* Рейка разделов слева от меню (AppRail): на тон темнее --sidebar, чтобы
-     читалась отдельной колонкой. Ширина входит в --sidebar-width (ui/sidebar). */
+     читалась отдельной колонкой. На широком экране свёрнута в полоску
+     --rail-strip — она и входит в --sidebar-width (ui/sidebar). */
   --rail: #12161b;
   --rail-width: 4rem;
+  --rail-strip: 1.5rem;
 
   /* Фирменный цвет: иконка активного пункта меню и её свечение, отметка
      «сегодня» в расписании. Кнопки и ссылки — на --primary. */
@@ -959,6 +961,47 @@ body[data-sidebar-resizing] {
   }
 }
 
+/* Свёрнутая рейка разделов (AppRail collapsed): стоит за левым краем экрана и
+   выезжает поверх меню при наведении на полоску. Только transform — его ведёт
+   видеокарта, раскладка страницы и таблицы не пересчитываются; слой готов
+   заранее (will-change). Задержки: на открытие — чтобы не выскакивала, когда
+   курсор пролетает мимо, на закрытие — чтобы не захлопывалась, если на миг
+   съехал с края. :focus-visible, а не :focus-within: после нажатия мышью
+   фокус остаётся на ссылке, и рейка не закрылась бы. */
+.rail-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  contain: layout style;
+  transform: translateX(-100%);
+  transition: transform 160ms ease-in 140ms;
+  will-change: transform;
+}
+/* За краем свечение активного раздела не крутим — его всё равно не видно. */
+.rail-dock .rail-glow::before {
+  animation-play-state: paused;
+}
+@media (hover: hover) {
+  .rail-dock:hover {
+    @apply rail-open;
+  }
+}
+/* data-open — касание полоски на планшете: наведения там нет (RailDock). */
+.rail-dock[data-open],
+.rail-dock:has(:focus-visible) {
+  @apply rail-open;
+}
+
+@utility rail-open {
+  & .rail-panel {
+    transform: none;
+    transition: transform 180ms cubic-bezier(0.2, 0, 0, 1) 60ms;
+  }
+  & .rail-glow::before {
+    animation-play-state: running;
+  }
+}
+
 @keyframes gradient-flow {
   0% {
     background-position: 0% 50%;
@@ -1028,19 +1071,19 @@ body[data-sidebar-resizing] {
   }
 }
 
-/* Новогодняя рейка (components/rail-winter.tsx): снег падает сверху вниз со
-   сносом вбок (--snow-drift) и покачиванием, лампочки гирлянды мерцают и
-   переливаются по кругу цветов, сама гирлянда покачивается. При «меньше движения» снег скрыт, а
+/* Новогодняя полоса справа (components/edge-winter.tsx): снег падает сверху
+   вниз со сносом вбок (--snow-drift) и покачиванием, лампочки гирлянд мерцают
+   и переливаются по кругу цветов. При «меньше движения» снег скрыт, а
    лампочки остаются в исходном виде — просто горят. */
-.rail-snow {
+.winter-snow {
   transform: translate3d(0, -12px, 0);
-  animation-name: rail-snow-fall;
+  animation-name: winter-snow-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
   will-change: transform;
 }
 
-@keyframes rail-snow-fall {
+@keyframes winter-snow-fall {
   from {
     transform: translate3d(0, -12px, 0);
   }
@@ -1049,14 +1092,14 @@ body[data-sidebar-resizing] {
   }
 }
 
-.rail-snow-sway {
-  animation-name: rail-snow-sway;
+.winter-snow-sway {
+  animation-name: winter-snow-sway;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
   animation-direction: alternate;
 }
 
-@keyframes rail-snow-sway {
+@keyframes winter-snow-sway {
   from {
     transform: translateX(-3px);
   }
@@ -1065,29 +1108,14 @@ body[data-sidebar-resizing] {
   }
 }
 
-.rail-bulb {
+.winter-bulb {
   filter: drop-shadow(0 0 2px currentColor);
   animation:
-    rail-bulb-twinkle 2.2s ease-in-out infinite,
-    rail-bulb-colors 12s linear infinite;
+    winter-bulb-twinkle 2.2s ease-in-out infinite,
+    winter-bulb-colors 12s linear infinite;
 }
 
-/* Гирлянда чуть покачивается, подвешенная за верх. */
-.rail-garland {
-  transform-origin: 50% 0;
-  animation: rail-garland-sway 7s ease-in-out infinite alternate;
-}
-
-@keyframes rail-garland-sway {
-  from {
-    transform: rotate(-1.2deg);
-  }
-  to {
-    transform: rotate(1.2deg);
-  }
-}
-
-@keyframes rail-bulb-twinkle {
+@keyframes winter-bulb-twinkle {
   0%,
   100% {
     opacity: 1;
@@ -1099,7 +1127,7 @@ body[data-sidebar-resizing] {
   }
 }
 
-@keyframes rail-bulb-colors {
+@keyframes winter-bulb-colors {
   0%,
   100% {
     color: #ff4d6d;

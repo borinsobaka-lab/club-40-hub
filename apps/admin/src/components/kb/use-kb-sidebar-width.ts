@@ -38,5 +38,5 @@ export function useKbSidebarWidth() {
       // приватный режим — ширина вернётся к обычной при перезагрузке
     }
   }, []);
-  return { width, setWidth, cssWidth: `calc(var(--rail-width) + ${width}px)` };
+  return { width, setWidth, cssWidth: `calc(var(--rail-strip) + ${width}px)` };
 }

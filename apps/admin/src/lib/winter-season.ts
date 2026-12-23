@@ -1,5 +1,5 @@
 /**
- * Новогоднее оформление рейки (снег и гирлянда — components/rail-winter.tsx):
+ * Новогоднее оформление — полоса справа (components/edge-winter.tsx):
  * показывается с 1 декабря по 14 января включительно, по дате компьютера.
  */
 export function isWinterSeason(date: Date): boolean {
