@@ -66,6 +66,7 @@ import {
   CreditCard as CreditCardArt,
   Database as DatabaseArt,
   Download as DownloadArt,
+  Dumbbell as DumbbellArt,
   Ellipsis as EllipsisArt,
   Eraser as EraserArt,
   ExternalLink as ExternalLinkArt,
@@ -219,6 +220,7 @@ export const Copy = icon(CopyArt, "Copy");
 export const CreditCard = icon(CreditCardArt, "CreditCard");
 export const Database = icon(DatabaseArt, "Database");
 export const Download = icon(DownloadArt, "Download");
+export const Dumbbell = icon(DumbbellArt, "Dumbbell");
 export const Ellipsis = icon(EllipsisArt, "Ellipsis");
 export const Eraser = icon(EraserArt, "Eraser");
 export const ExternalLink = icon(ExternalLinkArt, "ExternalLink");
