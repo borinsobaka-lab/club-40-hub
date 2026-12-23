@@ -429,11 +429,16 @@ export function AppSidebar() {
         Слева — рейка разделов (AppRail; там же «Мобильное приложение»,
         «Доступы» и «Клубы»), справа — меню клуба или меню раздела
         («Мобильное приложение», «Доступы», «Клубы»).
-        Ширина панели (--sidebar-width) уже включает рейку; в шторке на
-        телефоне рейка тоже есть, переход по ней шторку не закрывает.
+        Ширина панели (--sidebar-width) включает свёрнутую рейку (полоску
+        --rail-strip): развёрнутая выезжает поверх меню. В шторке на телефоне
+        рейка видна целиком, переход по ней шторку не закрывает.
       */}
       <div className="flex h-full min-h-0">
-        <AppRail activeKey={railKey} onPreview={isMobile ? previewRail : undefined} />
+        <AppRail
+          collapsed={!isMobile}
+          activeKey={railKey}
+          onPreview={isMobile ? previewRail : undefined}
+        />
         <div className="relative flex min-w-0 flex-1 flex-col">
           {kbBaseId && !isMobile && <KbSidebarResize {...kbWidth} />}
           <SidebarHeader className="px-3 py-4">

@@ -1,6 +1,6 @@
-import { WinterSnow } from "@/components/rail-winter";
+import type { CSSProperties } from "react";
 import { useWinterSeason } from "@/hooks/use-winter-season";
-import { makeFlakes, seededRandom, WINTER_GUTTER } from "@/lib/winter-season";
+import { makeFlakes, seededRandom, WINTER_GUTTER, type Flake } from "@/lib/winter-season";
 
 /**
  * Новогодняя полоса справа от рабочей области (решение владельца 2026-12-10):
@@ -32,6 +32,47 @@ export function EdgeWinter() {
 }
 
 const EDGE_FLAKES = makeFlakes(2026, 14, 10);
+
+/** Падающий снег во весь родительский блок (он — relative и overflow-hidden). */
+function WinterSnow({ flakes }: { flakes: Flake[] }) {
+  return (
+    <div className="absolute inset-0 motion-reduce:hidden">
+      {flakes.map((f, i) => (
+        <span
+          key={i}
+          className="winter-snow absolute top-0"
+          style={
+            {
+              left: `${f.left}%`,
+              "--snow-drift": `${f.drift}px`,
+              animationDuration: `${f.duration}s`,
+              animationDelay: `${f.delay}s`,
+            } as CSSProperties
+          }
+        >
+          <span
+            className="winter-snow-sway block"
+            style={{ animationDuration: `${f.sway}s`, animationDelay: `${f.delay}s` }}
+          >
+            {f.star ? (
+              <span
+                className="block leading-none text-white"
+                style={{ fontSize: f.size, opacity: f.opacity }}
+              >
+                {"❄\uFE0E"}
+              </span>
+            ) : (
+              <span
+                className="block rounded-full bg-white blur-[0.5px]"
+                style={{ width: f.size, height: f.size, opacity: f.opacity }}
+              />
+            )}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
 
 type Pt = { x: number; y: number };
 type Curve = [Pt, Pt, Pt];
@@ -141,8 +182,8 @@ const BRANCHES: BranchDef[] = [
 ];
 
 // Гирлянды между пучками: провод подвешен у правого края в двух точках и
-// провисает влево-вниз, лампочки висят вниз, мерцают и переливаются, как в
-// рейке (`.rail-bulb`). viewBox 44 × height.
+// провисает влево-вниз, лампочки висят вниз, мерцают и переливаются
+// (`.winter-bulb`). viewBox 44 × height.
 type GarlandDef = { height: number; wire: Curve; bulbs: number[] };
 const GARLANDS: GarlandDef[] = [
   {
@@ -193,7 +234,7 @@ function Garland({ top, variant }: { top: string; variant: number }) {
           <g key={t} transform={`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`}>
             <rect x={-1.2} y={-0.4} width={2.4} height={2.2} rx={0.5} fill="#55635a" />
             <path
-              className="rail-bulb"
+              className="winter-bulb"
               d="M0 1.6 C2.3 1.6 2.9 4.4 2.1 6.6 C1.6 8 0.8 8.6 0 8.6 C-0.8 8.6 -1.6 8 -2.1 6.6 C-2.9 4.4 -2.3 1.6 0 1.6 Z"
               fill="currentColor"
               style={{
