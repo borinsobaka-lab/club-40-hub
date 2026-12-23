@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useStaffProfile } from "@/hooks/use-staff-profile";
 import { SellerSelect } from "@/components/seller-select";
-import { StaffOption } from "@/components/employee-photo";
+import { TrainerSelect } from "@/components/trainer-select";
 import { isAdminRole } from "@/lib/staff-directory";
-import { SELLER_TIP, useStudioStaff } from "@/lib/studio-staff";
+import { NO_TRAINER, SELLER_TIP, useStudioStaff } from "@/lib/studio-staff";
 import { useStudios } from "@/hooks/use-studios";
 import { useCatalogStudioIds } from "@/hooks/use-catalog-studios";
 import { unwrap } from "@/lib/query";
@@ -78,7 +78,6 @@ import { CarryoverForm } from "@/components/carryover-form";
 // клубов сети, а касса, зарплаты и дашборд считаются по клубу продажи.
 // Администраторы и тренеры в списках — этого клуба.
 /** Значение «Без тренера»: у пунктов Radix Select пустой строки быть не может. */
-const NO_TRAINER = "none";
 
 type MembershipRow = {
   id: string;
@@ -643,22 +642,11 @@ function SaleForm({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {!isTrial && (
                 <FormField label="Тренер" tip={SALE_TIPS.trainer} optional>
-                  <Select
+                  <TrainerSelect
+                    trainers={trainers}
                     value={trainer ? form.trainerId : NO_TRAINER}
-                    onValueChange={(v) => set("trainerId", v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_TRAINER}>Без тренера</SelectItem>
-                      {trainers.map((r) => (
-                        <SelectItem key={r.id} value={r.id} textValue={r.full_name}>
-                          <StaffOption name={r.full_name} photo={r.photo_url} />
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    onChange={(v) => set("trainerId", v)}
+                  />
                 </FormField>
               )}
               <FormField label="Промокод" tip={SALE_TIPS.promo} optional>

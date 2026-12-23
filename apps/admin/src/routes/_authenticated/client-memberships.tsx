@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   CreditCard,
+  Dumbbell,
   Loader2,
   Plus,
   Receipt,
@@ -34,10 +35,14 @@ import { hasRight } from "@/lib/admin-access";
 import {
   SELLER_TIP,
   STUDIO_STAFF_COLS,
+  NO_TRAINER,
+  saleTrainerValue,
+  saveSaleTrainer,
   useStudioStaff,
   type StudioStaffRow,
 } from "@/lib/studio-staff";
 import { SellerSelect } from "@/components/seller-select";
+import { TrainerSelect } from "@/components/trainer-select";
 import { MEMBERSHIP_STATUS_DOT, MEMBERSHIP_STATUS_LABEL } from "@/lib/membership-status";
 import { supabase } from "@/integrations/supabase/client";
 import { unwrap } from "@/lib/query";
@@ -261,6 +266,8 @@ type Row = {
   admin_name: string | null;
   /** Администратор, который продал (справочник «Сотрудники»): его зарплата. */
   seller_id: string | null;
+  /** Тренер при продаже: бонус в его зарплату. */
+  trainer_id: string | null;
   trainer_name: string | null;
   studio_id: string;
   sold_at: string;
@@ -317,7 +324,7 @@ type Row = {
 };
 
 const COLUMNS =
-  "id, studio_id, client_id, admin_name, seller_id, trainer_name, sold_at, total_amount, paid_amount, " +
+  "id, studio_id, client_id, admin_name, seller_id, trainer_id, trainer_name, sold_at, total_amount, paid_amount, " +
   "sale_kind, source, promo_code, comment, membership_note, clients, memberships, " +
   "membership_status, visits_left, personal_left, ends_at, payments, payment_state, " +
   "membership_started_at, starts_on_first_visit, diagnostics_left, added_via, " +
@@ -405,6 +412,7 @@ function ClientMembershipsPage() {
   const [club, setClub] = useState<string>(ALL);
   const [transferRow, setTransferRow] = useState<Row | null>(null);
   const [sellerRow, setSellerRow] = useState<Row | null>(null);
+  const [trainerRow, setTrainerRow] = useState<Row | null>(null);
   // Удалить абонемент — только суперадминистратор (решение владельца
   // 2026-11-05; в базе — db/migrations/2026-11-05_packages_sale_delete_superadmin.sql).
   const canDelete = hasRight(useAdminAccess(), "portal.admin");
@@ -616,11 +624,13 @@ function ClientMembershipsPage() {
     ])
       queryClient.invalidateQueries({ queryKey: [key] });
   };
-  // Продавец — в «Абонементах», фильтре «Кто продал» и зарплатах.
-  const onSellerChanged = () => {
+  // Продавец и тренер — в «Абонементах», карточке клиента и зарплатах.
+  const onStaffChanged = () => {
     setSellerRow(null);
+    setTrainerRow(null);
     for (const key of [
       "client_packages_list",
+      "sales",
       "sales_list",
       "payroll_lines",
       "payroll_sale_payments",
@@ -888,6 +898,16 @@ function ClientMembershipsPage() {
                                   icon: UserPen,
                                   onSelect: () => setSellerRow(r),
                                 },
+                                // У пробного тренера нет, как в форме продажи.
+                                ...(r.sale_kind !== "trial" && r.memberships?.kind !== "trial"
+                                  ? [
+                                      {
+                                        label: "Поменять тренера",
+                                        icon: Dumbbell,
+                                        onSelect: () => setTrainerRow(r),
+                                      },
+                                    ]
+                                  : []),
                                 {
                                   label: "Оформить возврат",
                                   icon: Receipt,
@@ -1121,7 +1141,18 @@ function ClientMembershipsPage() {
             <SellerChangeForm
               row={sellerRow}
               onClose={() => setSellerRow(null)}
-              onSaved={onSellerChanged}
+              onSaved={onStaffChanged}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!trainerRow} onOpenChange={(o) => !o && setTrainerRow(null)}>
+        <DialogContent className="max-w-lg">
+          {trainerRow && (
+            <TrainerChangeForm
+              row={trainerRow}
+              onClose={() => setTrainerRow(null)}
+              onSaved={onStaffChanged}
             />
           )}
         </DialogContent>
@@ -1524,6 +1555,102 @@ function SellerChangeForm({
             Отмена
           </Button>
           <Button type="submit" disabled={saving || isLoading || !sellerId}>
+            {saving && <Loader2 className="animate-spin" />}
+            Сохранить
+          </Button>
+        </DialogFooter>
+      </DialogForm>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Поменять тренера (sales.trainer_id)
+// ---------------------------------------------------------------------------
+
+/**
+ * «Поменять тренера» (решение владельца 2026-12-23): в продаже ошиблись
+ * тренером — выбрать другого или «Без тренера»; бонус в зарплатах
+ * пересчитывается сам (saveSaleTrainer). То же поле — в «Редактировать»
+ * абонемента в карточке клиента (edit-active-membership-dialog.tsx).
+ */
+function TrainerChangeForm({
+  row,
+  onClose,
+  onSaved,
+}: {
+  row: Row;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { data: staff = [], isLoading } = useStudioStaff(row.studio_id);
+  const trainers = staff.filter((t) => t.role === "trainer");
+  const [trainerId, setTrainerId] = useState(saleTrainerValue(row));
+  const [saving, setSaving] = useState(false);
+  const unchanged = trainerId === saleTrainerValue(row);
+
+  const handleSave = async () => {
+    if (saving) return;
+    if (unchanged) {
+      onClose();
+      return;
+    }
+    const trainer = trainers.find((t) => t.id === trainerId) ?? null;
+    if (!trainer && trainerId !== NO_TRAINER) {
+      toast.error("Выберите тренера");
+      return;
+    }
+    setSaving(true);
+    try {
+      const problem = await saveSaleTrainer(row.id, trainer);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+      toast.success(
+        trainer ? `Тренер абонемента — ${trainer.full_name}` : "Абонемент теперь без тренера",
+      );
+      onSaved();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Поменять тренера</DialogTitle>
+        <DialogDescription>
+          {row.memberships?.name ?? "Абонемент"} ·{" "}
+          {row.clients ? clientName(row.clients) : "клиент"} · клуб «{row.studio_name}» · сейчас:{" "}
+          {row.trainer_name ?? "без тренера"}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogForm onSubmit={handleSave}>
+        <DialogBody>
+          <div className="space-y-4">
+            <FormField label="Тренер при продаже" tip={SALE_TIPS.trainer}>
+              <TrainerSelect
+                trainers={trainers}
+                loading={isLoading}
+                value={trainerId}
+                onChange={setTrainerId}
+                current={row}
+              />
+            </FormField>
+            <InfoNote>
+              Бонус со всех платежей по этому абонементу перейдёт от прежнего тренера к выбранному —
+              и с будущих доплат, и с уже внесённых. Если зарплата за прошлый период уже выплачена,
+              суммы в «Зарплатах» за него тоже изменятся. Бонус за абонемент после пробного
+              (прогрессивная ставка) не меняется: он идёт тому, кто провёл пробное.
+            </InfoNote>
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Отмена
+          </Button>
+          <Button type="submit" disabled={saving || isLoading}>
             {saving && <Loader2 className="animate-spin" />}
             Сохранить
           </Button>

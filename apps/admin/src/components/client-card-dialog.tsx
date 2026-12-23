@@ -153,7 +153,11 @@ type SaleRow = {
   down_payment_amount: number;
   remaining_installments: number;
   source: "admin" | "mobile" | null;
+  sale_kind: SaleKind | null;
   admin_name: string | null;
+  /** Тренер при продаже — меняется в «Редактировать» абонемента. */
+  trainer_id: string | null;
+  trainer_name: string | null;
   comment: string | null;
   memberships: MembershipRef | MembershipRef[] | null;
   client_memberships:
@@ -264,7 +268,7 @@ function membershipFreezeAllowed(m: MembershipRow["memberships"]): number {
 }
 
 const SALE_COLUMNS =
-  "id, studio_id, studio:studios(name), sold_at, total_amount, down_payment_amount, remaining_installments, source, admin_name, comment, memberships(name, kind, visits_count, personal_count, diagnostics_count), client_memberships(id, status, ends_at, cancelled_at, started_at, starts_on_first_visit, visits_left, personal_left, diagnostics_left)";
+  "id, studio_id, studio:studios(name), sold_at, total_amount, down_payment_amount, remaining_installments, source, sale_kind, admin_name, trainer_id, trainer_name, comment, memberships(name, kind, visits_count, personal_count, diagnostics_count), client_memberships(id, status, ends_at, cancelled_at, started_at, starts_on_first_visit, visits_left, personal_left, diagnostics_left)";
 
 const MEMBERSHIP_COLUMNS =
   "id, status, source, started_at, ends_at, visits_left, personal_left, diagnostics_left, cancelled_at, cancel_reason, freeze_days_used, frozen_until, starts_on_first_visit, memberships(name, freeze_days_allowed, kind, visits_count, personal_count, diagnostics_count)";
@@ -386,6 +390,9 @@ function ClientCard({ client: initial, onClose }: { client: ClientLike; onClose:
     queryClient.invalidateQueries({ queryKey: salesKey });
     queryClient.invalidateQueries({ queryKey: ["clients_with_status"] });
     queryClient.invalidateQueries({ queryKey: ["client_packages_list"] });
+    // Тренер продажи — бонус в «Зарплатах».
+    queryClient.invalidateQueries({ queryKey: ["payroll_lines"] });
+    queryClient.invalidateQueries({ queryKey: ["payroll_sale_payments"] });
   };
 
   // Продажа из карточки меняет и историю, и абонемент, и статус клиента в списках.
@@ -439,6 +446,19 @@ function ClientCard({ client: initial, onClose }: { client: ClientLike; onClose:
         .sort((a, b) =>
           (b.ends_at ?? b.started_at ?? "").localeCompare(a.ends_at ?? a.started_at ?? ""),
         )[0] ?? null);
+  // Продажа абонемента, где можно поменять тренера: своего клуба и не пробная
+  // (у пробной тренера нет, как в форме продажи).
+  const trainerSaleOf = (membershipId: string) => {
+    const s = sales.find((x) => x.client_memberships?.some((m) => m.id === membershipId));
+    if (!s || !studios?.some((st) => st.id === s.studio_id)) return null;
+    if (s.sale_kind === "trial" || membershipKind(s.memberships) === "trial") return null;
+    return {
+      id: s.id,
+      studio_id: s.studio_id,
+      trainer_id: s.trainer_id,
+      trainer_name: s.trainer_name,
+    };
+  };
   const clubStatus = computeClubStatus(
     memberships.map((r) => ({
       client_id: client.id,
@@ -620,6 +640,7 @@ function ClientCard({ client: initial, onClose }: { client: ClientLike; onClose:
                               {" · "}
                               {saleSourceLabel(s.source)}
                               {s.admin_name ? ` · ${s.admin_name}` : ""}
+                              {s.trainer_name ? ` · тренер ${s.trainer_name}` : ""}
                               {s.remaining_installments > 0
                                 ? ` · рассрочка 1 + ${s.remaining_installments}, первый взнос ${formatMoney(Number(s.down_payment_amount))}`
                                 : ""}
@@ -709,6 +730,7 @@ function ClientCard({ client: initial, onClose }: { client: ClientLike; onClose:
                 freeze_days_allowed: membershipFreezeAllowed(active.memberships),
                 starts_on_first_visit: active.starts_on_first_visit,
                 started_at: active.started_at,
+                sale: trainerSaleOf(active.id),
               }
             : null
         }
@@ -730,6 +752,7 @@ function ClientCard({ client: initial, onClose }: { client: ClientLike; onClose:
                 status: lastExpired.status,
                 starts_on_first_visit: lastExpired.starts_on_first_visit,
                 started_at: lastExpired.started_at,
+                sale: trainerSaleOf(lastExpired.id),
               }
             : null
         }

@@ -24,6 +24,42 @@ export type StudioStaffRow = {
   photo_url: string | null;
 };
 
+/** «Без тренера» в списке тренеров (Radix Select не принимает пустое значение). */
+export const NO_TRAINER = "none";
+
+/** Тренер продажи: sales.trainer_id и снимок имени trainer_name. */
+export type SaleTrainer = { trainer_id: string | null; trainer_name: string | null };
+
+/**
+ * Что выбрано в списке для сохранённой продажи. Имя без id — тренера удалили
+ * из «Сотрудников»: значения в списке нет ("" — показывается имя-снимок),
+ * чтобы «Без тренера» было отличимым выбором.
+ */
+export function saleTrainerValue(s: SaleTrainer): string {
+  return s.trainer_id ?? (s.trainer_name ? "" : NO_TRAINER);
+}
+
+/**
+ * Поменять тренера продажи. Бонус в «Зарплатах» и «Выплатах» приложения
+ * база считает по sales.trainer_id на лету (payroll_sale_payment_rows) —
+ * пересчитываются все платежи, и прошлые. Пишет только сотрудник клуба
+ * продажи (RLS «sales studio rw», sales_network_update_guard). Возвращает
+ * текст ошибки или null.
+ */
+export async function saveSaleTrainer(
+  saleId: string,
+  trainer: { id: string; full_name: string } | null,
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("sales")
+    .update({ trainer_id: trainer?.id ?? null, trainer_name: trainer?.full_name ?? null })
+    .eq("id", saleId)
+    .select("id");
+  if (error) return "Не удалось поменять тренера: " + error.message;
+  if (!data?.length) return "Поменять тренера может только сотрудник клуба продажи";
+  return null;
+}
+
 /** Те же колонки и ключ, что у «Расписания» и поля «Тренер», — общий кэш. */
 export const STUDIO_STAFF_COLS = "id, full_name, role, photo_url, trainer_studios!inner(studio_id)";
 

@@ -16,6 +16,15 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { formatDate, todayISO } from "@/lib/format";
+import { SALE_TIPS } from "@/lib/payments";
+import { TrainerSelect } from "@/components/trainer-select";
+import {
+  NO_TRAINER,
+  saleTrainerValue,
+  saveSaleTrainer,
+  useStudioStaff,
+  type SaleTrainer,
+} from "@/lib/studio-staff";
 
 export type ActiveMembership = {
   id: string;
@@ -37,6 +46,12 @@ export type ActiveMembership = {
   started_at?: string | null;
   /** Название из номенклатуры — в шапке окна истёкшего абонемента. */
   name?: string;
+  /**
+   * Продажа абонемента — поле «Тренер при продаже» (решение владельца
+   * 2026-12-23: в продаже ошиблись тренером). Нет — поля нет: продажи нет,
+   * она другого клуба или пробная.
+   */
+  sale?: (SaleTrainer & { id: string; studio_id: string }) | null;
 };
 
 type FormProps = {
@@ -105,6 +120,12 @@ function MembershipForm({ onOpenChange, membership, onSaved, expired }: FormProp
   );
   const [personalLeft, setPersonalLeft] = useState(String(membership.personal_left ?? 0));
   const [diagnosticsLeft, setDiagnosticsLeft] = useState(String(membership.diagnostics_left ?? 0));
+  const sale = membership.sale ?? null;
+  const { data: staff = [], isLoading: staffLoading } = useStudioStaff(sale?.studio_id ?? null);
+  const trainers = staff.filter((t) => t.role === "trainer");
+  // null — не трогали: сохранение остатка не переписывает тренера.
+  const [trainerId, setTrainerId] = useState<string | null>(null);
+  const trainerChanged = !!sale && trainerId !== null && trainerId !== saleTrainerValue(sale);
   const [saving, setSaving] = useState(false);
   const [freezeDaysInput, setFreezeDaysInput] = useState("");
   const [freezing, setFreezing] = useState(false);
@@ -205,8 +226,22 @@ function MembershipForm({ onOpenChange, membership, onSaved, expired }: FormProp
       live = (awaiting || endsAt >= todayISO()) && hasBalance;
       revive = live && membership.status !== "active";
     }
+    const trainer = trainers.find((t) => t.id === trainerId) ?? null;
+    if (trainerChanged && !trainer && trainerId !== NO_TRAINER) {
+      toast.error("Выберите тренера");
+      return;
+    }
     setSaving(true);
     try {
+      if (sale && trainerChanged) {
+        const problem = await saveSaleTrainer(sale.id, trainer);
+        if (problem) {
+          toast.error(problem);
+          return;
+        }
+        // Дальше отдельный запрос: не пройдёт он — тренер уже новый.
+        onSaved();
+      }
       const { data, error } = await supabase
         .from("client_memberships")
         .update({
@@ -310,6 +345,27 @@ function MembershipForm({ onOpenChange, membership, onSaved, expired }: FormProp
               placeholder="Например, 1"
             />
           </FormField>
+          {sale && (
+            <FormField
+              label="Тренер при продаже"
+              tip={SALE_TIPS.trainer}
+              hint={
+                !trainerChanged
+                  ? undefined
+                  : trainerId === NO_TRAINER
+                    ? "Бонуса тренеру с платежей по абонементу не будет, и с уже внесённых — в «Зарплатах» изменятся и прошлые периоды."
+                    : "Бонус со всех платежей по абонементу, и уже внесённых, перейдёт выбранному тренеру — в «Зарплатах» изменятся и прошлые периоды."
+              }
+            >
+              <TrainerSelect
+                trainers={trainers}
+                loading={staffLoading}
+                value={trainerId ?? saleTrainerValue(sale)}
+                onChange={setTrainerId}
+                current={sale}
+              />
+            </FormField>
+          )}
 
           {/* Блок показываем и при нулевой квоте, если абонемент уже заморожен:
             иначе после обнуления «дней заморозки» в тарифе разморозить его

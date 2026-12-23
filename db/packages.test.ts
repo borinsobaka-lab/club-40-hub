@@ -1549,4 +1549,49 @@ describe.skipIf(!url)("пакетные клубы (база)", () => {
       expect(list.map((r) => Number(r.amount))).toEqual([40]);
     });
   });
+
+  test("«Поменять тренера»: бонус со всех платежей переходит от прежнего к новому", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      await asStaff(tx, s);
+      await tx`update user_roles set role = 'owner' where studio_id = ${s.studio}`;
+      const coach = async (name: string) => {
+        const [{ id }] = await tx`
+          insert into trainers (full_name, role) values (${name}, 'trainer') returning id`;
+        await tx`insert into trainer_studios (trainer_id, studio_id) values (${id}, ${s.studio})`;
+        return id as string;
+      };
+      const wrong = await coach("Ошибочный тренер");
+      const right = await coach("Верный тренер");
+      const [{ id: sale }] = await tx`
+        insert into sales (studio_id, client_id, membership_id, total_amount, sold_at, sale_kind,
+                           trainer_id, trainer_name)
+        values (${s.studio}, ${s.client}, ${s.pack}, 100, current_date - 40, 'new',
+                ${wrong}, 'Ошибочный тренер') returning id`;
+      await tx`
+        insert into sale_installments (sale_id, amount, due_date, paid, paid_at)
+        values (${sale}, 60, current_date - 40, true, current_date - 40),
+               (${sale}, 40, current_date, true, current_date)`;
+      const salesOf = async (who: string) => {
+        const rows = await tx`
+          select amount from payroll_lines(current_date - 45, current_date)
+           where trainer_id = ${who} and kind = 'sale' order by work_date`;
+        return rows.map((r) => Number(r.amount));
+      };
+      expect(await salesOf(wrong)).toEqual([60, 40]);
+
+      await tx`set local role authenticated`;
+      const updated = await tx`
+        update sales set trainer_id = ${right}, trainer_name = 'Верный тренер'
+         where id = ${sale} returning id`;
+      await tx`reset role`;
+      expect(updated.length).toBe(1);
+      expect(await salesOf(wrong)).toEqual([]);
+      expect(await salesOf(right)).toEqual([60, 40]);
+
+      // «Без тренера» — бонуса нет никому.
+      await tx`update sales set trainer_id = null, trainer_name = null where id = ${sale}`;
+      expect(await salesOf(right)).toEqual([]);
+    });
+  });
 });
