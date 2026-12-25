@@ -33,6 +33,11 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
   (клиенты OAuth, токены, журнал вызовов). Edge Functions не используются.
   Свой **README.md** (устройство, проверка на своём компьютере); тесты —
   `cd integrations/base40-mcp && bun test`.
+- `demo/` — демо для скриншотов (вымышленная «Nova Studio», рубли, без
+  входа): портал и приложение одним контейнером со своей базой, с боевой
+  системой не связано (решение владельца 2026-12-25). Свой **README.md**.
+  Код берёт из `apps/`, правит копию (`demo/prepare-source.ts`); версии
+  приложений не повышает.
 - Документы проекта — в корне (см. «Документы»).
 
 До 2026-10-10 это были два репозитория: `club-40-hub` (админка) и
@@ -173,6 +178,9 @@ https://tg.base40.fit; установка — его README и AGENT_TASKS.md, �
 MCP-сервер для Claude (`integrations/base40-mcp/Dockerfile`, Watch Paths
 `integrations/base40-mcp/**`, том `/data`, один экземпляр) —
 https://mcp.base40.fit; установка — его README и AGENT_TASKS.md, Задача 19.
+
+Демо для скриншотов (`demo/Dockerfile`, Watch Paths `demo/**`) — ресурс
+`nova-demo`, порт 3000, два домена (портал и `demo-app.…`).
 
 Watch Paths — чтобы правка одного приложения не пересобирала другие.
 Переменные окружения каждого приложения — в его CLAUDE.md; переключение
