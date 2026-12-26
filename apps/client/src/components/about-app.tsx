@@ -143,27 +143,28 @@ function useTechRows(): TechRow[] {
 
 function AboutAppDetails() {
   const t = useT();
-  const { locale } = useI18n();
   const rows = useTechRows();
 
   return (
     <div className="space-y-4">
       {/* Плашка разработчика — Nematic (решение владельца 2026-12-26), одна на обе
-          сборки. У сайта две версии: русская и английская (её видят и по-грузински). */}
+          сборки. Связь — Telegram владельца; ссылку на сайт не ставить. */}
       <div className="rounded-2xl bg-muted p-4 space-y-3">
         <img src={nematicLogo} alt="Nematic" width={150} height={28} className="h-7 w-auto" />
         <p className="text-sm leading-relaxed">
-          {t("Мобильное приложение сделано с любовью в Грузии.")}
+          {IS_PACKAGES
+            ? t("Мобильное приложение сделано с любовью для клиентов студии Lady Stretch.")
+            : t("Мобильное приложение сделано с любовью для клиентов клуба Base40.")}
           <br />
           {t("Разработчик: {developer}.", { developer: "Nematic" })}
         </p>
         <a
-          href={locale === "ru" ? "https://nematic.ru/" : "https://nematic.ru/en/"}
+          href="https://t.me/vaborin"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-block text-sm font-medium text-primary underline underline-offset-4"
         >
-          {t("Перейти на сайт разработчика")}
+          {t("Написать разработчику в Telegram")}
         </a>
       </div>
 

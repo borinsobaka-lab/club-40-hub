@@ -74,9 +74,12 @@ const dict: Dictionary = {
   "Техническая информация скопирована": "Technical information copied",
   "Не удалось скопировать — выделите текст и скопируйте его вручную":
     "Couldn't copy — select the text and copy it manually",
-  "Мобильное приложение сделано с любовью в Грузии.": "Mobile app made with love in Georgia.",
+  "Мобильное приложение сделано с любовью для клиентов студии Lady Stretch.":
+    "Mobile app made with love for Lady Stretch studio clients.",
+  "Мобильное приложение сделано с любовью для клиентов клуба Base40.":
+    "Mobile app made with love for Base40 club clients.",
   "Разработчик: {developer}.": "Developer: {developer}.",
-  "Перейти на сайт разработчика": "Visit the developer's website",
+  "Написать разработчику в Telegram": "Message the developer on Telegram",
   "Техническая информация": "Technical information",
   "Если что-то работает не так, скопируйте эти данные и отправьте администратору — так мы быстрее разберёмся.":
     "If something isn't working right, copy this information and send it to the admin — it helps us sort things out faster.",
