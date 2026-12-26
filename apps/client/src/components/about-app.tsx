@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AltArrowRight, Smartphone } from "@solar-icons/react";
 import { toast } from "sonner";
 
-import borinLogo from "@/assets/borin-logo.webp";
+import nematicLogo from "@/assets/nematic-logo.svg";
 
 import { Button } from "@/components/ui/button";
 import { BottomDrawer } from "@/components/bottom-drawer";
@@ -143,26 +143,22 @@ function useTechRows(): TechRow[] {
 
 function AboutAppDetails() {
   const t = useT();
+  const { locale } = useI18n();
   const rows = useTechRows();
 
   return (
     <div className="space-y-4">
-      {/* Плашка разработчика (решение владельца 2026-10-16) — одна на обе сборки. */}
+      {/* Плашка разработчика — Nematic (решение владельца 2026-12-26), одна на обе
+          сборки. У сайта две версии: русская и английская (её видят и по-грузински). */}
       <div className="rounded-2xl bg-muted p-4 space-y-3">
-        <img
-          src={borinLogo}
-          alt="borin"
-          width={402}
-          height={140}
-          className="h-9 w-auto rounded-lg"
-        />
+        <img src={nematicLogo} alt="Nematic" width={150} height={28} className="h-7 w-auto" />
         <p className="text-sm leading-relaxed">
           {t("Мобильное приложение сделано с любовью в Грузии.")}
           <br />
-          {t("Разработчик: {developer}.", { developer: "borin digital team" })}
+          {t("Разработчик: {developer}.", { developer: "Nematic" })}
         </p>
         <a
-          href="https://vaborin.com"
+          href={locale === "ru" ? "https://nematic.ru/" : "https://nematic.ru/en/"}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-block text-sm font-medium text-primary underline underline-offset-4"
