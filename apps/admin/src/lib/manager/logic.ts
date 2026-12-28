@@ -3,7 +3,6 @@ import { ru } from "date-fns/locale";
 
 import { RENEWAL_GRACE_DAYS, inPeriod, type SaleRecord } from "@/lib/dashboard-analytics";
 import { avgPerClass, tallyAll, type ClassEntry } from "@/lib/dashboard-classes";
-import { trialOutcomes } from "@/lib/dashboard-marketing";
 import { cashIn, soldMemberships, type DayRange } from "@/lib/dashboard-pulse";
 import type { SalesHistory } from "@/lib/dashboard-data";
 import { formatMoney, formatNumber } from "@/lib/format";
@@ -136,7 +135,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
   },
   trial_to_sale: {
     label: "После пробного покупает",
-    hint: `Кто купил абонемент в течение ${TRIAL_DECISION_DAYS} дней после пробного. Считаются пробные, у которых эти ${TRIAL_DECISION_DAYS} дней закончились в этом месяце.`,
+    hint: `Из пришедших на пробное — кто купил абонемент в течение ${TRIAL_DECISION_DAYS} дней после визита. Считаются пробные, у которых эти ${TRIAL_DECISION_DAYS} дней закончились в этом месяце.`,
     unit: "pct",
     direction: "gte",
   },
@@ -238,6 +237,7 @@ export type Fact = {
 };
 
 export type FactInput = SalesHistory & {
+  /** Занятия с entriesFrom(месяц) — раньше самого месяца. */
   entries: ClassEntry[];
   /** Просроченный долг: на сегодня, у прошедшего месяца — на его последний день. */
   overdue: number;
@@ -281,25 +281,40 @@ export function renewalFact(sales: SaleRecord[], range: DayRange): Fact {
   return share(renewed, base);
 }
 
-/** Пробное → покупка: пробные, у которых срок решения закончился в отрезке. */
-export function trialFact(sales: SaleRecord[], range: DayRange): Fact {
-  const wait = TRIAL_DECISION_DAYS + 1;
-  const outcomes = trialOutcomes(sales, plus(range.from, -wait), plus(range.to, -wait));
-  const bought = outcomes.filter(({ trial }) =>
+/**
+ * Пробное → покупка: от визита на пробное («Посетил»), а не от его продажи —
+ * не дошедшие сюда не входят. В отрезок попадают те, у кого срок решения
+ * закончился в нём; занятия нужны и за TRIAL_DECISION_DAYS + 1 день до него.
+ */
+export function trialFact(sales: SaleRecord[], entries: ClassEntry[], range: DayRange): Fact {
+  const visits = new Map<string, string>();
+  for (const e of entries)
+    for (const b of e.bookings) {
+      if (!b.trial || b.status !== "attended" || !b.client) continue;
+      const first = visits.get(b.client);
+      if (!first || e.date < first) visits.set(b.client, e.date);
+    }
+  const decided = [...visits].filter(([, day]) =>
+    inPeriod(plus(day, TRIAL_DECISION_DAYS + 1), range.from, range.to),
+  );
+  const bought = decided.filter(([client, day]) =>
     sales.some(
       (s) =>
-        s.clientId === trial.clientId &&
+        s.clientId === client &&
         !s.trial &&
         !s.single &&
         !s.carryover &&
         !s.cancelled &&
         !s.noMembership &&
-        s.soldAt >= trial.soldAt &&
-        s.soldAt <= plus(trial.soldAt, TRIAL_DECISION_DAYS),
+        s.soldAt >= day &&
+        s.soldAt <= plus(day, TRIAL_DECISION_DAYS),
     ),
   ).length;
-  return share(bought, outcomes.length);
+  return share(bought, decided.length);
 }
+
+/** С какого дня грузить занятия месяца: пробные прошлой недели решаются в нём. */
+export const entriesFrom = (month: string) => plus(month, -(TRIAL_DECISION_DAYS + 1));
 
 /** Клиенты, пришедшие на пробное (посещение списано с пробного). */
 export function trialVisitors(entries: ClassEntry[]) {
@@ -325,14 +340,15 @@ export function metricFact(
   const full = monthRange(month);
   if (today < full.from) return { value: null };
   const range = { from: full.from, to: today < full.to ? today : full.to };
+  const entries = input.entries.filter((e) => e.date >= full.from);
   switch (key) {
     case "lead_to_trial": {
-      const came = trialVisitors(input.entries);
+      const came = trialVisitors(entries);
       if (!goal.input_value) return { value: null, detail: `Пришли на пробное: ${came}` };
       return share(came, goal.input_value);
     }
     case "trial_to_sale":
-      return trialFact(input.sales, range);
+      return trialFact(input.sales, input.entries, range);
     case "renewal":
       return renewalFact(input.sales, range);
     case "returned":
@@ -341,7 +357,7 @@ export function metricFact(
       return { value: round(input.overdue) };
     case "avg_per_class": {
       const tally = tallyAll(
-        input.entries.filter((e) => e.kind === "group"),
+        entries.filter((e) => e.kind === "group"),
         now,
       );
       const avg = avgPerClass(tally);
@@ -355,7 +371,7 @@ export function metricFact(
       return { value: soldMemberships(input.sales, range).new };
     case "personal":
       return {
-        value: input.entries.filter(
+        value: entries.filter(
           (e) =>
             e.kind === "personal" &&
             !e.cancelled &&
