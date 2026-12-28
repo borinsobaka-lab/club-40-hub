@@ -4,6 +4,8 @@
  */
 import type { StatusTone } from "@/components/ui/status-chip-styles";
 
+import type { ScriptFields } from "./script";
+
 export type AudioStatus = {
   can_manage: boolean;
   can_view_all: boolean;
@@ -41,6 +43,10 @@ export type Recording = {
   speech_duration_s: number | null;
   created_at: string;
   has_audio: boolean;
+  /** Руководитель обсудил разбор с сотрудником. */
+  reviewed_at: string | null;
+  reviewed_by_name: string;
+  review_note: string;
   // Только с правом «управление».
   cost_usd?: number | null;
   asr_seconds?: number | null;
@@ -81,6 +87,8 @@ export type Dialog = {
   end_s: number;
   type: DialogType;
   brief: string;
+  /** Почему без оценки; null — оценивался или разобран до появления причины. */
+  skip_reason: "service" | "short" | "no_script" | "failed" | "irrelevant" | null;
   evaluations: Evaluation[];
 };
 export type Turn = {
@@ -167,6 +175,8 @@ export type Metric = {
   prompt: string;
   scale_max: number;
   active: boolean;
+  /** Метрика из «Скрипта для ИИ»: правится там. */
+  script_key: string | null;
   evaluations: number;
   agree: number;
   disagreements: {
@@ -178,6 +188,12 @@ export type Metric = {
     author_name: string;
     comment: string;
   }[];
+};
+
+export type ScriptData = {
+  fields: Partial<ScriptFields>;
+  updated_at: string | null;
+  updated_by_name: string;
 };
 
 export type Release = {
@@ -219,7 +235,7 @@ const RECORDING_STATUS: Record<RecordingStatus, { label: string; tone: StatusTon
   uploaded: { label: "Ждёт разбора", tone: "warning" },
   queued: { label: "В очереди", tone: "info" },
   processing: { label: "Разбирается", tone: "info" },
-  done: { label: "Разобрана", tone: "positive" },
+  done: { label: "Разбор готов", tone: "positive" },
   error: { label: "Ошибка", tone: "negative" },
 };
 
@@ -230,6 +246,19 @@ export function recordingStatus(r: Pick<Recording, "status" | "stale">): {
   if (r.stale)
     return { label: r.status === "recording" ? "Запись прервалась" : "Зависла", tone: "negative" };
   return RECORDING_STATUS[r.status];
+}
+
+/** Почему у разговора нет ни одной оценки. */
+export function noScoreReason(d: Pick<Dialog, "type" | "skip_reason" | "evaluations">): string {
+  if (d.evaluations.length > 0) return "Ни один сценарий скрипта к этому разговору не подошёл.";
+  if (d.skip_reason === "service" || d.type === "service")
+    return "Сервисный разговор: о покупке или продлении речи не было, поэтому он не оценивается.";
+  if (d.skip_reason === "short") return "Разговор не оценивался: в нём слишком мало реплик.";
+  if (d.skip_reason === "no_script")
+    return "Разговор не оценивался: на момент разбора «Скрипт для ИИ» был пуст. Заполните его и нажмите «Пересчитать».";
+  if (d.skip_reason === "failed")
+    return "Оценить не удалось: модель не ответила. Нажмите «Пересчитать».";
+  return "Разговор не оценивался.";
 }
 
 /** Пока что-то идёт само — список обновляется; «Ждёт разбора» ждёт кнопки. */

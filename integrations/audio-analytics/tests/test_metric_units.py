@@ -63,7 +63,7 @@ def test_parse_metric_evals_accepts_bare_list_and_single_object():
 
 
 def test_metrics_prompt_keeps_owner_braces_and_sends_dialog_once():
-    prompt = METRICS_EVAL_TEMPLATE.format(metrics=render_metrics(METRICS), dialog="ДИАЛОГ-ТЕКСТ")
+    prompt = METRICS_EVAL_TEMPLATE.format(knowledge="", metrics=render_metrics(METRICS), dialog="ДИАЛОГ-ТЕКСТ")
     assert "МЕТРИКА 1 — «Приветствие», шкала от 1 до 10." in prompt
     assert "МЕТРИКА 2 — «Закрытие», шкала от 1 до 5." in prompt
     assert "Поздоровался ли {по имени}" in prompt

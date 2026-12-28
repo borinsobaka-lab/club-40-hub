@@ -20,6 +20,7 @@ import {
   type Metric,
   type Release,
   type Report,
+  type ScriptData,
   type SummaryResult,
   type Turn,
 } from "./logic";
@@ -125,6 +126,12 @@ export const audioMetricsQuery = queryOptions({
   queryKey: [AUDIO_KEY, "metrics"],
   queryFn: () => audioRpc<Metric[]>("audio_metrics_list"),
   meta: { errorMessage: "Не удалось загрузить метрики" },
+});
+
+export const audioScriptQuery = queryOptions({
+  queryKey: [AUDIO_KEY, "script"],
+  queryFn: () => audioRpc<ScriptData>("audio_script_get"),
+  meta: { errorMessage: "Не удалось загрузить скрипт" },
 });
 
 export const audioReleasesQuery = queryOptions({

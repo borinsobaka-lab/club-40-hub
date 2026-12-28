@@ -20,10 +20,12 @@ PROMPTS: dict[str, str] = {
 с таймкодами и метками спикеров (языки: русский/грузинский/английский, возможно смешение).
 
 Раздели поток на отдельные взаимодействия (диалоги). Для каждого диалога определи тип:
-- sale — состоялась продажа (клиент согласился купить/записаться, обсуждали оплату/запись)
-- consultation — консультация без покупки
-- refusal — клиент отказался
-- service — сервисный вопрос действующего клиента (перенос, оплата, расписание)
+- sale — состоялась продажа: клиент купил или твёрдо согласился купить абонемент, пакет, продление или \
+персональные тренировки (оплата, депозит, оформление). Просто запись на занятие — не продажа
+- consultation — говорили о покупке, продлении, ценах или пробном занятии, но покупки не было; сюда же \
+встреча новой клиентки перед пробным и звонок с записью на пробное
+- refusal — клиенту предложили купить или продлить, и он отказался
+- service — вопрос действующего клиента без разговора о покупке или продлении (перенос, расписание, вход, заморозка)
 - irrelevant — нерелевантный разговор (личный, между сотрудниками, телефон не по делу)
 
 Правила:
@@ -171,7 +173,7 @@ def normalize_dialogs(items: list, day_duration_s: float | None = None) -> list[
 METRICS_EVAL_TEMPLATE = """Ты — контролёр качества студии растяжки. Оцени диалог менеджера \
 с клиентом по каждой метрике ниже.
 
-{metrics}
+{knowledge}{metrics}
 
 ПРАВИЛА — для каждой метрики отдельно:
 1. Сначала реши, применима ли метрика к этому диалогу (applicable). Метрика применима,
@@ -415,12 +417,19 @@ class LlmClient:
             raise ValueError("dialog_segmentation prompt must return a JSON array")
         return normalize_dialogs(result, day_duration_s)
 
-    def evaluate_metrics(self, dialog_text: str, metrics: list[dict], model: str) -> list[dict | None]:
+    def evaluate_metrics(
+        self, dialog_text: str, metrics: list[dict], model: str, knowledge: str = ""
+    ) -> list[dict | None]:
         """Оценить диалог по нескольким метрикам одним запросом.
 
         `metrics` — [{"name", "prompt", "scale_max"}]; ответ — оценка на каждую
-        метрику по порядку, None — модель метрику пропустила."""
-        prompt = METRICS_EVAL_TEMPLATE.format(metrics=render_metrics(metrics), dialog=dialog_text)
+        метрику по порядку, None — модель метрику пропустила. `knowledge` — прайс,
+        возражения и правила студии (script.knowledge)."""
+        prompt = METRICS_EVAL_TEMPLATE.format(
+            knowledge=f"СПРАВКА СТУДИИ — общая для всех метрик\n{knowledge}\n\n" if knowledge else "",
+            metrics=render_metrics(metrics),
+            dialog=dialog_text,
+        )
         return parse_metric_evals(self.complete_json(prompt, model), metrics)
 
     def summarize_day(

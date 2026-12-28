@@ -9,7 +9,7 @@ from botocore.exceptions import ClientError
 from .config import get_settings
 
 # Стираем только то, что сами и положили: пустой или чужой префикс снёс бы бакет.
-PURGE_RE = re.compile(r"^(recordings/[0-9a-f-]{36}/|app-releases/(darwin|windows)/.+)$")
+PURGE_RE = re.compile(r"^(recordings/[0-9a-f-]{36}/|transcripts/[0-9a-f-]{36}\.json|app-releases/(darwin|windows)/.+)$")
 
 
 @lru_cache
@@ -38,7 +38,8 @@ def merged_key(recording_id: str) -> str:
 
 
 def transcript_key(recording_id: str) -> str:
-    return f"recordings/{recording_id}/transcript.json"
+    # Не в recordings/: оттуда правило бакета стирает всё через 60 дней.
+    return f"transcripts/{recording_id}.json"
 
 
 def upload_bytes(key: str, data: bytes, content_type: str) -> None:

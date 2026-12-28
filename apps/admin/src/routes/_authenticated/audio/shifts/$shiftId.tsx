@@ -8,6 +8,7 @@ import { KpiGrid } from "@/components/analytics/parts";
 import { AgreementForm, AgreementList } from "@/components/audio/agreements";
 import { Deck, type DeckHandle } from "@/components/audio/deck";
 import { DialogCard } from "@/components/audio/dialog-card";
+import { ReviewCard } from "@/components/audio/review-card";
 import { AudioCard, ScoreBar } from "@/components/audio/parts";
 import { ShiftActions } from "@/components/audio/shift-actions";
 import { AudioShiftPageSkeleton } from "@/components/page-skeletons";
@@ -93,6 +94,7 @@ function ShiftReport({ report }: { report: Report }) {
           <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
             {formatDate(r.date)}, {weekdayOf(r.date)}
             <StatusChip tone={chip.tone}>{chip.label}</StatusChip>
+            {r.reviewed_at && <StatusChip tone="positive">Разобрано</StatusChip>}
           </h2>
           <p className="text-sm text-muted-foreground">
             {r.trainer_name || "Сотрудник не указан"} · {r.studio_name} · с {clockAt(r.created_at)}
@@ -146,8 +148,11 @@ function ShiftReport({ report }: { report: Report }) {
               исх. токенов).
             </p>
           )}
+          {r.status === "done" && r.status_detail && status?.can_manage && (
+            <p className="text-xs text-muted-foreground">Как прошёл разбор: {r.status_detail}.</p>
+          )}
           {report.metrics.length > 0 && (
-            <AudioCard title="Метрики за смену">
+            <AudioCard title="Оценки за смену">
               <ul className="grid gap-x-8 gap-y-2 md:grid-cols-2">
                 {report.metrics.map((m) => (
                   <li key={m.metric_id} className="flex items-center justify-between gap-3 text-sm">
@@ -205,6 +210,10 @@ function ShiftReport({ report }: { report: Report }) {
             </ul>
           )}
         </section>
+      )}
+
+      {r.status === "done" && (
+        <ReviewCard key={r.reviewed_at ?? "none"} shift={r} canMark={!!status?.can_view_all} />
       )}
 
       {r.has_audio && (

@@ -194,6 +194,7 @@ describe.skipIf(!url)("Аудиоаналитика (база)", () => {
       await asOwner(tx);
       expect((await tx`select prefix from audio_file_purge`).map((r) => r.prefix)).toEqual([
         `recordings/${id}/`,
+        `transcripts/${id}.json`,
       ]);
     }));
 
@@ -298,6 +299,84 @@ describe.skipIf(!url)("Аудиоаналитика (база)", () => {
       const [closed] = (await tx`select audio_agreements_list('closed') as l`)[0].l;
       expect(closed).toMatchObject({ status: "done", resolved_by_name: "Старшая" });
       expect(closed.resolved_recording_id).toBe(second);
+    }));
+
+  test("скрипт: сценарии становятся метриками, правятся только в скрипте", () =>
+    scenario(async (tx) => {
+      const s = await setup(tx);
+      const save = (fields: Record<string, string>) =>
+        tx`select audio_script_save((${JSON.stringify(fields)}::text)::jsonb)`;
+      const metrics = async () =>
+        (await tx`select audio_metrics_list() as m`)[0].m.filter(
+          (m: { script_key: string | null }) => m.script_key,
+        );
+      await as(tx, s.viewer);
+      expect(await failure(tx, () => save({}))).toContain("Нет доступа");
+      expect(await failure(tx, () => tx`select audio_script_get()`)).toContain("Нет доступа");
+
+      await as(tx, s.boss);
+      const sale = "1. Спросить об ощущениях после занятия. 2. Показать абонементы";
+      const renewal = "1. Напомнить об остатке занятий. 2. Предложить продление";
+      await save({ prices: " 50 занятий — 990 ₾ ", sale, renewal, лишнее: "x" });
+      const got = (await tx`select audio_script_get() as g`)[0].g;
+      expect(got.fields.prices).toBe("50 занятий — 990 ₾");
+      expect(got.fields["лишнее"]).toBeUndefined();
+      expect(got.updated_by_name).toBe("Босс");
+      let list = await metrics();
+      expect(list.map((m: { script_key: string }) => m.script_key)).toEqual(["sale", "renewal"]);
+      expect(list[0].prompt).toBe(sale);
+
+      // Повтор правит ту же метрику, пустое поле выключает.
+      const id = list[0].id;
+      await save({ sale: `${sale}. 3. Договориться о следующем шаге` });
+      list = await metrics();
+      expect(list[0].id).toBe(id);
+      expect(list.map((m: { active: boolean }) => m.active)).toEqual([true, false]);
+      expect(await failure(tx, () => save({ call: "коротко" }))).toContain("слишком короткий");
+      expect(await failure(tx, () => save({ about: "я".repeat(15001) }))).toContain("15 000");
+      for (const run of [
+        () => tx`select audio_metric_delete(${id})`,
+        () => tx`select audio_metric_set_active(${id}, false)`,
+        () => tx`select audio_metric_save(${id}, 'Другое', 'Другая инструкция', 5)`,
+      ])
+        expect(await failure(tx, run)).toContain("берётся из скрипта");
+
+      await asWorker(tx);
+      expect((await tx`select fields from audio_script`)[0].fields.sale).toContain("ощущениях");
+    }));
+
+  test("«Разобрано»: ставит руководитель и только у разобранной ИИ смены", () =>
+    scenario(async (tx) => {
+      const s = await setup(tx);
+      const base = { studio_id: s.a, trainer_id: s.anna, date: "2026-12-01" };
+      const id = await shift(tx, base);
+      const raw = await shift(tx, { ...base, status: "uploaded" });
+      await tx`insert into audio_people (user_id, trainer_id) values (${s.desk}, ${s.anna})`;
+      const ids = async (status: string) =>
+        (await tx`select audio_days(p_status => ${status}) as d`)[0].d.rows.map(
+          (r: { id: string }) => r.id,
+        );
+      await as(tx, s.desk);
+      expect(await failure(tx, () => tx`select audio_review_set(${id}, true)`)).toContain(
+        "Нет доступа",
+      );
+      await as(tx, s.viewer);
+      expect(await failure(tx, () => tx`select audio_review_set(${raw}, true)`)).toContain(
+        "дождитесь разбора",
+      );
+      expect(await ids("to_review")).toEqual([id]);
+      await tx`select audio_review_set(${id}, true, ' Обсудили цену ')`;
+      expect([await ids("to_review"), await ids("reviewed")]).toEqual([[], [id]]);
+      await as(tx, s.desk);
+      const r = (await tx`select audio_report(${id}) as r`)[0].r.recording;
+      expect([r.review_note, r.reviewed_by_name, !!r.reviewed_at]).toEqual([
+        "Обсудили цену",
+        "Старшая",
+        true,
+      ]);
+      await as(tx, s.viewer);
+      await tx`select audio_review_set(${id}, false)`;
+      expect(await ids("to_review")).toEqual([id]);
     }));
 
   test("голоса: повторный меняет мнение, пересчёт смены их не стирает", () =>

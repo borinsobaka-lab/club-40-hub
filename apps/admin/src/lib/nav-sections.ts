@@ -299,6 +299,7 @@ export const AUDIO_WORK_ITEMS: NavItem[] = [
   { title: "Договорённости", url: AUDIO_AGREEMENTS_URL, icon: HandShake },
 ];
 export const AUDIO_SETUP_ITEMS: NavItem[] = [
+  { title: "Скрипт для ИИ", url: "/audio/script", icon: DocumentText },
   { title: "Метрики", url: "/audio/metrics", icon: Target },
   { title: "Приложение", url: "/audio/app", icon: DownloadMinimalistic },
   { title: "Настройки", url: "/audio/settings", icon: Settings },

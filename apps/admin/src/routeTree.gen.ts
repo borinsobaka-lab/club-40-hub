@@ -83,6 +83,7 @@ import { Route as AuthenticatedCrmSettingsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedCrmReportsRouteImport } from './routes/_authenticated/crm/reports'
 import { Route as AuthenticatedCrmInboxRouteImport } from './routes/_authenticated/crm/inbox'
 import { Route as AuthenticatedAudioSettingsRouteImport } from './routes/_authenticated/audio/settings'
+import { Route as AuthenticatedAudioScriptRouteImport } from './routes/_authenticated/audio/script'
 import { Route as AuthenticatedAudioMetricsRouteImport } from './routes/_authenticated/audio/metrics'
 import { Route as AuthenticatedAudioAppRouteImport } from './routes/_authenticated/audio/app'
 import { Route as AuthenticatedAudioAgreementsRouteImport } from './routes/_authenticated/audio/agreements'
@@ -523,6 +524,12 @@ const AuthenticatedAudioSettingsRoute =
     path: '/audio/settings',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAudioScriptRoute =
+  AuthenticatedAudioScriptRouteImport.update({
+    id: '/audio/script',
+    path: '/audio/script',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAudioMetricsRoute =
   AuthenticatedAudioMetricsRouteImport.update({
     id: '/audio/metrics',
@@ -805,6 +812,7 @@ export interface FileRoutesByFullPath {
   '/audio/agreements': typeof AuthenticatedAudioAgreementsRoute
   '/audio/app': typeof AuthenticatedAudioAppRoute
   '/audio/metrics': typeof AuthenticatedAudioMetricsRoute
+  '/audio/script': typeof AuthenticatedAudioScriptRoute
   '/audio/settings': typeof AuthenticatedAudioSettingsRoute
   '/crm/inbox': typeof AuthenticatedCrmInboxRoute
   '/crm/reports': typeof AuthenticatedCrmReportsRoute
@@ -918,6 +926,7 @@ export interface FileRoutesByTo {
   '/audio/agreements': typeof AuthenticatedAudioAgreementsRoute
   '/audio/app': typeof AuthenticatedAudioAppRoute
   '/audio/metrics': typeof AuthenticatedAudioMetricsRoute
+  '/audio/script': typeof AuthenticatedAudioScriptRoute
   '/audio/settings': typeof AuthenticatedAudioSettingsRoute
   '/crm/inbox': typeof AuthenticatedCrmInboxRoute
   '/crm/reports': typeof AuthenticatedCrmReportsRoute
@@ -1033,6 +1042,7 @@ export interface FileRoutesById {
   '/_authenticated/audio/agreements': typeof AuthenticatedAudioAgreementsRoute
   '/_authenticated/audio/app': typeof AuthenticatedAudioAppRoute
   '/_authenticated/audio/metrics': typeof AuthenticatedAudioMetricsRoute
+  '/_authenticated/audio/script': typeof AuthenticatedAudioScriptRoute
   '/_authenticated/audio/settings': typeof AuthenticatedAudioSettingsRoute
   '/_authenticated/crm/inbox': typeof AuthenticatedCrmInboxRoute
   '/_authenticated/crm/reports': typeof AuthenticatedCrmReportsRoute
@@ -1148,6 +1158,7 @@ export interface FileRouteTypes {
     | '/audio/agreements'
     | '/audio/app'
     | '/audio/metrics'
+    | '/audio/script'
     | '/audio/settings'
     | '/crm/inbox'
     | '/crm/reports'
@@ -1261,6 +1272,7 @@ export interface FileRouteTypes {
     | '/audio/agreements'
     | '/audio/app'
     | '/audio/metrics'
+    | '/audio/script'
     | '/audio/settings'
     | '/crm/inbox'
     | '/crm/reports'
@@ -1375,6 +1387,7 @@ export interface FileRouteTypes {
     | '/_authenticated/audio/agreements'
     | '/_authenticated/audio/app'
     | '/_authenticated/audio/metrics'
+    | '/_authenticated/audio/script'
     | '/_authenticated/audio/settings'
     | '/_authenticated/crm/inbox'
     | '/_authenticated/crm/reports'
@@ -1969,6 +1982,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAudioSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/audio/script': {
+      id: '/_authenticated/audio/script'
+      path: '/audio/script'
+      fullPath: '/audio/script'
+      preLoaderRoute: typeof AuthenticatedAudioScriptRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/audio/metrics': {
       id: '/_authenticated/audio/metrics'
       path: '/audio/metrics'
@@ -2289,6 +2309,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAudioAgreementsRoute: typeof AuthenticatedAudioAgreementsRoute
   AuthenticatedAudioAppRoute: typeof AuthenticatedAudioAppRoute
   AuthenticatedAudioMetricsRoute: typeof AuthenticatedAudioMetricsRoute
+  AuthenticatedAudioScriptRoute: typeof AuthenticatedAudioScriptRoute
   AuthenticatedAudioSettingsRoute: typeof AuthenticatedAudioSettingsRoute
   AuthenticatedCrmInboxRoute: typeof AuthenticatedCrmInboxRoute
   AuthenticatedCrmReportsRoute: typeof AuthenticatedCrmReportsRoute
@@ -2391,6 +2412,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAudioAgreementsRoute: AuthenticatedAudioAgreementsRoute,
   AuthenticatedAudioAppRoute: AuthenticatedAudioAppRoute,
   AuthenticatedAudioMetricsRoute: AuthenticatedAudioMetricsRoute,
+  AuthenticatedAudioScriptRoute: AuthenticatedAudioScriptRoute,
   AuthenticatedAudioSettingsRoute: AuthenticatedAudioSettingsRoute,
   AuthenticatedCrmInboxRoute: AuthenticatedCrmInboxRoute,
   AuthenticatedCrmReportsRoute: AuthenticatedCrmReportsRoute,
