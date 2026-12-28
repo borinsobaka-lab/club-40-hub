@@ -7,3 +7,6 @@ src-tauri/gen/
 src-tauri/build.env
 # Приватный ключ подписи обновлений живёт только на компьютере владельца
 src-tauri/updater.key
+# Сертификат подписи приложения (npm run cert) — тоже только у владельца
+src-tauri/signing.p12
+src-tauri/signing.crt

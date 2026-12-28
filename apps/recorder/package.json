@@ -1,13 +1,14 @@
 {
   "name": "audio-recorder-ui",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "tauri": "tauri",
     "keygen": "bash scripts/keygen.sh",
+    "cert": "bash scripts/cert.sh",
     "bump": "node scripts/bump.mjs",
     "build:mac": "bash scripts/build-mac.sh",
     "build:mac:universal": "bash scripts/build-mac.sh"
