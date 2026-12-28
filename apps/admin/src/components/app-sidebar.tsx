@@ -274,7 +274,6 @@ export function AppSidebar() {
   const audioOpen = useAudioOpenAgreements(railKey === "audio");
   /** Меню раздела; undefined — у «Клуба», его пункты — `clubGroups` ниже. */
   const menuFor = (key: RailSectionKey): { title: string; groups: NavGroup[] } | undefined =>
-<<<<<<< HEAD
     key === "kb"
       ? { title: kbBaseId ? kbBaseTitle : "База знаний", groups: [] }
       : key === "academy"
@@ -284,42 +283,6 @@ export function AppSidebar() {
             title: "Академия",
             groups: access
               ? [
-=======
-    key === "scripts"
-      ? { title: "Скрипты LS", groups: scriptsMenu.groups }
-      : key === "kb"
-        ? { title: kbBaseId ? kbBaseTitle : "База знаний", groups: [] }
-        : key === "academy"
-          ? {
-              // Пункты — по правам в «Академии»; счётчики: свои непройденные
-              // курсы и ответы, ждущие проверки.
-              title: "Академия",
-              groups: access
-                ? [
-                    {
-                      key: "academy",
-                      label: "Разделы",
-                      items: ACADEMY_ITEMS.filter((i) => hasAcademyRight(access, i.need)).map(
-                        (i) => ({
-                          ...i,
-                          badge:
-                            i.need === "review"
-                              ? access.academy?.to_review
-                              : i.need === "any"
-                                ? access.academy?.my_open
-                                : undefined,
-                        }),
-                      ),
-                    },
-                  ]
-                : [],
-            }
-          : key === "dashboard"
-            ? {
-                // «Настя» — по праву manager.edit / manager.admin.
-                title: "Дашборд",
-                groups: [
->>>>>>> a48b4b89ee72861e53ba648d03341db99aa7948b
                   {
                     key: "academy",
                     label: "Разделы",
@@ -340,7 +303,7 @@ export function AppSidebar() {
           }
         : key === "dashboard"
           ? {
-              // «Руководитель клуба» — по праву manager.edit / manager.admin.
+              // «Настя» — по праву manager.edit / manager.admin.
               title: "Дашборд",
               groups: [
                 {
