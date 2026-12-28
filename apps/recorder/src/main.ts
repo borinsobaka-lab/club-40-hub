@@ -3,14 +3,17 @@
 import "@fontsource-variable/roboto";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { describe } from "./problems";
+import {
+  $, ask, clearErrors, closeSheet, closeTopToast, haptic, icon, keyboard, pushLevel, renderNotices,
+  setButton, setCopyContext, sheetOpen, showDone, showError, showHint, type Notice,
+} from "./ui";
 
 interface Status {
   recording: boolean;
   paused: boolean;
-  recording_id: string | null;
-  date: string | null;
   started_at: string | null;
-  chunks_recorded: number;
+  started_at_ms: number | null;
   chunks_uploaded: number;
   chunks_pending: number;
   upload_error: string;
@@ -39,542 +42,580 @@ interface Settings {
   autostart_configured: boolean;
 }
 
-interface Employee {
-  id: string;
-  full_name: string;
-}
+interface Employee { id: string; full_name: string }
+interface LocationPick { id: string; name: string; address: string }
+interface UpdateInfo { available: boolean; current: string; version: string; notes: string }
 
-interface LocationPick {
-  id: string;
-  name: string;
-  address: string;
-}
-
-interface UpdateInfo {
-  available: boolean;
-  current: string;
-  version: string;
-  notes: string;
-}
-
-const $ = (id: string) => document.getElementById(id)!;
-const dot = $("dot");
-const statusText = $("status-text");
-const statusSub = $("status-sub");
-const errorEl = $("error");
-const statsEl = $("stats");
-const btnStart = $("btn-start") as HTMLButtonElement;
-const btnPause = $("btn-pause") as HTMLButtonElement;
-const btnFinish = $("btn-finish") as HTMLButtonElement;
-const serverUrl = $("server-url") as HTMLInputElement;
-const appKey = $("app-key") as HTMLInputElement;
-const deviceKey = $("device-key") as HTMLInputElement;
-const locationSelect = $("location") as HTMLSelectElement;
-const locationHint = $("location-hint");
-const autostart = $("autostart") as HTMLInputElement;
-const employeeSelect = $("employee") as HTMLSelectElement;
-const employeePicker = $("employee-picker");
-const employeeHint = $("employee-hint");
-const setupLocation = $("setup-location");
-const setupMic = $("setup-mic");
-const meter = $("meter");
-const warnMic = $("warn-mic");
-const leftoverBox = $("leftover");
-const leftoverText = $("leftover-text");
-const meterTitle = $("meter-title");
-const meterFill = $("meter-fill");
-const warnSilence = $("warn-silence");
-const updatedBox = $("updated");
-const updatedVersion = $("updated-version");
-const updateBox = $("update");
-const updateVersion = $("update-version");
-const updateNotes = $("update-notes");
-const btnUpdate = $("btn-update") as HTMLButtonElement;
-const btnCheckUpdate = $("btn-check-update") as HTMLButtonElement;
-const updateStatus = $("update-status");
-const appVersion = $("app-version");
-
-let busy = false;
-let finishing = false;
-// Последнее известное состояние записи: по нему пишется второй вопрос при
-// закрытии, а спрашивать сервер в этот момент поздно.
-let lastStatus: Status | null = null;
-// Number of consecutive polls with a completely silent input while recording.
-// The OS denying microphone access looks exactly like this, so warn about it.
-let silentPolls = 0;
-const POLL_INTERVAL_MS = 1000;
+const POLL_MS = 1000;
+const LEVEL_MS = 90;
+const RETRY_MS = 30_000;
 // Раз в час: приложение открыто сутками, а обновления выходят раз в недели.
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
-const SILENT_POLLS_BEFORE_WARNING = 10; // ~10 seconds of complete silence
+// Запрет доступа к микрофону выглядит как полная тишина: ни одного отсчёта.
+const SILENT_POLLS = 10;
+const HEARD_LEVEL = 0.03;
 
-function setError(message: string) {
-  errorEl.textContent = message;
+const stage = $("stage");
+const btnStart = $<HTMLButtonElement>("btn-start");
+const btnPause = $<HTMLButtonElement>("btn-pause");
+const btnFinish = $<HTMLButtonElement>("btn-finish");
+const employee = $<HTMLSelectElement>("employee");
+const locationSelect = $<HTMLSelectElement>("location");
+const autostart = $<HTMLInputElement>("autostart");
+const inputs = {
+  server_url: $<HTMLInputElement>("server-url"),
+  app_key: $<HTMLInputElement>("app-key"),
+  device_key: $<HTMLInputElement>("device-key"),
+};
+
+let status: Status | null = null;
+let starting = false;
+let finishing = false;
+let updating = false;
+/** День закрыт только что: итог висит на экране, пока не начнут следующий. */
+let doneText = "";
+let silentPolls = 0;
+let heardAt = 0;
+let online: boolean | null = null;
+let update: UpdateInfo | null = null;
+let version = "";
+let updatedClosed = false;
+let employeesFailed = false;
+let locationsFailed = false;
+
+const text = (id: string, value: string) => {
+  const node = $(id);
+  if (node.textContent !== value) node.textContent = value;
+};
+const chip = (id: string, value: string, tone = "") => {
+  text(id, value);
+  $(id).className = `chip ${tone}`;
+};
+const busy = () => starting || finishing;
+const active = () => !!status && (status.recording || status.finishing);
+
+/* --- Главный экран ------------------------------------------------------------- */
+type Phase = "loading" | "setup" | "offline" | "nomic" | "ready" | "recording" | "paused" | "sending" | "retry" | "done";
+
+function phase(s: Status | null): Phase {
+  if (!s) return "loading";
+  if (finishing) return "sending";
+  if (s.finishing) return "retry";
+  if (s.recording) return s.paused ? "paused" : "recording";
+  if (doneText) return "done";
+  if (!s.configured) return "setup";
+  // Не обещаем «можно начинать», когда начать не выйдет или запишется тишина.
+  if (online === false) return "offline";
+  return !s.listening || silentPolls >= SILENT_POLLS ? "nomic" : "ready";
 }
 
-/** Полоса уровня. Видна и до начала смены: приложение слушает микрофон, ничего
- *  не записывая, поэтому «слышно или нет» проверяется до нажатия «Начать», а не
- *  через десять секунд после. Раньше это выяснялось уже на записанной смене. */
-function renderMeter(status: Status) {
-  // Микрофон пропал посреди записи: отдельное предупреждение, потому что
-  // причина другая (кабель, питание колонки), и приложение уже само
-  // пытается переподключиться.
-  warnMic.classList.toggle("show", status.recording && !status.mic_connected);
-  const live = status.recording || status.listening;
-  if (!live) {
-    // Микрофон не открылся вовсе — полосе нечего показывать, зато ровно тот
-    // случай, про который написано в предупреждении.
-    meter.style.display = "none";
-    warnSilence.classList.add("show");
-    silentPolls = 0;
-    return;
-  }
-  meter.style.display = "block";
-  meterTitle.textContent = status.recording
-    ? `Уровень сигнала — ${status.device_name || "микрофон"}`
-    : `Проверка микрофона — ${status.device_name || "микрофон"}`;
-  // Amplitude is perceptually compressed: sqrt makes quiet speech visible.
-  const width = Math.min(100, Math.sqrt(status.input_level) * 100);
-  meterFill.style.width = `${width}%`;
+const STATE: Record<Phase, string> = {
+  loading: "Загрузка…",
+  setup: "Нужна настройка",
+  offline: "Нет связи",
+  nomic: "Проверьте микрофон",
+  ready: "Готово к записи",
+  recording: "Идёт запись",
+  paused: "Пауза",
+  sending: "Отправка",
+  retry: "Не всё отправлено",
+  done: "Смена завершена",
+};
 
-  if (status.paused || (status.recording && !status.mic_connected)) {
-    // На паузе тишина ожидаема; при отвалившемся микрофоне о ней уже сказано
-    // отдельным предупреждением выше.
-    silentPolls = 0;
-  } else if (status.input_level <= 0) {
-    silentPolls += 1;
-  } else {
-    silentPolls = 0;
-  }
-  warnSilence.classList.toggle("show", silentPolls >= SILENT_POLLS_BEFORE_WARNING);
+const pad = (n: number) => String(n).padStart(2, "0");
+function elapsed(s: Status): string {
+  const sec = Math.max(0, Math.floor((Date.now() - (s.started_at_ms ?? Date.now())) / 1000));
+  return `${Math.floor(sec / 3600)}:${pad(Math.floor(sec / 60) % 60)}:${pad(sec % 60)}`;
 }
 
-/** Что именно сейчас пишется — клуб и микрофон. Обе строки видны до начала
- *  смены: ошибку в них надо заметить сейчас, а не при разборе пустой записи. */
-function renderSetup(status: Status) {
-  if (status.location_name) {
-    setupLocation.textContent = status.location_name;
-    setupLocation.className = "val";
+function renderStage(s: Status, p: Phase) {
+  stage.dataset.phase = p;
+  text("state-text", STATE[p]);
+  const queue = s.chunks_pending;
+  const [headline, caption] = {
+    loading: ["", ""],
+    setup: ["Выберите клуб", "Это нужно сделать только один раз"],
+    offline: ["Ждём интернет", "Начать смену можно, когда появится связь с порталом."],
+    nomic: ["Вас не слышно", "Без звука запись получится пустой."],
+    ready: ["Можно начинать", "Скажите что-нибудь — волна отзовётся"],
+    recording: [elapsed(s), `Запись с ${s.started_at ?? "—"}`],
+    paused: [elapsed(s), "Разговоры сейчас не записываются"],
+    sending: [
+      "Завершаем день",
+      queue ? `Осталось отправить частей: ${queue}. Не закрывайте приложение.` : "Закрываем смену на портале…",
+    ],
+    retry: [
+      "Запись сохранена",
+      queue ? `Осталось отправить частей: ${queue}. Не выключайте компьютер.` : "Осталось закрыть смену на портале.",
+    ],
+    done: ["День завершён", doneText],
+  }[p];
+  text("headline", headline);
+  text("caption", caption);
+}
+
+function renderRows(s: Status) {
+  text("club", s.location_name || "Клуб не выбран");
+  const locked = active() || busy();
+  employee.disabled = locked;
+  employee.closest(".row")!.classList.toggle("locked", locked);
+  locationSelect.disabled = locked;
+  locationSelect.closest(".row")!.classList.toggle("locked", locked);
+
+  text("mic-name", s.device_name || "Не найден");
+  text("settings-mic", s.device_name || "Микрофон не найден");
+  const connected = s.recording ? s.mic_connected : s.listening;
+  if (!connected) chip("mic-chip", "Отключён", "bad");
+  else if (silentPolls >= SILENT_POLLS) chip("mic-chip", "Нет сигнала", "bad");
+  else if (s.paused) chip("mic-chip", "На паузе", "warn");
+  else if (heardAt && (!s.recording || Date.now() - heardAt < 60_000)) chip("mic-chip", "Слышно", "ok");
+  else chip("mic-chip", s.recording ? "Тихо" : "Проверьте");
+
+  const troubled = s.upload_error || (online === false && !s.recording);
+  if (active()) {
+    text("cloud-text", s.chunks_pending ? `Ждут отправки: ${s.chunks_pending}`
+      : s.chunks_uploaded || !s.recording ? "Всё записанное отправлено" : "Отправляем каждые 5 минут");
+    chip("cloud-chip", troubled ? "Нет связи" : s.chunks_pending ? "Отправка" : "На связи",
+      troubled ? "warn" : s.chunks_pending ? "" : "ok");
   } else {
-    setupLocation.textContent = "не выбрана — откройте настройки";
-    setupLocation.className = "val missing";
-  }
-  if (status.device_name) {
-    setupMic.textContent = status.device_name;
-    setupMic.className = "val";
-  } else {
-    setupMic.textContent = "система не отдаёт микрофон";
-    setupMic.className = "val missing";
+    text("cloud-text", s.leftover_days ? "Досылаем прошлые смены"
+      : troubled ? "Повторим попытку сами" : "Запись будет уходить сама");
+    chip("cloud-chip", online === null ? "Проверяем" : online ? "На связи" : "Нет связи",
+      online === null ? "" : online ? "ok" : "bad");
   }
 }
 
-function render(status: Status) {
-  lastStatus = status;
-  dot.className = "dot" + (status.recording ? (status.paused ? " paused" : " on") : "");
-  renderMeter(status);
-  renderSetup(status);
-  if (finishing) {
-    statusText.textContent = "Завершение дня…";
-    statusSub.textContent = "Дозагружаем сегменты на сервер, не закрывайте окно";
-    statsEl.innerHTML =
-      `Записано сегментов: ${status.chunks_recorded}<br>` +
-      `Загружено на сервер: ${status.chunks_uploaded}` +
-      (status.chunks_pending > 0 ? ` (в очереди: ${status.chunks_pending})` : "");
-  } else if (status.finishing) {
-    // Запись остановлена, но сервер ещё не подтвердил закрытие смены:
-    // сегменты догружаются в фоне, «Завершить» повторяет попытку.
-    statusText.textContent = "Смена остановлена, отправляем на сервер";
-    statusSub.textContent =
-      status.chunks_pending > 0
-        ? `Осталось отправить сегментов: ${status.chunks_pending}. Не выключайте компьютер.`
-        : "Все сегменты на сервере — нажмите «Завершить» ещё раз";
-    statsEl.innerHTML =
-      `Записано сегментов: ${status.chunks_recorded}<br>` +
-      `Загружено на сервер: ${status.chunks_uploaded}`;
-    if (status.finish_error && !busy) setError(status.finish_error);
-  } else if (status.recording) {
-    statusText.textContent = status.paused ? "ПАУЗА" : "● ИДЁТ ЗАПИСЬ";
-    statusSub.textContent = `${status.date}, с ${status.started_at}`;
-    statsEl.innerHTML =
-      `Записано сегментов: ${status.chunks_recorded}<br>` +
-      `Загружено на сервер: ${status.chunks_uploaded}` +
-      (status.chunks_pending > 0 ? ` (в очереди: ${status.chunks_pending})` : "") +
-      (status.reconnects > 0
-        ? `<br>Микрофон переподключался: ${status.reconnects} раз`
-        : "");
-    if (status.upload_error) {
-      setError(`Проблема загрузки (повторяем): ${status.upload_error.slice(0, 200)}`);
-    }
-  } else {
-    statusText.textContent = "Запись не идёт";
-    statusSub.textContent = "";
-    statsEl.textContent = "";
-  }
-  if (!status.recording && confirmingFinish) resetFinishButton();
-  // Прошлые смены, которые ещё не все на сервере, досылаются сами — но
-  // человек должен знать, что компьютер сейчас выключать нельзя.
-  if (status.leftover_days > 0) {
-    leftoverText.textContent =
-      ` Не отправлено сегментов: ${status.leftover_pending}` +
-      ` (смен: ${status.leftover_days}). Отправляются сами, пока приложение` +
-      " открыто и есть связь с сервером.";
-    leftoverBox.classList.add("show");
-  } else {
-    leftoverBox.classList.remove("show");
-  }
-  const active = status.recording || status.finishing;
-  // Kept visible but locked while recording, so it always shows who is on shift.
-  employeeSelect.disabled = active || busy;
-  employeePicker.style.opacity = active ? "0.6" : "1";
-  // Клуб нельзя менять на ходу: смена уже открыта на другой.
-  locationSelect.disabled = active;
-  btnStart.disabled = active || busy || !status.configured;
-  // Обновление перезапускает приложение: посреди смены это оборвало бы запись.
-  btnUpdate.disabled = status.recording || updating;
-  btnUpdate.textContent = status.recording
-    ? "Обновим после завершения смены"
-    : updating
-      ? "Обновляем…"
-      : "Обновить и перезапустить";
-  // Первый запуск после обновления: напоминание проверить микрофон. Оно
-  // приходит из бэкенда один раз и дальше не возвращается.
-  if (status.just_updated) {
-    updatedVersion.textContent = status.just_updated;
-    updatedBox.style.display = "block";
-  }
-  btnPause.disabled = !status.recording || busy;
-  btnFinish.disabled = !(status.recording || status.finishing) || busy;
-  if (!confirmingFinish) {
-    btnFinish.textContent = status.finishing ? RETRY_FINISH_LABEL : FINISH_LABEL;
-  }
-  btnPause.textContent = status.paused
-    ? "⏵ Продолжить запись"
-    : "⏸ Пауза (личный разговор)";
+function renderDock(p: Phase) {
+  const recording = p === "recording" || p === "paused";
+  const ending = p === "sending" || p === "retry";
+  btnStart.hidden = recording || ending;
+  btnPause.hidden = !recording;
+  btnFinish.hidden = !recording && !ending;
+  // «Начать» — с красной точкой, поэтому подпись меняется отдельно.
+  btnStart.querySelector("span")!.textContent =
+    p === "setup" ? "Выбрать клуб" : starting ? "Начинаем…" : "Начать рабочий день";
+  btnStart.querySelector<HTMLElement>(".rec")!.hidden = p === "setup";
+  btnStart.disabled = p === "loading" || busy();
+  setButton(btnPause, p === "paused" ? "Продолжить" : "Пауза", p === "paused" ? "play" : "pause");
+  btnPause.classList.toggle("primary", p === "paused");
+  btnFinish.disabled = busy();
+  btnFinish.classList.toggle("danger", p !== "retry" && p !== "sending");
+  btnFinish.classList.toggle("primary", p === "retry" || p === "sending");
+  if (p === "sending") setButton(btnFinish, "Отправляем…", "spin");
+  else if (p === "retry") setButton(btnFinish, "Отправить ещё раз", "cloud");
+  else setButton(btnFinish, "Завершить день", "stop");
+}
+
+const openMicAccess = () => openSystem("microphone");
+const openSound = () => openSystem("sound");
+function openSystem(pane: string) {
+  invoke("open_system_settings", { pane }).catch(showError);
+}
+const restart = { label: "Перезапустить", run: () => void invoke("restart_app").catch(showError) };
+
+function notices(s: Status): Notice[] {
+  const list: Notice[] = [];
+  const connected = s.recording ? s.mic_connected : s.listening;
+  if (s.recording && !connected)
+    list.push({
+      key: "mic", tone: "bad", copy: true, title: "Микрофон отключился",
+      text: "Сейчас записывается тишина. Проверьте кабель и питание: подключим его сами.",
+      actions: [{ label: "Выбрать микрофон", run: openSound }],
+    });
+  else if (!connected || silentPolls >= SILENT_POLLS)
+    list.push({
+      key: "silence", tone: "bad", copy: true, title: "Микрофон не даёт сигнала", raw: s.monitor_error,
+      text: s.recording
+        ? "Записывается тишина. Проверьте доступ к микрофону и кнопку на нём."
+        : "Разрешите доступ к микрофону или выберите другой, затем перезапустите приложение.",
+      actions: [
+        { label: "Открыть доступ", run: openMicAccess },
+        { label: "Выбрать микрофон", run: openSound },
+        ...(active() ? [] : [restart]),
+      ],
+    });
+
+  if (s.finishing && !finishing && s.finish_error) {
+    const p = describe(s.finish_error);
+    list.push({
+      key: "finish", tone: "warn", copy: true, title: "Смена ещё не закрыта", raw: s.finish_error,
+      text: `${p.title}. Запись цела и хранится на этом компьютере.`,
+    });
+  } else if (s.recording && s.upload_error)
+    list.push({
+      key: "upload", tone: "warn", copy: true, title: describe(s.upload_error).title, raw: s.upload_error,
+      text: "Запись продолжается и хранится на компьютере. Отправим сами, когда связь вернётся.",
+    });
+  if (s.leftover_days > 0)
+    list.push({
+      key: "leftover", tone: "warn", title: "Прошлые смены ещё отправляются",
+      text: `Осталось частей: ${s.leftover_pending}. Не выключайте компьютер и не закрывайте приложение.`,
+    });
+  if (s.just_updated && !updatedClosed && !s.recording)
+    list.push({
+      key: "updated", tone: "ok", title: `Установлена версия ${s.just_updated}`,
+      text: "Скажите что-нибудь и посмотрите на волну. Если macOS спросит про микрофон, нажмите «Разрешить».",
+      onClose: () => { updatedClosed = true; draw(); },
+    });
+  if (update?.available)
+    list.push({
+      key: "update", tone: "info", title: `Вышла новая версия ${update.version}`, text: update.notes,
+      actions: [{
+        label: active() ? "Обновим после смены" : updating ? "Скачиваем…" : "Обновить и перезапустить",
+        disabled: active() || updating,
+        run: installUpdate,
+      }],
+    });
+  return list;
+}
+
+function draw() {
+  if (!status) return;
+  const p = phase(status);
+  renderStage(status, p);
+  renderRows(status);
+  renderNotices(notices(status));
+  renderDock(p);
 }
 
 async function refresh() {
   try {
-    render(await invoke<Status>("get_status"));
+    const s = await invoke<Status>("get_status");
+    status = s;
+    const live = s.recording ? s.mic_connected : s.listening;
+    silentPolls = live && !s.paused && s.input_level <= 0 ? silentPolls + 1 : 0;
+    draw();
   } catch (e) {
-    setError(String(e));
+    showError(e);
   }
 }
 
-async function loadEmployees(preselectId?: string) {
-  employeeHint.textContent = "";
+async function pollLevel() {
+  if (document.hidden) return;
+  const level = await invoke<number>("input_level").catch(() => 0);
+  if (level > HEARD_LEVEL) heardAt = Date.now();
+  const p = phase(status);
+  pushLevel(p === "paused" ? 0 : level, p === "recording" ? "--red" : "--muted");
+}
+
+/* --- Списки ----------------------------------------------------------------------- */
+function fill(select: HTMLSelectElement, placeholder: string, options: [string, string][] = [], value = "") {
+  select.replaceChildren(new Option(placeholder, ""), ...options.map(([id, name]) => new Option(name, id)));
+  if (options.some(([id]) => id === value)) select.value = value;
+  if (select === employee) drawAvatar();
+}
+
+function drawAvatar() {
+  const name = employee.value ? employee.selectedOptions[0].text : "";
+  text("avatar", name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : "?");
+  $("avatar").classList.toggle("on", !!name);
+}
+
+async function loadEmployees(wanted: string, quiet = false) {
   try {
-    const employees = await invoke<Employee[]>("list_employees");
-    employeeSelect.innerHTML = "";
-    if (employees.length === 0) {
-      employeeSelect.innerHTML = '<option value="">Менеджеры не заведены</option>';
-      employeeHint.textContent =
-        "Добавьте администраторов на портале, в разделе «Сотрудники».";
-      return;
-    }
-    employeeSelect.append(new Option("— выберите менеджера —", ""));
-    for (const employee of employees) {
-      employeeSelect.append(new Option(employee.full_name, employee.id));
-    }
-    const wanted = preselectId ?? employeeSelect.value;
-    if (wanted && employees.some((e) => e.id === wanted)) {
-      employeeSelect.value = wanted;
-    }
+    const people = await invoke<Employee[]>("list_employees");
+    online = true;
+    employeesFailed = false;
+    fill(employee, people.length ? "Выберите сотрудника" : "Нет администраторов — добавьте на портале",
+      people.map((p) => [p.id, p.full_name]), wanted);
   } catch (e) {
-    employeeSelect.innerHTML = '<option value="">Список недоступен</option>';
-    employeeHint.textContent = String(e);
+    online = false;
+    employeesFailed = true;
+    fill(employee, "Список недоступен");
+    if (!quiet) showError(e);
   }
 }
 
-let knownLocations: LocationPick[] = [];
-
-async function loadLocations(selectedId: string) {
+let clubs: LocationPick[] = [];
+async function loadLocations(wanted: string, quiet = false) {
+  const hint = "Выбирается один раз при установке. Во время смены клуб не меняется.";
   try {
-    knownLocations = await invoke<LocationPick[]>("list_locations");
-    locationSelect.innerHTML = "";
-    if (knownLocations.length === 0) {
-      locationSelect.innerHTML = '<option value="">Клубов нет</option>';
-      locationHint.textContent =
-        "Включите клуб на портале: «Аудиоаналитика» → «Настройки».";
-      return;
-    }
-    locationSelect.append(new Option("— выберите клуб —", ""));
-    for (const location of knownLocations) {
-      const label = location.address
-        ? `${location.name} — ${location.address}`
-        : location.name;
-      locationSelect.append(new Option(label, location.id));
-    }
-    if (selectedId && knownLocations.some((l) => l.id === selectedId)) {
-      locationSelect.value = selectedId;
-    }
+    clubs = await invoke<LocationPick[]>("list_locations");
+    online = true;
+    locationsFailed = false;
+    fill(locationSelect, clubs.length ? "Выберите клуб" : "Клубов нет",
+      clubs.map((c) => [c.id, c.address ? `${c.name} — ${c.address}` : c.name]), wanted);
+    text("location-hint", clubs.length ? hint : "Включите клуб на портале: «Аудиоаналитика» → «Настройки».");
   } catch (e) {
-    locationSelect.innerHTML = '<option value="">Список недоступен</option>';
-    locationHint.textContent = String(e);
+    online = false;
+    locationsFailed = true;
+    fill(locationSelect, "Список недоступен");
+    text("location-hint", "Список загрузится сам, когда появится связь.");
+    if (!quiet) showError(e);
   }
 }
 
+/** Компьютер часто включается раньше интернета: списки дозагружаются сами. */
+async function retryLists() {
+  if (active() || busy() || !(employeesFailed || locationsFailed)) return;
+  const s = await invoke<Settings>("get_settings").catch(() => null);
+  if (!s) return;
+  if (locationsFailed) await loadLocations(s.location_id, true);
+  if (employeesFailed) await loadEmployees(employee.value || s.last_employee_id, true);
+  if (online) clearErrors();
+  draw();
+}
+
+/* --- Смена -------------------------------------------------------------------------- */
 btnStart.addEventListener("click", async () => {
-  const employeeId = employeeSelect.value;
-  if (!employeeId) {
-    setError("Выберите менеджера, который начинает рабочий день");
-    employeeSelect.focus();
+  if (phase(status) === "setup") return openSettings();
+  if (!employee.value) {
+    showHint(employeesFailed ? "Список сотрудников ещё не загрузился" : "Выберите, кто работает сегодня");
+    employee.focus();
     return;
   }
-  busy = true;
-  setError("");
-  btnStart.disabled = true;
+  starting = true;
+  clearErrors();
+  draw();
   try {
-    await invoke("start_day", { employeeId });
+    await invoke("start_day", { employeeId: employee.value });
+    online = true;
+    doneText = "";
+    haptic("done");
   } catch (e) {
-    setError(String(e));
+    showError(e);
   } finally {
-    busy = false;
-    refresh();
+    starting = false;
+    await refresh();
   }
 });
 
 btnPause.addEventListener("click", async () => {
-  try {
-    await invoke("toggle_pause");
-  } catch (e) {
-    setError(String(e));
-  }
+  await invoke("toggle_pause").catch(showError);
   refresh();
 });
 
-// Confirmation is done in-app, not with window.confirm(): the macOS WebView
-// never displays native JS dialogs and silently reports "cancelled", which
-// made this button look dead.
-const FINISH_LABEL = "■ Завершить день и отправить";
-// После неудачного завершения запись уже остановлена: повтор ничего не
-// прерывает, поэтому второго нажатия для подтверждения не требуется.
-const RETRY_FINISH_LABEL = "↻ Отправить и завершить ещё раз";
-let confirmingFinish = false;
-let confirmTimer: number | undefined;
-
-function resetFinishButton() {
-  confirmingFinish = false;
-  if (confirmTimer) clearTimeout(confirmTimer);
-  confirmTimer = undefined;
-  btnFinish.textContent = FINISH_LABEL;
-}
-
-btnFinish.addEventListener("click", async () => {
-  const retrying = lastStatus?.finishing ?? false;
-  if (!confirmingFinish && !retrying) {
-    confirmingFinish = true;
-    btnFinish.textContent = "Нажмите ещё раз, чтобы завершить день";
-    confirmTimer = window.setTimeout(resetFinishButton, 8000);
-    return;
-  }
-  resetFinishButton();
-
-  busy = true;
-  finishing = true;
-  setError("");
-  render(await invoke<Status>("get_status"));
-  try {
-    const message = await invoke<string>("finish_day");
-    finishing = false;
-    setError("");
-    await refresh();
-    statusSub.textContent = message;
-  } catch (e) {
-    finishing = false;
-    setError(String(e));
-  } finally {
-    busy = false;
-    finishing = false;
-    refresh();
-  }
+btnFinish.addEventListener("click", () => {
+  // Повтор ничего не прерывает: запись уже остановлена, вопрос не нужен.
+  if (status?.finishing) return void finish();
+  ask({
+    title: "Завершить рабочий день?",
+    text: `Записано ${status ? elapsed(status) : ""}. Запись остановится, остаток уйдёт на портал.`,
+    stay: "Продолжить запись",
+    go: "Завершить и отправить",
+    danger: true,
+    onGo: finish,
+  });
 });
 
-let updating = false;
-
-/** Проверка обновлений. Тихая при автоматическом запуске: если сервер
- *  недоступен, это не повод показывать ошибку поверх рабочего экрана —
- *  запись от этого не зависит. */
-async function checkUpdate(loud: boolean) {
-  if (loud) updateStatus.textContent = "Проверяем…";
+async function finish() {
+  if (busy()) return;
+  finishing = true;
+  clearErrors();
+  draw();
   try {
-    const info = await invoke<UpdateInfo>("check_update");
-    appVersion.textContent = info.current;
-    updateBox.style.display = info.available ? "block" : "none";
-    if (info.available) {
-      updateVersion.textContent = info.version;
-      updateNotes.textContent = info.notes;
-    }
-    if (loud) {
-      updateStatus.textContent = info.available
-        ? `есть версия ${info.version}`
-        : "установлена последняя версия";
-    }
+    doneText = await invoke<string>("finish_day");
+    haptic("done");
   } catch (e) {
-    if (loud) updateStatus.textContent = String(e);
+    // Причина остаётся на экране длящимся сообщением — см. finish_error.
+    if (!(await invoke<Status>("get_status").catch(() => null))?.finishing) showError(e);
+  } finally {
+    finishing = false;
+    await refresh();
   }
 }
 
-btnUpdate.addEventListener("click", async () => {
+/* --- Обновления ----------------------------------------------------------------------- */
+/** Тихая при автоматическом запуске: недоступный сервер — не повод показывать
+ *  ошибку поверх рабочего экрана, запись от этого не зависит. */
+async function checkUpdate(loud: boolean) {
+  const button = $<HTMLButtonElement>("btn-check-update");
+  if (loud) {
+    button.disabled = true;
+    text("update-status", "Проверяем…");
+  }
+  try {
+    update = await invoke<UpdateInfo>("check_update");
+    version = update.current;
+    text("app-version", version);
+    if (loud) text("update-status", update.available ? `Доступна версия ${update.version}` : "Установлена последняя версия");
+    // Кнопка обновления — на главном экране, рядом с состоянием записи.
+    if (loud && update.available) closeSettings();
+  } catch (e) {
+    if (loud) {
+      text("update-status", "Проверить не удалось");
+      showError(e);
+    }
+  } finally {
+    button.disabled = false;
+    draw();
+  }
+}
+
+async function installUpdate() {
   if (updating) return;
   updating = true;
-  setError("");
-  btnUpdate.textContent = "Обновляем…";
-  btnUpdate.disabled = true;
+  clearErrors();
+  draw();
   try {
     // Приложение перезапустится само — этот вызов обычно не возвращается.
     await invoke("install_update");
   } catch (e) {
-    setError(String(e));
+    showError(e);
+  } finally {
     updating = false;
-    refresh();
+    draw();
   }
+}
+$("btn-check-update").addEventListener("click", () => checkUpdate(true));
+
+/* --- Настройки -------------------------------------------------------------------------- */
+function openSettings() {
+  $("settings").hidden = false;
+  $("btn-settings-close").focus();
+}
+function closeSettings() {
+  $("settings").hidden = true;
+}
+$("btn-settings").addEventListener("click", openSettings);
+$("btn-settings-close").addEventListener("click", closeSettings);
+$("btn-sound").addEventListener("click", openSound);
+$("btn-mic-access").addEventListener("click", openMicAccess);
+
+async function saveSettings() {
+  const current = await invoke<Settings>("get_settings");
+  // Список клубов мог не загрузиться: прежний выбор при этом не теряется.
+  const club = clubs.find((c) => c.id === locationSelect.value);
+  await invoke("save_settings", {
+    settings: {
+      ...current,
+      server_url: inputs.server_url.value.trim(),
+      app_key: inputs.app_key.value.trim(),
+      device_key: inputs.device_key.value.trim(),
+      location_id: club?.id ?? current.location_id,
+      location_name: club?.name ?? current.location_name,
+    },
+  });
+  return current;
+}
+
+locationSelect.addEventListener("change", async () => {
+  if (!locationSelect.value) return;
+  try {
+    const before = await saveSettings();
+    clearErrors();
+    showDone("Клуб сохранён", locationSelect.selectedOptions[0].text);
+    haptic("done");
+    // Другой клуб — список сотрудников заново.
+    await loadEmployees(before.last_employee_id);
+    // Первая настройка: дальше делать здесь нечего.
+    if (!before.location_id) closeSettings();
+  } catch (e) {
+    showError(e);
+  }
+  refresh();
 });
 
-btnCheckUpdate.addEventListener("click", () => checkUpdate(true));
+$("btn-save-server").addEventListener("click", async () => {
+  try {
+    const before = await saveSettings();
+    clearErrors();
+    showDone("Настройки сохранены");
+    await loadLocations(before.location_id);
+    if (before.location_id) await loadEmployees(before.last_employee_id);
+  } catch (e) {
+    showError(e);
+  }
+  refresh();
+});
 
 autostart.addEventListener("change", async () => {
   try {
     await invoke("set_autostart", { enabled: autostart.checked });
-    setError("");
   } catch (e) {
-    // Возвращаем галочку на место: состояние переключателя должно совпадать
-    // с тем, что реально настроено в системе.
+    // Переключатель должен совпадать с тем, что реально настроено в системе.
     autostart.checked = !autostart.checked;
-    setError(String(e));
+    showError(e);
   }
 });
 
-$("btn-save-settings").addEventListener("click", async () => {
-  try {
-    const current = await invoke<Settings>("get_settings");
-    const locationId = locationSelect.value;
-    const chosen = knownLocations.find((l) => l.id === locationId);
-    await invoke("save_settings", {
-      settings: {
-        server_url: serverUrl.value.trim(),
-        app_key: appKey.value.trim(),
-        location_id: locationId,
-        location_name: chosen?.name ?? "",
-        device_key: deviceKey.value.trim(),
-        last_employee_id: current.last_employee_id ?? "",
-        autostart_configured: current.autostart_configured,
-      },
-    });
-    setError("");
-    ($("settings-block") as HTMLDetailsElement).open = false;
-    // Другой клуб — список менеджеров заново.
-    await loadEmployees(current.last_employee_id);
-    await refresh();
-  } catch (e) {
-    setError(String(e));
-  }
-});
+employee.addEventListener("change", drawAvatar);
+for (const select of [employee, locationSelect]) {
+  const row = select.closest(".row")!;
+  select.addEventListener("focus", () => row.classList.toggle("focus", keyboard()));
+  select.addEventListener("blur", () => row.classList.remove("focus"));
+}
 
-/* --- Закрытие приложения ---------------------------------------------------
+/* --- Закрытие приложения ------------------------------------------------------------------
  *
  * Компьютер стоит на ресепшене, за ним весь день ходят люди, и ⌘Q нажимается
- * случайно легче, чем кажется. Пока приложение закрыто, разговоры у стойки не
+ * случайно легче, чем кажется. Пока приложение закрыто, разговоры не
  * записываются, и узнают об этом вечером — по пустой смене. Поэтому вопроса
  * два, и во втором прямо написано, что именно прервётся.
  */
-
-const quit1 = $("quit-1");
-const quit2 = $("quit-2");
-const quit1Text = $("quit-1-text");
-const quit2Title = $("quit-2-title");
-const quit2Text = $("quit-2-text");
-
-function closeQuitDialogs() {
-  quit1.style.display = "none";
-  quit2.style.display = "none";
-}
+let quitAsked = false;
 
 function askToQuit() {
-  // Повторное ⌘Q не должно перескакивать сразу ко второму вопросу.
-  if (quit2.style.display === "flex") return;
-  const recording = lastStatus?.recording ?? false;
-  const sending = (lastStatus?.finishing ?? false) || (lastStatus?.leftover_days ?? 0) > 0;
-  quit1Text.textContent = recording
-    ? "Сейчас идёт запись смены. Пока приложение закрыто, разговоры у стойки не записываются."
-    : sending
-      ? "Приложение ещё отправляет записанные сегменты на сервер. Если закрыть его сейчас, отправка остановится до следующего запуска."
-      : "Пока приложение закрыто, разговоры у стойки не записываются: смену будет некому начать.";
-  quit1.style.display = "flex";
-  quit2.style.display = "none";
+  // Повторное ⌘Q не должно перескакивать ко второму вопросу или сбрасывать его.
+  if (quitAsked && sheetOpen()) return;
+  quitAsked = true;
+  const sending = status?.finishing || finishing || !!status?.leftover_days;
+  ask({
+    title: "Закрыть приложение?",
+    text: status?.recording
+      ? "Сейчас идёт запись смены. Пока приложение закрыто, разговоры не записываются."
+      : sending
+        ? "Запись ещё отправляется на портал. Если закрыть, отправка остановится до следующего запуска."
+        : "Пока приложение закрыто, разговоры у стойки не записываются.",
+    stay: "Не закрывать",
+    go: "Всё равно закрыть",
+    onGo: askToQuitAgain,
+  });
 }
 
 function askToQuitAgain() {
-  const status = lastStatus;
-  const recording = status?.recording ?? false;
-  quit2Title.textContent = recording ? "Идёт запись смены" : "Точно закрыть?";
-  if (recording) {
-    const pending = status?.chunks_pending ?? 0;
-    // Про недогруженные куски говорим отдельно: они уйдут на сервер, но
-    // только когда смену снова начнут в этом приложении.
-    const pendingNote =
-      pending > 0
-        ? ` Не отправлено на сервер кусков: ${pending} — они сохранены на компьютере и уйдут, когда смену начнут заново.`
-        : "";
-    quit2Text.innerHTML =
-      "<b>Запись остановится.</b> Последние минуты разговора, которые ещё не " +
-      "успели сохраниться, пропадут, и до перезапуска приложения запись не " +
-      "ведётся." +
-      pendingNote +
-      " Правильный порядок — сначала «Завершить день и отправить», и только потом закрывать.";
-  } else {
-    quit2Text.innerHTML =
-      "Приложение закроется полностью и само не откроется до перезагрузки " +
-      "компьютера. Если просто мешает окно — сверните его, а не закрывайте.";
-  }
-  quit1.style.display = "none";
-  quit2.style.display = "flex";
-}
-
-$("quit-1-stay").addEventListener("click", closeQuitDialogs);
-$("quit-2-stay").addEventListener("click", closeQuitDialogs);
-$("quit-1-next").addEventListener("click", askToQuitAgain);
-$("quit-2-quit").addEventListener("click", () => {
-  invoke("confirm_quit").catch((e) => {
-    closeQuitDialogs();
-    setError(String(e));
+  const recording = status?.recording;
+  ask({
+    title: recording ? "Запись остановится" : "Точно закрыть?",
+    text: recording
+      ? "Последние минуты могут не сохраниться. Правильно — сначала «Завершить день», потом закрывать." +
+        (status?.chunks_pending ? ` Неотправленное (частей: ${status.chunks_pending}) останется на компьютере.` : "")
+      : "Приложение само не откроется до перезагрузки компьютера. Если мешает окно, просто сверните его.",
+    stay: "Вернуться к работе",
+    go: "Закрыть приложение",
+    danger: true,
+    onGo: () => void invoke("confirm_quit").catch(showError),
   });
-});
-
-// Escape закрывает вопрос, но никогда не закрывает приложение.
-window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeQuitDialogs();
-});
-
+}
 listen("close-requested", askToQuit);
 
-async function init() {
-  let settings: Settings | null = null;
-  try {
-    settings = await invoke<Settings>("get_settings");
-    serverUrl.value = settings.server_url;
-    appKey.value = settings.app_key;
-    deviceKey.value = settings.device_key;
-  } catch (e) {
-    setError(String(e));
-  }
+// Escape закрывает верхнее на экране, но никогда — само приложение.
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (sheetOpen()) closeSheet();
+  else if (!closeTopToast()) closeSettings();
+});
 
-  try {
-    autostart.checked = await invoke<boolean>("get_autostart");
-  } catch {
-    // Автозапуск может быть недоступен (например, приложение запущено из
-    // сборки без установки) — переключатель просто останется выключенным.
-  }
+/* --- Запуск ---------------------------------------------------------------------------------- */
+setCopyContext(() => [
+  `Audio Recorder ${version} · ${new Date().toLocaleString("ru-RU")}`,
+  `Клуб: ${status?.location_name || "не выбран"} · Микрофон: ${status?.device_name || "не найден"}`,
+  `Состояние: ${STATE[phase(status)]}`,
+].join("\n"));
+
+async function init() {
+  $("btn-settings").append(icon("gear"));
+  $("btn-settings-close").append(icon("close"));
+  $("mic-icon").append(icon("mic"));
+  $("cloud-icon").append(icon("cloud"));
+  document.querySelectorAll(".chevron").forEach((c) => c.append(icon(c.classList.contains("side") ? "right" : "down", 18)));
+  fill(employee, "Загружаем список…");
+  fill(locationSelect, "Загружаем список…");
+
+  refresh();
+  setInterval(refresh, POLL_MS);
+  setInterval(pollLevel, LEVEL_MS);
+
+  const settings = await invoke<Settings>("get_settings").catch((e) => (showError(e), null));
+  if (settings) for (const key of ["server_url", "app_key", "device_key"] as const) inputs[key].value = settings[key];
+  // Автозапуск недоступен у сборки без установки — переключатель выключен.
+  autostart.checked = await invoke<boolean>("get_autostart").catch(() => false);
 
   await loadLocations(settings?.location_id ?? "");
-
-  if (settings?.location_id || settings?.device_key) {
-    await loadEmployees(settings.last_employee_id);
-  } else {
-    employeeSelect.innerHTML = '<option value="">Сначала выберите клуб</option>';
-    // Настройки открыты сразу: без клуба начать смену нельзя.
-    ($("settings-block") as HTMLDetailsElement).open = true;
-  }
-  refresh();
-  setInterval(refresh, POLL_INTERVAL_MS);
+  if (settings?.location_id || settings?.device_key) await loadEmployees(settings.last_employee_id, locationsFailed);
+  else fill(employee, "Сначала выберите клуб");
+  draw();
+  setInterval(retryLists, RETRY_MS);
 
   checkUpdate(false);
   setInterval(() => checkUpdate(false), UPDATE_CHECK_MS);

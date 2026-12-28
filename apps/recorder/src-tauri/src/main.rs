@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod haptics;
 mod keep_awake;
 mod ogg_opus;
 mod recorder;
@@ -138,6 +140,8 @@ struct ActiveSession {
     date: String,
     chunks_dir: PathBuf,
     started_at: String,
+    /// То же для таймера на экране, миллисекунды.
+    started_at_ms: u64,
     /// None после «Завершить»: микрофон остановлен, но сегменты ещё
     /// догружаются или сервер не подтвердил закрытие. Смена остаётся в
     /// состоянии, чтобы «Завершить» можно было нажать ещё раз, а не начинать
@@ -147,6 +151,13 @@ struct ActiveSession {
     /// Почему последнее «Завершить» не удалось — показывается на экране.
     finish_error: String,
     _keep_awake: KeepAwake,
+}
+
+/// Что показать на экране, пока смена досылается.
+struct ClosingDay {
+    chunks_dir: PathBuf,
+    started_at: String,
+    started_at_ms: u64,
 }
 
 /// Что известно о смене помимо самих чанков. Лежит в meta.json рядом с ними:
@@ -180,6 +191,11 @@ fn write_meta(chunks_dir: &Path, meta: &RecordingMeta) -> Result<()> {
 #[derive(Default)]
 struct AppState {
     session: Mutex<Option<ActiveSession>>,
+    /// Смена, которую «Завершить» прямо сейчас досылает: из `session` она на
+    /// это время вынута. Замок берётся только после `session`.
+    closing: Mutex<Option<ClosingDay>>,
+    /// Идёт запуск смены — второй одновременно не начнётся.
+    starting: std::sync::atomic::AtomicBool,
     /// Прослушивание микрофона без записи — чтобы уровень был виден до начала
     /// смены. Во время записи монитор выключен: устройство занято рекордером,
     /// и уровень берётся уже у него.
@@ -203,6 +219,12 @@ struct AppState {
 }
 
 impl AppState {
+    /// Идёт запись, отправка или закрытие смены: перезапускаться нельзя.
+    fn busy(&self) -> bool {
+        let session = self.session.lock().unwrap();
+        session.is_some() || self.closing.lock().unwrap().is_some()
+    }
+
     /// Поднять монитор, если он ещё не запущен.
     fn start_monitor(&self) {
         let mut slot = self.monitor.lock().unwrap();
@@ -235,6 +257,7 @@ struct Status {
     recording_id: Option<String>,
     date: Option<String>,
     started_at: Option<String>,
+    started_at_ms: Option<u64>,
     chunks_recorded: u32,
     chunks_uploaded: u32,
     chunks_pending: u32,
@@ -358,6 +381,7 @@ fn get_status(state: tauri::State<AppState>) -> Status {
     let settings = state.settings.lock().unwrap().clone();
     let monitor = state.monitor.lock().unwrap();
     let session = state.session.lock().unwrap();
+    let closing = state.closing.lock().unwrap();
     let just_updated = state.just_updated.lock().unwrap().clone();
     let leftover_pending = state.leftover_pending.load(Ordering::SeqCst);
     let leftover_days = state.leftover_days.load(Ordering::SeqCst);
@@ -370,6 +394,7 @@ fn get_status(state: tauri::State<AppState>) -> Status {
                 recording_id: Some(s.recording_id.clone()),
                 date: Some(s.date.clone()),
                 started_at: Some(s.started_at.clone()),
+                started_at_ms: Some(s.started_at_ms),
                 chunks_recorded: recorder.map_or_else(
                     || uploader::next_chunk_idx(&s.chunks_dir),
                     |r| r.chunk_counter.load(Ordering::SeqCst),
@@ -407,10 +432,13 @@ fn get_status(state: tauri::State<AppState>) -> Status {
             paused: false,
             recording_id: None,
             date: None,
-            started_at: None,
+            started_at: closing.as_ref().map(|c| c.started_at.clone()),
+            started_at_ms: closing.as_ref().map(|c| c.started_at_ms),
             chunks_recorded: 0,
             chunks_uploaded: 0,
-            chunks_pending: 0,
+            chunks_pending: closing
+                .as_ref()
+                .map_or(0, |c| uploader::count_pending(&c.chunks_dir)),
             upload_error: String::new(),
             // До начала смены уровень берётся у монитора: сотрудник видит,
             // слышно ли микрофон, ещё не нажав «Начать рабочий день».
@@ -424,7 +452,7 @@ fn get_status(state: tauri::State<AppState>) -> Status {
             location_name: settings.location_name.clone(),
             configured: settings.ready().is_ok(),
             just_updated,
-            finishing: false,
+            finishing: closing.is_some(),
             finish_error: String::new(),
             mic_connected: monitor.as_ref().map_or(false, |m| m.is_connected()),
             reconnects: 0,
@@ -439,8 +467,47 @@ struct StartDayResponse {
     id: String,
 }
 
+/// Выполнить долгую работу (сеть, микрофон) вне главного потока. Обычная
+/// команда выполняется в главном, и окно на это время замирает: без интернета
+/// — на полминуты, а при завершении смены — до трёх минут.
+async fn in_background<T: Send + 'static>(
+    app: tauri::AppHandle,
+    work: impl FnOnce(&AppState) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || work(&app.state::<AppState>()))
+        .await
+        .map_err(|e| format!("Внутренняя ошибка приложения: {e}"))?
+}
+
 #[tauri::command]
-fn list_locations(state: tauri::State<AppState>) -> Result<Vec<LocationPick>, String> {
+async fn list_locations(app: tauri::AppHandle) -> Result<Vec<LocationPick>, String> {
+    in_background(app, fetch_locations).await
+}
+
+#[tauri::command]
+async fn list_employees(app: tauri::AppHandle) -> Result<Vec<Employee>, String> {
+    in_background(app, fetch_employees).await
+}
+
+#[tauri::command]
+async fn start_day(app: tauri::AppHandle, employee_id: String) -> Result<(), String> {
+    in_background(app, move |state| {
+        if state.starting.swap(true, Ordering::SeqCst) {
+            return Err("Запись уже начинается".into());
+        }
+        let result = begin_day(state, employee_id);
+        state.starting.store(false, Ordering::SeqCst);
+        result
+    })
+    .await
+}
+
+#[tauri::command]
+async fn finish_day(app: tauri::AppHandle) -> Result<String, String> {
+    in_background(app, close_day).await
+}
+
+fn fetch_locations(state: &AppState) -> Result<Vec<LocationPick>, String> {
     let settings = state.settings.lock().unwrap().clone();
     let base = settings.base_url();
     if base.is_empty() {
@@ -467,8 +534,7 @@ fn list_locations(state: tauri::State<AppState>) -> Result<Vec<LocationPick>, St
         .map_err(|e| format!("Некорректный ответ сервера: {e}"))
 }
 
-#[tauri::command]
-fn list_employees(state: tauri::State<AppState>) -> Result<Vec<Employee>, String> {
+fn fetch_employees(state: &AppState) -> Result<Vec<Employee>, String> {
     let settings = state.settings.lock().unwrap().clone();
     settings.ready()?;
     let client = reqwest::blocking::Client::new();
@@ -596,7 +662,7 @@ async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
     // запись, поэтому кнопка работает только когда запись не идёт.
     let data_dir = {
         let state = app.state::<AppState>();
-        if state.session.lock().unwrap().is_some() {
+        if state.busy() {
             return Err("Идёт запись — обновитесь после завершения смены".into());
         }
         let dir = state.data_dir.lock().unwrap().clone();
@@ -616,7 +682,7 @@ async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| format!("Не удалось скачать обновление: {e}"))?;
     // Пока сборка качалась, смену могли начать. Замок сразу отпускаем: главный
     // поток берёт его в get_status, а он нужен и установке, и перезапуску.
-    if app.state::<AppState>().session.lock().unwrap().is_some() {
+    if app.state::<AppState>().busy() {
         return Err("Идёт запись — обновитесь после завершения смены".into());
     }
     // Отметка ставится до установки: после неё приложение перезапустится и
@@ -641,6 +707,57 @@ async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
  * окну: оно задаёт два вопроса подряд, второй — с прямым текстом о том, что
  * прервётся. Само приложение закрывается только после команды снизу.
  */
+
+/// Уровень микрофона для волны на экране. Отдельно от get_status: волна
+/// спрашивает его десять раз в секунду, а статус считает файлы на диске.
+#[tauri::command]
+fn input_level(state: tauri::State<AppState>) -> f32 {
+    // Порядок замков — как в get_status: сначала монитор, потом смена.
+    let monitor = state.monitor.lock().unwrap();
+    let session = state.session.lock().unwrap();
+    match session.as_ref().and_then(|s| s.recorder.as_ref()) {
+        Some(recorder) => recorder.take_peak(),
+        None => monitor.as_ref().map_or(0.0, |m| m.take_peak()),
+    }
+}
+
+/// Щелчок трекпада под пальцем. Без трекпада с откликом — ничего не делает.
+#[tauri::command]
+fn haptic(kind: String) {
+    #[cfg(target_os = "macos")]
+    haptics::perform(&kind);
+    #[cfg(not(target_os = "macos"))]
+    let _ = kind;
+}
+
+/// Открыть нужный раздел системных настроек. Раздел — только из этого списка.
+#[tauri::command]
+fn open_system_settings(pane: String) -> Result<(), String> {
+    let target = match (pane.as_str(), cfg!(target_os = "windows")) {
+        ("microphone", false) => {
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+        }
+        ("sound", false) => "x-apple.systempreferences:com.apple.preference.sound?input",
+        ("microphone", true) => "ms-settings:privacy-microphone",
+        ("sound", true) => "ms-settings:sound",
+        _ => return Err("Неизвестный раздел настроек".into()),
+    };
+    let opener = if cfg!(target_os = "windows") { "explorer" } else { "open" };
+    std::process::Command::new(opener)
+        .arg(target)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Не удалось открыть системные настройки: {e}"))
+}
+
+/// Перезапуск после смены микрофона или доступа к нему.
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
+    if app.state::<AppState>().busy() {
+        return Err("Сначала завершите смену".into());
+    }
+    app.restart();
+}
 
 #[tauri::command]
 fn confirm_quit(app: tauri::AppHandle) {
@@ -677,7 +794,7 @@ fn set_autostart(
     Ok(())
 }
 
-fn start_day_inner(state: &tauri::State<AppState>, employee_id: String) -> Result<()> {
+fn start_day_inner(state: &AppState, employee_id: String) -> Result<()> {
     let settings = state.settings.lock().unwrap().clone();
     if let Err(message) = settings.ready() {
         anyhow::bail!(message);
@@ -759,6 +876,7 @@ fn start_day_inner(state: &tauri::State<AppState>, employee_id: String) -> Resul
         date,
         chunks_dir,
         started_at: Local::now().format("%H:%M").to_string(),
+        started_at_ms: Local::now().timestamp_millis() as u64,
         recorder: Some(recorder),
         uploader,
         finish_error: String::new(),
@@ -893,7 +1011,7 @@ fn spawn_sweeper(app: tauri::AppHandle) {
                 let settings = state.settings.lock().unwrap().clone();
                 let today = Local::now().format("%Y-%m-%d").to_string();
                 // Во время записи сеть нужна загрузчику смены — не мешаем.
-                let busy = state.session.lock().unwrap().is_some();
+                let busy = state.busy();
                 if !busy {
                     sweep_leftovers(&data_dir, &settings, &today);
                 }
@@ -906,16 +1024,18 @@ fn spawn_sweeper(app: tauri::AppHandle) {
         .expect("sweeper thread");
 }
 
-#[tauri::command]
-fn start_day(state: tauri::State<AppState>, employee_id: String) -> Result<(), String> {
+fn begin_day(state: &AppState, employee_id: String) -> Result<(), String> {
+    if state.closing.lock().unwrap().is_some() {
+        return Err("Предыдущая смена ещё отправляется".into());
+    }
     if let Some(session) = state.session.lock().unwrap().as_ref() {
         return Err(if session.recorder.is_some() {
             "Запись уже идёт".into()
         } else {
-            "Предыдущая смена ещё отправляется — дождитесь или нажмите «Завершить» ещё раз".into()
+            "Предыдущая смена ещё не отправлена. Нажмите «Отправить ещё раз»".into()
         });
     }
-    start_day_inner(&state, employee_id.clone()).map_err(|e| e.to_string())?;
+    start_day_inner(state, employee_id.clone()).map_err(|e| e.to_string())?;
 
     // Remember the choice for tomorrow.
     let data_dir = state.data_dir.lock().unwrap().clone();
@@ -939,17 +1059,35 @@ fn toggle_pause(state: tauri::State<AppState>) -> Result<bool, String> {
     Ok(paused)
 }
 
-#[tauri::command]
-fn finish_day(state: tauri::State<AppState>) -> Result<String, String> {
+/// Закрыть смену. Что бы ни случилось внутри, отметка «закрывается»
+/// снимается, а незакрытая смена возвращается на место — одним движением,
+/// чтобы между ними не проскочил ни уборщик, ни новая смена.
+fn close_day(state: &AppState) -> Result<String, String> {
     // Смена вынимается из состояния на время ожидания, чтобы не держать
     // блокировку минутами (опрос статуса встал бы вместе с ней), и кладётся
     // обратно, если закрыть день не удалось.
-    let mut session = state
-        .session
-        .lock()
-        .unwrap()
-        .take()
-        .ok_or("Запись не идёт")?;
+    let mut session = {
+        let mut slot = state.session.lock().unwrap();
+        let session = slot.take().ok_or("Запись не идёт")?;
+        *state.closing.lock().unwrap() = Some(ClosingDay {
+            chunks_dir: session.chunks_dir.clone(),
+            started_at: session.started_at.clone(),
+            started_at_ms: session.started_at_ms,
+        });
+        session
+    };
+    let result = send_day(state, &mut session);
+
+    let mut slot = state.session.lock().unwrap();
+    *state.closing.lock().unwrap() = None;
+    if let Err(message) = &result {
+        session.finish_error = message.clone();
+        *slot = Some(session);
+    }
+    result
+}
+
+fn send_day(state: &AppState, session: &mut ActiveSession) -> Result<String, String> {
     let settings = state.settings.lock().unwrap().clone();
 
     // 1. Stop capture — flushes and closes the last chunk. Микрофон свободен,
@@ -996,22 +1134,14 @@ fn finish_day(state: tauri::State<AppState>) -> Result<String, String> {
                 "Смена уже была закрыта на портале. Запись остановлена.".into(),
             );
         }
-        Err(e) => {
-            let message = e.to_string();
-            session.finish_error = message.clone();
-            *state.session.lock().unwrap() = Some(session);
-            return Err(message);
-        }
+        Err(e) => return Err(e.to_string()),
     }
 
     // 4. Local cleanup: uploaded copies are no longer needed.
     session.uploader.stop();
     let _ = std::fs::remove_dir_all(&session.chunks_dir);
 
-    Ok(format!(
-        "День завершён, {total_segments} сегментов загружено. \
-         Разбор запускается на портале кнопкой «Разобрать»."
-    ))
+    Ok("Вся запись на портале. Компьютер можно выключать.".into())
 }
 
 fn main() {
@@ -1083,6 +1213,10 @@ fn main() {
             check_update,
             install_update,
             confirm_quit,
+            input_level,
+            haptic,
+            open_system_settings,
+            restart_app,
             get_autostart,
             set_autostart,
             start_day,

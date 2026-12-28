@@ -166,6 +166,7 @@ dependencies = [
  "cpal",
  "env_logger",
  "log",
+ "objc2-app-kit",
  "ogg",
  "opus",
  "reqwest 0.12.28",
