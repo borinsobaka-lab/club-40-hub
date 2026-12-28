@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkdayGroups, useWorkdayStudio } from "@/lib/workday/data";
 import { cn } from "@/lib/utils";
 
-// Панель с пунктами и настройкой — отдельным чанком: в шапке нужна только
+// Панель с пунктами — отдельным чанком: в шапке нужна только
 // кнопка с отметкой «просрочено». Наведение грузит заранее.
 const loadPanel = () => import("@/components/workday/workday-panel");
 const WorkdayPanel = lazy(() => loadPanel().then((m) => ({ default: m.WorkdayPanel })));
@@ -29,7 +29,7 @@ export function WorkdayButton({
   /** Круглая кнопка нижней панели телефона. */
   tabbar?: boolean;
 }) {
-  const { studios, studio } = useWorkdayStudio();
+  const { studio } = useWorkdayStudio();
   const { summary } = useWorkdayGroups(studio?.id ?? null);
   const [open, setOpen] = useState(false);
   if (!studio) return null;
@@ -108,7 +108,7 @@ export function WorkdayButton({
               </div>
             }
           >
-            {open && <WorkdayPanel studios={studios} studio={studio} />}
+            {open && <WorkdayPanel studio={studio} onClose={() => setOpen(false)} />}
           </Suspense>
         </DialogContent>
       </Dialog>

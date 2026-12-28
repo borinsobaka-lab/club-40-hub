@@ -18,6 +18,7 @@ import { Route as ApiPhoneLoginRouteImport } from './routes/api/phone-login'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiAuthEmailRouteImport } from './routes/api/auth-email'
 import { Route as AuthenticatedWorkoutsRouteImport } from './routes/_authenticated/workouts'
+import { Route as AuthenticatedWorkdaySettingsRouteImport } from './routes/_authenticated/workday-settings'
 import { Route as AuthenticatedTrainersRouteImport } from './routes/_authenticated/trainers'
 import { Route as AuthenticatedStudiosRouteImport } from './routes/_authenticated/studios'
 import { Route as AuthenticatedServicesRouteImport } from './routes/_authenticated/services'
@@ -148,6 +149,12 @@ const AuthenticatedWorkoutsRoute = AuthenticatedWorkoutsRouteImport.update({
   path: '/workouts',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWorkdaySettingsRoute =
+  AuthenticatedWorkdaySettingsRouteImport.update({
+    id: '/workday-settings',
+    path: '/workday-settings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTrainersRoute = AuthenticatedTrainersRouteImport.update({
   id: '/trainers',
   path: '/trainers',
@@ -656,6 +663,7 @@ export interface FileRoutesByFullPath {
   '/services': typeof AuthenticatedServicesRoute
   '/studios': typeof AuthenticatedStudiosRoute
   '/trainers': typeof AuthenticatedTrainersRoute
+  '/workday-settings': typeof AuthenticatedWorkdaySettingsRoute
   '/workouts': typeof AuthenticatedWorkoutsRoute
   '/api/auth-email': typeof ApiAuthEmailRoute
   '/api/chat': typeof ApiChatRoute
@@ -750,6 +758,7 @@ export interface FileRoutesByTo {
   '/services': typeof AuthenticatedServicesRoute
   '/studios': typeof AuthenticatedStudiosRoute
   '/trainers': typeof AuthenticatedTrainersRoute
+  '/workday-settings': typeof AuthenticatedWorkdaySettingsRoute
   '/workouts': typeof AuthenticatedWorkoutsRoute
   '/api/auth-email': typeof ApiAuthEmailRoute
   '/api/chat': typeof ApiChatRoute
@@ -847,6 +856,7 @@ export interface FileRoutesById {
   '/_authenticated/services': typeof AuthenticatedServicesRoute
   '/_authenticated/studios': typeof AuthenticatedStudiosRoute
   '/_authenticated/trainers': typeof AuthenticatedTrainersRoute
+  '/_authenticated/workday-settings': typeof AuthenticatedWorkdaySettingsRoute
   '/_authenticated/workouts': typeof AuthenticatedWorkoutsRoute
   '/api/auth-email': typeof ApiAuthEmailRoute
   '/api/chat': typeof ApiChatRoute
@@ -945,6 +955,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/studios'
     | '/trainers'
+    | '/workday-settings'
     | '/workouts'
     | '/api/auth-email'
     | '/api/chat'
@@ -1039,6 +1050,7 @@ export interface FileRouteTypes {
     | '/services'
     | '/studios'
     | '/trainers'
+    | '/workday-settings'
     | '/workouts'
     | '/api/auth-email'
     | '/api/chat'
@@ -1135,6 +1147,7 @@ export interface FileRouteTypes {
     | '/_authenticated/services'
     | '/_authenticated/studios'
     | '/_authenticated/trainers'
+    | '/_authenticated/workday-settings'
     | '/_authenticated/workouts'
     | '/api/auth-email'
     | '/api/chat'
@@ -1280,6 +1293,13 @@ declare module '@tanstack/react-router' {
       path: '/workouts'
       fullPath: '/workouts'
       preLoaderRoute: typeof AuthenticatedWorkoutsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/workday-settings': {
+      id: '/_authenticated/workday-settings'
+      path: '/workday-settings'
+      fullPath: '/workday-settings'
+      preLoaderRoute: typeof AuthenticatedWorkdaySettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/trainers': {
@@ -1910,6 +1930,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedServicesRoute: typeof AuthenticatedServicesRoute
   AuthenticatedStudiosRoute: typeof AuthenticatedStudiosRoute
   AuthenticatedTrainersRoute: typeof AuthenticatedTrainersRoute
+  AuthenticatedWorkdaySettingsRoute: typeof AuthenticatedWorkdaySettingsRoute
   AuthenticatedWorkoutsRoute: typeof AuthenticatedWorkoutsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAcademyReportRoute: typeof AuthenticatedAcademyReportRoute
@@ -1993,6 +2014,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedServicesRoute: AuthenticatedServicesRoute,
   AuthenticatedStudiosRoute: AuthenticatedStudiosRoute,
   AuthenticatedTrainersRoute: AuthenticatedTrainersRoute,
+  AuthenticatedWorkdaySettingsRoute: AuthenticatedWorkdaySettingsRoute,
   AuthenticatedWorkoutsRoute: AuthenticatedWorkoutsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAcademyReportRoute: AuthenticatedAcademyReportRoute,

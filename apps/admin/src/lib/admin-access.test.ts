@@ -66,6 +66,7 @@ describe("права в админке", () => {
     expect(canOpenPath(legacy, A, "/trainers")).toBe(true);
     expect(canOpenPath(legacy, A, "/access")).toBe(false);
     expect(canOpenPath(legacy, A, "/kb-bases")).toBe(false);
+    expect(canOpenPath(legacy, A, "/workday-settings")).toBe(false);
   });
 
   test("разделы рейки и клуба — по отметкам, по каждой студии", () => {
@@ -127,6 +128,7 @@ describe("права в админке", () => {
     expect(canOpenPath(owner, A, "/access/structure")).toBe(true);
     expect(canOpenPath(owner, A, "/access/log")).toBe(true);
     expect(canOpenPath(owner, A, "/kb-bases")).toBe(true);
+    expect(canOpenPath(owner, A, "/workday-settings")).toBe(true);
     expect(canOpenPath(owner, A, "/scripts")).toBe(true);
   });
 

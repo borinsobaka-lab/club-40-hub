@@ -111,13 +111,14 @@ export function useWorkdayTags(enabled = true) {
  */
 export function useWorkdayAccess(): {
   isSuper: boolean;
+  isPending: boolean;
   canView: (studio: Studio) => boolean;
   canManage: (studio: Studio) => boolean;
   staffVisible: (studioId: string) => boolean;
 } {
   const access = useAdminAccess();
   const isSuper = hasRight(access, "portal.admin");
-  const { data = [] } = useQuery({
+  const { data = [], isPending } = useQuery({
     queryKey: [WORKDAY_KEY, "settings"],
     queryFn: () =>
       unwrap<{ studio_id: string; staff_visible: boolean }[]>(
@@ -129,6 +130,7 @@ export function useWorkdayAccess(): {
   const staffVisible = (id: string) => data.some((s) => s.studio_id === id && s.staff_visible);
   return {
     isSuper,
+    isPending,
     staffVisible,
     canView: (s) => isSuper || staffVisible(s.id),
     canManage: (s) => isSuper || (staffVisible(s.id) && s.roles.includes("owner")),
@@ -141,12 +143,19 @@ export function useWorkdayAccess(): {
  * клуб только подписан после даты (2026-11-03), меняют его в шапке. null —
  * клуба нет или раздел в нём закрыт.
  */
-export function useWorkdayStudio(): { studios: Studio[]; studio: Studio | null } {
+export function useWorkdayStudio(): { studio: Studio | null } {
   const { data: all = [] } = useStudios();
   const activeId = useActiveStudioId();
   const { canView } = useWorkdayAccess();
   const active = all.find((s) => s.id === activeId) ?? all[0] ?? null;
-  return { studios: all.filter(canView), studio: active && canView(active) ? active : null };
+  return { studio: active && canView(active) ? active : null };
+}
+
+/** Клубы, где сотрудник настраивает «Рабочий день» (страница в «Управлении»). */
+export function useWorkdayManagedStudios(): { studios: Studio[]; isPending: boolean } {
+  const { data: all = [], isPending } = useStudios();
+  const { canManage, isPending: accessPending } = useWorkdayAccess();
+  return { studios: all.filter(canManage), isPending: isPending || accessPending };
 }
 
 /** День по клубам для «Руководителю»: кто на смене, пункты с состоянием. */
