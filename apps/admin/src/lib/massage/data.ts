@@ -53,6 +53,10 @@ export type MassageStatus = {
   manage: boolean;
   can_connect: boolean;
   events_open: number;
+  /** Массажист: видит и отмечает только свои сеансы. */
+  own: boolean;
+  /** Почта входа есть в карточке массажиста. */
+  linked: boolean;
 };
 
 export const massageStatusQuery = queryOptions({
@@ -61,12 +65,18 @@ export const massageStatusQuery = queryOptions({
   meta: { errorMessage: "Не удалось загрузить «Массаж»" },
 });
 
+/** Вошёл массажист: свои записи без управления ими. */
+export function useMassageOwn(): boolean {
+  return useQuery(massageStatusQuery).data?.own ?? false;
+}
+
 /** Настройки, услуги и массажисты — и удалённые: на них ссылаются записи. */
 export const massageCatalogQuery = queryOptions({
   queryKey: [MASSAGE_KEY, "catalog"],
   queryFn: async (): Promise<MassageCatalog> => {
     const [settings, services, specialists] = await Promise.all([
-      unwrap<MassageSettings>(supabase.from("massage_settings").select("*").single()),
+      // Массажисту настройки закрыты — строки нет.
+      unwrap<MassageSettings | null>(supabase.from("massage_settings").select("*").maybeSingle()),
       unwrap<MassageService[]>(supabase.from("massage_services").select("*").order("sort_order")),
       unwrap<MassageSpecialist[]>(
         supabase.from("massage_specialists").select("*").order("sort_order"),
@@ -202,7 +212,7 @@ export function useMassageCatalog() {
   const specialists = data?.specialists ?? [];
   const services = data?.services ?? [];
   return {
-    settings: data?.settings,
+    settings: data?.settings ?? undefined,
     isLoading,
     specialists: specialists.filter((s) => !s.deleted_at),
     services: services.filter((s) => !s.deleted_at),

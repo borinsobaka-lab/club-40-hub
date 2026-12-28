@@ -346,7 +346,13 @@ export function AppSidebar() {
                     title: "Массаж",
                     groups: access
                       ? [
-                          { key: "massage", label: "Работа", items: MASSAGE_WORK_ITEMS },
+                          {
+                            key: "massage",
+                            label: "Работа",
+                            items: MASSAGE_WORK_ITEMS.filter((i) =>
+                              canOpenPath(access, studioId, i.url),
+                            ),
+                          },
                           {
                             key: "massage-setup",
                             label: "Управление",

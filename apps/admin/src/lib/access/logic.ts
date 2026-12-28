@@ -37,6 +37,7 @@ export const ACCESS_RIGHTS = [
   "analytics.manage",
   "crm.view",
   "crm.manage",
+  "massage.own",
   "massage.view",
   "massage.manage",
   "audio.view",
