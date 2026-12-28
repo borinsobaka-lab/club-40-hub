@@ -95,7 +95,16 @@ if [ "$SIGNING" = "1" ]; then
   rm -f "$ARCHIVE" "$ARCHIVE.sig"
   # tar запускается из папки бандла, чтобы внутри архива лежал сам .app,
   # а не цепочка родительских папок.
-  tar -czf "$ARCHIVE" -C "$BUNDLE" "Audio Recorder.app"
+  # COPYFILE_DISABLE: иначе tar на macOS добавляет служебные файлы «._имя», и
+  # установщик обновлений останавливается на первом же из них.
+  COPYFILE_DISABLE=1 tar --no-xattrs -czf "$ARCHIVE" -C "$BUNDLE" "Audio Recorder.app"
+  # Проверяем то, что получат клубы, до подписи архива. Список смотрим через
+  # python: сам tar на macOS служебные файлы может не показать.
+  python3 -I scripts/check-archive.py "$ARCHIVE"
+  UNPACKED=$(mktemp -d)
+  trap 'rm -rf "$UNPACKED"' EXIT
+  tar -xzf "$ARCHIVE" -C "$UNPACKED"
+  codesign --verify --deep --strict "$UNPACKED/Audio Recorder.app"
   # Ключ передаётся флагом; он же в переменной окружения — ошибка подписи.
   env -u TAURI_SIGNING_PRIVATE_KEY npx tauri signer sign \
     --private-key-path "$PWD/$KEY" \
