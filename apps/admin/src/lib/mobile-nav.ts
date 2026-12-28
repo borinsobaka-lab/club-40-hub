@@ -7,14 +7,7 @@
 import type { RailSectionKey } from "@/lib/nav-sections";
 
 /** Порядок разделов в нижней панели: первые открытые встают на кнопки. */
-const BOTTOM_NAV_PRIORITY: RailSectionKey[] = [
-  "dashboard",
-  "club",
-  "crm",
-  "app",
-  "massage",
-  "scripts",
-];
+const BOTTOM_NAV_PRIORITY: RailSectionKey[] = ["dashboard", "club", "crm", "app", "massage"];
 
 /** Сколько разделов на кнопках (пятая — «Меню»). */
 const BOTTOM_NAV_SLOTS = 4;

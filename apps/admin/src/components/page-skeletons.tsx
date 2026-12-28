@@ -1907,7 +1907,7 @@ function ScriptsToolbarSkeleton() {
 
 function ScriptsPageSkeleton({ grouped }: { grouped: boolean }) {
   return (
-    <ShellSkeleton title={grouped ? "Все скрипты" : "Скрипты LS"}>
+    <ShellSkeleton title={grouped ? "Все скрипты" : "Скрипты LS"} network>
       <div className="max-w-4xl space-y-3">
         <ScriptsToolbarSkeleton />
         <Skeleton className="h-4 w-48" />
@@ -2110,7 +2110,7 @@ export function ScriptsSettingsPageSkeleton() {
     select: (s) => (s.location.search as { tab?: string }).tab,
   });
   return (
-    <ShellSkeleton title="Настройки скриптов">
+    <ShellSkeleton title="Настройки скриптов" network>
       <ScriptsSettingsBodySkeleton tab={tab} />
     </ShellSkeleton>
   );

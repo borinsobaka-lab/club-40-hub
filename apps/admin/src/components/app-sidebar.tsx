@@ -114,21 +114,23 @@ const KbSidebarMenu = lazy(() =>
 );
 
 /**
- * Меню «Скриптов LS»: разделы скриптов живут в базе (их заводят и
- * переставляют в самом разделе), поэтому меню собирается из них. У
- * «Настроек» — счётчик новых предложений, у каждого сотрудника свой.
+ * Блок «Скрипты» в меню CRM («Скрипты LS»): разделы — в базе (их заводят и
+ * переставляют в самих скриптах), поэтому блок собирается из них. Право —
+ * «Скрипты LS», без него блока нет. У «Настроек» — счётчик новых
+ * предложений, у каждого сотрудника свой.
  */
 function useScriptsMenu(enabled: boolean): { groups: NavGroup[]; loading: boolean } {
   const access = useScriptAccess();
   const { data: sections = [], isLoading } = usePlaybook(enabled && !!access?.canRead);
   const { data: unread = 0 } = useUnreadSuggestions(enabled && !!access?.canEdit);
-  if (!enabled) return { groups: [], loading: false };
-  // Пока нет прав или дерева скриптов — скелетон меню, а не одни «Все скрипты».
-  if (!access || isLoading) return { groups: [], loading: true };
+  // Права ещё грузятся — скелетон покажет само меню CRM.
+  if (!enabled || !access?.canRead) return { groups: [], loading: false };
+  // Пока нет дерева скриптов — скелетон блока, а не одни «Все скрипты».
+  if (isLoading) return { groups: [], loading: true };
   const groups: NavGroup[] = [
     {
       key: "scripts",
-      label: "Разделы",
+      label: "Скрипты",
       items: [
         { title: "Все скрипты", url: SCRIPTS_URL, icon: Notebook, exact: true },
         ...sections.map((s) => ({
@@ -136,18 +138,19 @@ function useScriptsMenu(enabled: boolean): { groups: NavGroup[]; loading: boolea
           url: `${SCRIPTS_URL}/${s.id}`,
           icon: sectionIcon(s.icon),
         })),
+        {
+          title: "Настройки",
+          url: SCRIPTS_SETTINGS_URL,
+          icon: Settings,
+          badge: unread,
+        },
       ],
-    },
-    {
-      key: "scripts-settings",
-      label: "Управление",
-      items: [{ title: "Настройки", url: SCRIPTS_SETTINGS_URL, icon: Settings, badge: unread }],
     },
   ];
   return { groups, loading: false };
 }
 
-/** «Скрипты LS» в меню телефона: их разделы — в базе, грузим при раскрытии. */
+/** Блок «Скрипты» в меню телефона: разделы — в базе, грузим при раскрытии CRM. */
 function ScriptsMobileMenu({ renderGroups }: { renderGroups: (groups: NavGroup[]) => ReactNode }) {
   const { groups, loading } = useScriptsMenu(true);
   return loading ? <MenuSkeleton /> : renderGroups(groups);
@@ -253,7 +256,7 @@ export function AppSidebar() {
   // Меню телефона показывает подразделы всех разделов сразу — их счётчики
   // нужны и тогда, когда открыт другой раздел.
   const allSections = isMobile && openMobile;
-  const scriptsMenu = useScriptsMenu(railKey === "scripts");
+  const scriptsMenu = useScriptsMenu(railKey === "crm");
   // База знаний: в меню — дерево открытой базы, панель шире.
   const kbBaseId = railKey === "kb" ? kbBaseIdOf(currentPath) : null;
   const { data: kbBases } = useQuery({ ...kbBasesQuery, enabled: !!kbBaseId });
@@ -271,150 +274,148 @@ export function AppSidebar() {
   const audioOpen = useAudioOpenAgreements(railKey === "audio");
   /** Меню раздела; undefined — у «Клуба», его пункты — `clubGroups` ниже. */
   const menuFor = (key: RailSectionKey): { title: string; groups: NavGroup[] } | undefined =>
-    key === "scripts"
-      ? { title: "Скрипты LS", groups: scriptsMenu.groups }
-      : key === "kb"
-        ? { title: kbBaseId ? kbBaseTitle : "База знаний", groups: [] }
-        : key === "academy"
-          ? {
-              // Пункты — по правам в «Академии»; счётчики: свои непройденные
-              // курсы и ответы, ждущие проверки.
-              title: "Академия",
-              groups: access
-                ? [
-                    {
-                      key: "academy",
-                      label: "Разделы",
-                      items: ACADEMY_ITEMS.filter((i) => hasAcademyRight(access, i.need)).map(
-                        (i) => ({
-                          ...i,
-                          badge:
-                            i.need === "review"
-                              ? access.academy?.to_review
-                              : i.need === "any"
-                                ? access.academy?.my_open
-                                : undefined,
-                        }),
-                      ),
-                    },
-                  ]
-                : [],
-            }
-          : key === "dashboard"
-            ? {
-                // «Руководитель клуба» — по праву manager.edit / manager.admin.
-                title: "Дашборд",
-                groups: [
+    key === "kb"
+      ? { title: kbBaseId ? kbBaseTitle : "База знаний", groups: [] }
+      : key === "academy"
+        ? {
+            // Пункты — по правам в «Академии»; счётчики: свои непройденные
+            // курсы и ответы, ждущие проверки.
+            title: "Академия",
+            groups: access
+              ? [
                   {
-                    key: "dashboard",
+                    key: "academy",
                     label: "Разделы",
-                    items: DASHBOARD_ITEMS.filter(
-                      (i) =>
-                        i.url !== DASHBOARD_MANAGER_URL ||
-                        (!!access && canOpenPath(access, studioId, i.url)),
+                    items: ACADEMY_ITEMS.filter((i) => hasAcademyRight(access, i.need)).map(
+                      (i) => ({
+                        ...i,
+                        badge:
+                          i.need === "review"
+                            ? access.academy?.to_review
+                            : i.need === "any"
+                              ? access.academy?.my_open
+                              : undefined,
+                      }),
                     ),
                   },
-                ],
+                ]
+              : [],
+          }
+        : key === "dashboard"
+          ? {
+              // «Руководитель клуба» — по праву manager.edit / manager.admin.
+              title: "Дашборд",
+              groups: [
+                {
+                  key: "dashboard",
+                  label: "Разделы",
+                  items: DASHBOARD_ITEMS.filter(
+                    (i) =>
+                      i.url !== DASHBOARD_MANAGER_URL ||
+                      (!!access && canOpenPath(access, studioId, i.url)),
+                  ),
+                },
+              ],
+            }
+          : key === "analytics"
+            ? {
+                // «Данные» (загрузка и справочники) — по праву analytics.manage.
+                title: "Аналитика сети",
+                groups: access
+                  ? [
+                      { key: "analytics", label: "Отчёты", items: ANALYTICS_ITEMS },
+                      {
+                        key: "analytics-data",
+                        label: "Данные",
+                        items: ANALYTICS_DATA_ITEMS.filter((i) =>
+                          canOpenPath(access, studioId, i.url),
+                        ),
+                      },
+                    ].filter((g) => g.items.length > 0)
+                  : [],
               }
-            : key === "analytics"
+            : key === "crm"
               ? {
-                  // «Данные» (загрузка и справочники) — по праву analytics.manage.
-                  title: "Аналитика сети",
+                  // «Настройки» — по праву «CRM: настройка». Блок «Скрипты»
+                  // добавляется ниже (scriptsMenu): у него своё право.
+                  title: "CRM",
                   groups: access
                     ? [
-                        { key: "analytics", label: "Отчёты", items: ANALYTICS_ITEMS },
                         {
-                          key: "analytics-data",
-                          label: "Данные",
-                          items: ANALYTICS_DATA_ITEMS.filter((i) =>
-                            canOpenPath(access, studioId, i.url),
-                          ),
-                        },
-                      ].filter((g) => g.items.length > 0)
-                    : [],
-                }
-              : key === "crm"
-                ? {
-                    // «Настройки» — по праву «CRM: настройка».
-                    title: "CRM",
-                    groups: access
-                      ? [
-                          {
-                            key: "crm",
-                            label: "Разделы",
-                            items: CRM_ITEMS.filter((i) =>
-                              canOpenPath(access, studioId, i.url),
-                            ).map((i) =>
+                          key: "crm",
+                          label: "Разделы",
+                          items: CRM_ITEMS.filter((i) => canOpenPath(access, studioId, i.url)).map(
+                            (i) =>
                               i.url === CRM_TASKS_URL
                                 ? { ...i, badge: crmDueTasks }
                                 : i.url === CRM_INBOX_URL
                                   ? { ...i, badge: crmUnread }
                                   : i,
+                          ),
+                        },
+                      ].filter((g) => g.items.length > 0)
+                    : [],
+                }
+              : key === "massage"
+                ? {
+                    title: "Массаж",
+                    groups: access
+                      ? [
+                          {
+                            key: "massage",
+                            label: "Работа",
+                            items: MASSAGE_WORK_ITEMS.filter((i) =>
+                              canOpenPath(access, studioId, i.url),
                             ),
                           },
-                        ]
+                          {
+                            key: "massage-setup",
+                            label: "Управление",
+                            items: MASSAGE_SETUP_ITEMS.filter((i) =>
+                              canOpenPath(access, studioId, i.url),
+                            ),
+                          },
+                        ].filter((g) => g.items.length > 0)
                       : [],
                   }
-                : key === "massage"
+                : key === "audio"
                   ? {
-                      title: "Массаж",
+                      title: "Аудиоаналитика",
                       groups: access
                         ? [
                             {
-                              key: "massage",
-                              label: "Работа",
-                              items: MASSAGE_WORK_ITEMS.filter((i) =>
-                                canOpenPath(access, studioId, i.url),
+                              key: "audio",
+                              label: "Разговоры",
+                              items: AUDIO_WORK_ITEMS.map((i) =>
+                                i.url === AUDIO_AGREEMENTS_URL ? { ...i, badge: audioOpen } : i,
                               ),
                             },
                             {
-                              key: "massage-setup",
+                              key: "audio-setup",
                               label: "Управление",
-                              items: MASSAGE_SETUP_ITEMS.filter((i) =>
+                              items: AUDIO_SETUP_ITEMS.filter((i) =>
                                 canOpenPath(access, studioId, i.url),
                               ),
                             },
                           ].filter((g) => g.items.length > 0)
                         : [],
                     }
-                  : key === "audio"
+                  : key === "manage"
                     ? {
-                        title: "Аудиоаналитика",
+                        // Блоки «Знания», «Доступы», «Клубы»; закрытые сотруднику пункты не показываем.
+                        title: "Управление",
                         groups: access
-                          ? [
-                              {
-                                key: "audio",
-                                label: "Разговоры",
-                                items: AUDIO_WORK_ITEMS.map((i) =>
-                                  i.url === AUDIO_AGREEMENTS_URL ? { ...i, badge: audioOpen } : i,
-                                ),
-                              },
-                              {
-                                key: "audio-setup",
-                                label: "Управление",
-                                items: AUDIO_SETUP_ITEMS.filter((i) =>
-                                  canOpenPath(access, studioId, i.url),
-                                ),
-                              },
-                            ].filter((g) => g.items.length > 0)
+                          ? MANAGE_GROUPS.map((g) => ({
+                              ...g,
+                              items: g.items.filter(
+                                (i) =>
+                                  canOpenPath(access, studioId, i.url) &&
+                                  (i.url !== WORKDAY_SETTINGS_URL || workdayStudios.length > 0),
+                              ),
+                            })).filter((g) => g.items.length > 0)
                           : [],
                       }
-                    : key === "manage"
-                      ? {
-                          // Блоки «Знания», «Доступы», «Клубы»; закрытые сотруднику пункты не показываем.
-                          title: "Управление",
-                          groups: access
-                            ? MANAGE_GROUPS.map((g) => ({
-                                ...g,
-                                items: g.items.filter(
-                                  (i) =>
-                                    canOpenPath(access, studioId, i.url) &&
-                                    (i.url !== WORKDAY_SETTINGS_URL || workdayStudios.length > 0),
-                                ),
-                              })).filter((g) => g.items.length > 0)
-                            : [],
-                        }
-                      : SECTION_MENUS[key];
+                    : SECTION_MENUS[key];
   const sectionMenu = menuFor(railKey);
   const clubShown = !sectionMenu || allSections;
   const feedbackStudios = useSectionStudios("feedback");
@@ -445,19 +446,17 @@ export function AppSidebar() {
     ...g,
     items: g.items.map((i) => (i.url in badges ? { ...i, badge: badges[i.url] } : i)),
   }));
-  const groups = sectionMenu?.groups ?? clubGroups;
+  const groups = [...(sectionMenu?.groups ?? clubGroups), ...scriptsMenu.groups];
   // Меню клуба собирается по правам сотрудника: пока их нет, оно пустое.
   const menuLoading =
-    railKey === "scripts"
-      ? scriptsMenu.loading
-      : railKey === "manage" ||
-          railKey === "academy" ||
-          railKey === "analytics" ||
-          railKey === "crm" ||
-          railKey === "massage" ||
-          railKey === "audio"
-        ? !access
-        : !sectionMenu && !access;
+    railKey === "manage" ||
+    railKey === "academy" ||
+    railKey === "analytics" ||
+    railKey === "crm" ||
+    railKey === "massage" ||
+    railKey === "audio"
+      ? !access
+      : !sectionMenu && !access;
   const [closedGroups, setClosedGroups] = useState(readCollapsedGroups);
 
   const setGroupOpen = useCallback((key: string, open: boolean) => {
@@ -553,7 +552,6 @@ export function AppSidebar() {
 
   // Телефон: подразделы раздела в общем меню (MobileSectionsMenu).
   const renderMobileMenu = (key: RailSectionKey) => {
-    if (key === "scripts") return <ScriptsMobileMenu renderGroups={renderGroups} />;
     if (key === "kb") {
       if (kbBaseId)
         return (
@@ -564,7 +562,12 @@ export function AppSidebar() {
       return null;
     }
     if (!access) return <MenuSkeleton />;
-    return renderGroups(menuFor(key)?.groups ?? clubGroups);
+    return (
+      <>
+        {renderGroups(menuFor(key)?.groups ?? clubGroups)}
+        {key === "crm" && <ScriptsMobileMenu renderGroups={renderGroups} />}
+      </>
+    );
   };
 
   return (
@@ -639,6 +642,7 @@ export function AppSidebar() {
               <SidebarContent className={cn("sidebar-scroll gap-1", kbBaseId && "hidden")}>
                 {menuLoading && <MenuSkeleton />}
                 {renderGroups(groups)}
+                {scriptsMenu.loading && <MenuSkeleton />}
               </SidebarContent>
             </>
           )}

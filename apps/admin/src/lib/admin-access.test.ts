@@ -116,6 +116,13 @@ describe("права в админке", () => {
     expect(canOpenPath(scripts, A, "/scripts/0f0e0d0c-0000-0000-0000-000000000000")).toBe(true);
     expect(canOpenPath(scripts, A, "/dashboard")).toBe(false);
     expect(firstAllowedUrl(scripts, A)).toBe("/scripts");
+    // Страницы — в разделе «CRM», но права у скриптов и сделок свои.
+    expect(railSectionKey("/scripts")).toBe("crm");
+    expect(railSectionKey("/scripts/settings")).toBe("crm");
+    expect(canOpenPath(scripts, A, "/crm")).toBe(false);
+    const crm: AdminAccess = { ...limited, rights: ["crm.view"] };
+    expect(canOpenPath(crm, A, "/crm")).toBe(true);
+    expect(canOpenPath(crm, A, "/scripts")).toBe(false);
   });
 
   test("суперадминистратору открыто всё, включая «Пользователей и роли»", () => {

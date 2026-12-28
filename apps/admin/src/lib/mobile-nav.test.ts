@@ -3,14 +3,14 @@ import { bottomNavKeys, bottomNavTapAction, isTextEntry, moreNavKeys } from "./m
 
 describe("нижняя панель", () => {
   test("открыто всё — дашборд, клуб, CRM, приложение; остальное в меню", () => {
-    const all = ["dashboard", "club", "crm", "app", "scripts", "manage"] as const;
+    const all = ["dashboard", "club", "crm", "app", "audio", "manage"] as const;
     const bar = bottomNavKeys(all);
     expect(bar).toEqual(["dashboard", "club", "crm", "app"]);
-    expect(moreNavKeys([...all], bar)).toEqual(["scripts", "manage"]);
+    expect(moreNavKeys([...all], bar)).toEqual(["audio", "manage"]);
   });
 
   test("разделов мало — кнопок меньше, «Управление» — только в меню", () => {
-    expect(bottomNavKeys(["manage", "scripts", "club"])).toEqual(["club", "scripts"]);
+    expect(bottomNavKeys(["manage", "crm", "club"])).toEqual(["club", "crm"]);
   });
 
   test("повторное нажатие — меню раздела", () => {
