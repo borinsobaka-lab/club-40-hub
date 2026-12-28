@@ -161,6 +161,89 @@ export function RatesPlot({
   );
 }
 
+export type TrendPoint = { date: string; value: number };
+
+const DAY_MS = 86_400_000;
+const shortDay = (ms: number) =>
+  new Date(ms).toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/**
+ * Один показатель по дням («Аудиоаналитика»): ось X — время, поэтому дни без
+ * данных видны промежутком; ось Y — от нуля до верха шкалы, иначе мелкие
+ * колебания оценок выглядят скачками.
+ */
+export function TrendPlot({
+  data,
+  max,
+  color,
+  format,
+}: {
+  data: TrendPoint[];
+  max: number;
+  color: string;
+  format: (n: number) => string;
+}) {
+  const points = data.map((p) => ({ at: Date.parse(p.date), value: p.value }));
+  const first = points[0]?.at ?? 0;
+  const last = points[points.length - 1]?.at ?? 0;
+  // Единственный день — посередине.
+  const domain = first === last ? [first - DAY_MS, last + DAY_MS] : [first, last];
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <LineChart data={points} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+        {grid}
+        <XAxis
+          dataKey="at"
+          type="number"
+          domain={domain}
+          ticks={first === last ? [first] : [first, last]}
+          tickFormatter={shortDay}
+          {...axis}
+          tickMargin={8}
+        />
+        <YAxis
+          {...axis}
+          width={32}
+          domain={[0, max]}
+          ticks={[0, max / 2, max]}
+          tickFormatter={formatNumber}
+        />
+        <Tooltip
+          cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
+          content={({ active, payload }) => {
+            const row = active
+              ? (payload?.[0]?.payload as { at: number; value: number } | undefined)
+              : null;
+            if (!row) return null;
+            return (
+              <TooltipBox title={shortDay(row.at)}>
+                <b className="tabular-nums">{format(row.value)}</b>
+              </TooltipBox>
+            );
+          }}
+        />
+        <Line
+          type="linear"
+          dataKey="value"
+          stroke={color}
+          strokeWidth={2}
+          // Точки — пока их мало: частые сливаются и рвут линию.
+          dot={
+            points.length <= 14 && {
+              r: 4,
+              fill: color,
+              stroke: "var(--background)",
+              strokeWidth: 2,
+            }
+          }
+          activeDot={{ r: 5 }}
+          isAnimationActive={false}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
 const RING = { innerRadius: "58%", outerRadius: "95%" } as const;
 
 /**

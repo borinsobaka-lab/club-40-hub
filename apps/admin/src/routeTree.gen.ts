@@ -53,6 +53,7 @@ import { Route as AuthenticatedMassageIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedKbIndexRouteImport } from './routes/_authenticated/kb/index'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AuthenticatedCrmIndexRouteImport } from './routes/_authenticated/crm/index'
+import { Route as AuthenticatedAudioIndexRouteImport } from './routes/_authenticated/audio/index'
 import { Route as AuthenticatedAnalyticsIndexRouteImport } from './routes/_authenticated/analytics/index'
 import { Route as AuthenticatedAccessIndexRouteImport } from './routes/_authenticated/access/index'
 import { Route as AuthenticatedAcademyIndexRouteImport } from './routes/_authenticated/academy/index'
@@ -80,6 +81,10 @@ import { Route as AuthenticatedCrmTasksRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedCrmSettingsRouteImport } from './routes/_authenticated/crm/settings'
 import { Route as AuthenticatedCrmReportsRouteImport } from './routes/_authenticated/crm/reports'
 import { Route as AuthenticatedCrmInboxRouteImport } from './routes/_authenticated/crm/inbox'
+import { Route as AuthenticatedAudioSettingsRouteImport } from './routes/_authenticated/audio/settings'
+import { Route as AuthenticatedAudioMetricsRouteImport } from './routes/_authenticated/audio/metrics'
+import { Route as AuthenticatedAudioAppRouteImport } from './routes/_authenticated/audio/app'
+import { Route as AuthenticatedAudioAgreementsRouteImport } from './routes/_authenticated/audio/agreements'
 import { Route as AuthenticatedAnalyticsZeroRouteImport } from './routes/_authenticated/analytics/zero'
 import { Route as AuthenticatedAnalyticsUploadRouteImport } from './routes/_authenticated/analytics/upload'
 import { Route as AuthenticatedAnalyticsTrialsRouteImport } from './routes/_authenticated/analytics/trials'
@@ -96,6 +101,7 @@ import { Route as AuthenticatedAccessLogRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAcademySettingsRouteImport } from './routes/_authenticated/academy/settings'
 import { Route as AuthenticatedAcademyReportRouteImport } from './routes/_authenticated/academy/report'
 import { Route as AuthenticatedKbBaseIdIndexRouteImport } from './routes/_authenticated/kb/$baseId/index'
+import { Route as AuthenticatedAudioShiftsIndexRouteImport } from './routes/_authenticated/audio/shifts/index'
 import { Route as AuthenticatedAccessRolesIndexRouteImport } from './routes/_authenticated/access/roles/index'
 import { Route as AuthenticatedAcademyReviewIndexRouteImport } from './routes/_authenticated/academy/review/index'
 import { Route as AuthenticatedAcademyCoursesIndexRouteImport } from './routes/_authenticated/academy/courses/index'
@@ -105,6 +111,7 @@ import { Route as AuthenticatedKbBaseIdTrashRouteImport } from './routes/_authen
 import { Route as AuthenticatedKbBaseIdTemplatesRouteImport } from './routes/_authenticated/kb/$baseId/templates'
 import { Route as AuthenticatedKbBaseIdAnalyticsRouteImport } from './routes/_authenticated/kb/$baseId/analytics'
 import { Route as AuthenticatedKbBaseIdNodeIdRouteImport } from './routes/_authenticated/kb/$baseId/$nodeId'
+import { Route as AuthenticatedAudioShiftsShiftIdRouteImport } from './routes/_authenticated/audio/shifts/$shiftId'
 import { Route as AuthenticatedAccessUsersUserIdRouteImport } from './routes/_authenticated/access/users/$userId'
 import { Route as AuthenticatedAccessRolesRoleIdRouteImport } from './routes/_authenticated/access/roles/$roleId'
 import { Route as AuthenticatedAcademyReviewAttemptIdRouteImport } from './routes/_authenticated/academy/review/$attemptId'
@@ -344,6 +351,11 @@ const AuthenticatedCrmIndexRoute = AuthenticatedCrmIndexRouteImport.update({
   path: '/crm/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAudioIndexRoute = AuthenticatedAudioIndexRouteImport.update({
+  id: '/audio/',
+  path: '/audio/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAnalyticsIndexRoute =
   AuthenticatedAnalyticsIndexRouteImport.update({
     id: '/analytics/',
@@ -498,6 +510,29 @@ const AuthenticatedCrmInboxRoute = AuthenticatedCrmInboxRouteImport.update({
   path: '/crm/inbox',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAudioSettingsRoute =
+  AuthenticatedAudioSettingsRouteImport.update({
+    id: '/audio/settings',
+    path: '/audio/settings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAudioMetricsRoute =
+  AuthenticatedAudioMetricsRouteImport.update({
+    id: '/audio/metrics',
+    path: '/audio/metrics',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAudioAppRoute = AuthenticatedAudioAppRouteImport.update({
+  id: '/audio/app',
+  path: '/audio/app',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAudioAgreementsRoute =
+  AuthenticatedAudioAgreementsRouteImport.update({
+    id: '/audio/agreements',
+    path: '/audio/agreements',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAnalyticsZeroRoute =
   AuthenticatedAnalyticsZeroRouteImport.update({
     id: '/analytics/zero',
@@ -593,6 +628,12 @@ const AuthenticatedKbBaseIdIndexRoute =
     path: '/kb/$baseId/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAudioShiftsIndexRoute =
+  AuthenticatedAudioShiftsIndexRouteImport.update({
+    id: '/audio/shifts/',
+    path: '/audio/shifts/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAccessRolesIndexRoute =
   AuthenticatedAccessRolesIndexRouteImport.update({
     id: '/access/roles/',
@@ -643,6 +684,12 @@ const AuthenticatedKbBaseIdNodeIdRoute =
   AuthenticatedKbBaseIdNodeIdRouteImport.update({
     id: '/kb/$baseId/$nodeId',
     path: '/kb/$baseId/$nodeId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAudioShiftsShiftIdRoute =
+  AuthenticatedAudioShiftsShiftIdRouteImport.update({
+    id: '/audio/shifts/$shiftId',
+    path: '/audio/shifts/$shiftId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAccessUsersUserIdRoute =
@@ -748,6 +795,10 @@ export interface FileRoutesByFullPath {
   '/analytics/trials': typeof AuthenticatedAnalyticsTrialsRoute
   '/analytics/upload': typeof AuthenticatedAnalyticsUploadRoute
   '/analytics/zero': typeof AuthenticatedAnalyticsZeroRoute
+  '/audio/agreements': typeof AuthenticatedAudioAgreementsRoute
+  '/audio/app': typeof AuthenticatedAudioAppRoute
+  '/audio/metrics': typeof AuthenticatedAudioMetricsRoute
+  '/audio/settings': typeof AuthenticatedAudioSettingsRoute
   '/crm/inbox': typeof AuthenticatedCrmInboxRoute
   '/crm/reports': typeof AuthenticatedCrmReportsRoute
   '/crm/settings': typeof AuthenticatedCrmSettingsRoute
@@ -775,6 +826,7 @@ export interface FileRoutesByFullPath {
   '/academy/': typeof AuthenticatedAcademyIndexRoute
   '/access/': typeof AuthenticatedAccessIndexRoute
   '/analytics/': typeof AuthenticatedAnalyticsIndexRoute
+  '/audio/': typeof AuthenticatedAudioIndexRoute
   '/crm/': typeof AuthenticatedCrmIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/kb/': typeof AuthenticatedKbIndexRoute
@@ -785,6 +837,7 @@ export interface FileRoutesByFullPath {
   '/academy/review/$attemptId': typeof AuthenticatedAcademyReviewAttemptIdRoute
   '/access/roles/$roleId': typeof AuthenticatedAccessRolesRoleIdRoute
   '/access/users/$userId': typeof AuthenticatedAccessUsersUserIdRoute
+  '/audio/shifts/$shiftId': typeof AuthenticatedAudioShiftsShiftIdRoute
   '/kb/$baseId/$nodeId': typeof AuthenticatedKbBaseIdNodeIdRoute
   '/kb/$baseId/analytics': typeof AuthenticatedKbBaseIdAnalyticsRoute
   '/kb/$baseId/templates': typeof AuthenticatedKbBaseIdTemplatesRoute
@@ -794,6 +847,7 @@ export interface FileRoutesByFullPath {
   '/academy/courses/': typeof AuthenticatedAcademyCoursesIndexRoute
   '/academy/review/': typeof AuthenticatedAcademyReviewIndexRoute
   '/access/roles/': typeof AuthenticatedAccessRolesIndexRoute
+  '/audio/shifts/': typeof AuthenticatedAudioShiftsIndexRoute
   '/kb/$baseId/': typeof AuthenticatedKbBaseIdIndexRoute
   '/academy/courses/$courseId/$stepId': typeof AuthenticatedAcademyCoursesCourseIdStepIdRoute
   '/academy/courses/$courseId/preview': typeof AuthenticatedAcademyCoursesCourseIdPreviewRoute
@@ -853,6 +907,10 @@ export interface FileRoutesByTo {
   '/analytics/trials': typeof AuthenticatedAnalyticsTrialsRoute
   '/analytics/upload': typeof AuthenticatedAnalyticsUploadRoute
   '/analytics/zero': typeof AuthenticatedAnalyticsZeroRoute
+  '/audio/agreements': typeof AuthenticatedAudioAgreementsRoute
+  '/audio/app': typeof AuthenticatedAudioAppRoute
+  '/audio/metrics': typeof AuthenticatedAudioMetricsRoute
+  '/audio/settings': typeof AuthenticatedAudioSettingsRoute
   '/crm/inbox': typeof AuthenticatedCrmInboxRoute
   '/crm/reports': typeof AuthenticatedCrmReportsRoute
   '/crm/settings': typeof AuthenticatedCrmSettingsRoute
@@ -880,6 +938,7 @@ export interface FileRoutesByTo {
   '/academy': typeof AuthenticatedAcademyIndexRoute
   '/access': typeof AuthenticatedAccessIndexRoute
   '/analytics': typeof AuthenticatedAnalyticsIndexRoute
+  '/audio': typeof AuthenticatedAudioIndexRoute
   '/crm': typeof AuthenticatedCrmIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/kb': typeof AuthenticatedKbIndexRoute
@@ -890,6 +949,7 @@ export interface FileRoutesByTo {
   '/academy/review/$attemptId': typeof AuthenticatedAcademyReviewAttemptIdRoute
   '/access/roles/$roleId': typeof AuthenticatedAccessRolesRoleIdRoute
   '/access/users/$userId': typeof AuthenticatedAccessUsersUserIdRoute
+  '/audio/shifts/$shiftId': typeof AuthenticatedAudioShiftsShiftIdRoute
   '/kb/$baseId/$nodeId': typeof AuthenticatedKbBaseIdNodeIdRoute
   '/kb/$baseId/analytics': typeof AuthenticatedKbBaseIdAnalyticsRoute
   '/kb/$baseId/templates': typeof AuthenticatedKbBaseIdTemplatesRoute
@@ -899,6 +959,7 @@ export interface FileRoutesByTo {
   '/academy/courses': typeof AuthenticatedAcademyCoursesIndexRoute
   '/academy/review': typeof AuthenticatedAcademyReviewIndexRoute
   '/access/roles': typeof AuthenticatedAccessRolesIndexRoute
+  '/audio/shifts': typeof AuthenticatedAudioShiftsIndexRoute
   '/kb/$baseId': typeof AuthenticatedKbBaseIdIndexRoute
   '/academy/courses/$courseId/$stepId': typeof AuthenticatedAcademyCoursesCourseIdStepIdRoute
   '/academy/courses/$courseId/preview': typeof AuthenticatedAcademyCoursesCourseIdPreviewRoute
@@ -960,6 +1021,10 @@ export interface FileRoutesById {
   '/_authenticated/analytics/trials': typeof AuthenticatedAnalyticsTrialsRoute
   '/_authenticated/analytics/upload': typeof AuthenticatedAnalyticsUploadRoute
   '/_authenticated/analytics/zero': typeof AuthenticatedAnalyticsZeroRoute
+  '/_authenticated/audio/agreements': typeof AuthenticatedAudioAgreementsRoute
+  '/_authenticated/audio/app': typeof AuthenticatedAudioAppRoute
+  '/_authenticated/audio/metrics': typeof AuthenticatedAudioMetricsRoute
+  '/_authenticated/audio/settings': typeof AuthenticatedAudioSettingsRoute
   '/_authenticated/crm/inbox': typeof AuthenticatedCrmInboxRoute
   '/_authenticated/crm/reports': typeof AuthenticatedCrmReportsRoute
   '/_authenticated/crm/settings': typeof AuthenticatedCrmSettingsRoute
@@ -987,6 +1052,7 @@ export interface FileRoutesById {
   '/_authenticated/academy/': typeof AuthenticatedAcademyIndexRoute
   '/_authenticated/access/': typeof AuthenticatedAccessIndexRoute
   '/_authenticated/analytics/': typeof AuthenticatedAnalyticsIndexRoute
+  '/_authenticated/audio/': typeof AuthenticatedAudioIndexRoute
   '/_authenticated/crm/': typeof AuthenticatedCrmIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/kb/': typeof AuthenticatedKbIndexRoute
@@ -997,6 +1063,7 @@ export interface FileRoutesById {
   '/_authenticated/academy/review/$attemptId': typeof AuthenticatedAcademyReviewAttemptIdRoute
   '/_authenticated/access/roles/$roleId': typeof AuthenticatedAccessRolesRoleIdRoute
   '/_authenticated/access/users/$userId': typeof AuthenticatedAccessUsersUserIdRoute
+  '/_authenticated/audio/shifts/$shiftId': typeof AuthenticatedAudioShiftsShiftIdRoute
   '/_authenticated/kb/$baseId/$nodeId': typeof AuthenticatedKbBaseIdNodeIdRoute
   '/_authenticated/kb/$baseId/analytics': typeof AuthenticatedKbBaseIdAnalyticsRoute
   '/_authenticated/kb/$baseId/templates': typeof AuthenticatedKbBaseIdTemplatesRoute
@@ -1006,6 +1073,7 @@ export interface FileRoutesById {
   '/_authenticated/academy/courses/': typeof AuthenticatedAcademyCoursesIndexRoute
   '/_authenticated/academy/review/': typeof AuthenticatedAcademyReviewIndexRoute
   '/_authenticated/access/roles/': typeof AuthenticatedAccessRolesIndexRoute
+  '/_authenticated/audio/shifts/': typeof AuthenticatedAudioShiftsIndexRoute
   '/_authenticated/kb/$baseId/': typeof AuthenticatedKbBaseIdIndexRoute
   '/_authenticated/academy/courses/$courseId/$stepId': typeof AuthenticatedAcademyCoursesCourseIdStepIdRoute
   '/_authenticated/academy/courses/$courseId/preview': typeof AuthenticatedAcademyCoursesCourseIdPreviewRoute
@@ -1067,6 +1135,10 @@ export interface FileRouteTypes {
     | '/analytics/trials'
     | '/analytics/upload'
     | '/analytics/zero'
+    | '/audio/agreements'
+    | '/audio/app'
+    | '/audio/metrics'
+    | '/audio/settings'
     | '/crm/inbox'
     | '/crm/reports'
     | '/crm/settings'
@@ -1094,6 +1166,7 @@ export interface FileRouteTypes {
     | '/academy/'
     | '/access/'
     | '/analytics/'
+    | '/audio/'
     | '/crm/'
     | '/dashboard/'
     | '/kb/'
@@ -1104,6 +1177,7 @@ export interface FileRouteTypes {
     | '/academy/review/$attemptId'
     | '/access/roles/$roleId'
     | '/access/users/$userId'
+    | '/audio/shifts/$shiftId'
     | '/kb/$baseId/$nodeId'
     | '/kb/$baseId/analytics'
     | '/kb/$baseId/templates'
@@ -1113,6 +1187,7 @@ export interface FileRouteTypes {
     | '/academy/courses/'
     | '/academy/review/'
     | '/access/roles/'
+    | '/audio/shifts/'
     | '/kb/$baseId/'
     | '/academy/courses/$courseId/$stepId'
     | '/academy/courses/$courseId/preview'
@@ -1172,6 +1247,10 @@ export interface FileRouteTypes {
     | '/analytics/trials'
     | '/analytics/upload'
     | '/analytics/zero'
+    | '/audio/agreements'
+    | '/audio/app'
+    | '/audio/metrics'
+    | '/audio/settings'
     | '/crm/inbox'
     | '/crm/reports'
     | '/crm/settings'
@@ -1199,6 +1278,7 @@ export interface FileRouteTypes {
     | '/academy'
     | '/access'
     | '/analytics'
+    | '/audio'
     | '/crm'
     | '/dashboard'
     | '/kb'
@@ -1209,6 +1289,7 @@ export interface FileRouteTypes {
     | '/academy/review/$attemptId'
     | '/access/roles/$roleId'
     | '/access/users/$userId'
+    | '/audio/shifts/$shiftId'
     | '/kb/$baseId/$nodeId'
     | '/kb/$baseId/analytics'
     | '/kb/$baseId/templates'
@@ -1218,6 +1299,7 @@ export interface FileRouteTypes {
     | '/academy/courses'
     | '/academy/review'
     | '/access/roles'
+    | '/audio/shifts'
     | '/kb/$baseId'
     | '/academy/courses/$courseId/$stepId'
     | '/academy/courses/$courseId/preview'
@@ -1278,6 +1360,10 @@ export interface FileRouteTypes {
     | '/_authenticated/analytics/trials'
     | '/_authenticated/analytics/upload'
     | '/_authenticated/analytics/zero'
+    | '/_authenticated/audio/agreements'
+    | '/_authenticated/audio/app'
+    | '/_authenticated/audio/metrics'
+    | '/_authenticated/audio/settings'
     | '/_authenticated/crm/inbox'
     | '/_authenticated/crm/reports'
     | '/_authenticated/crm/settings'
@@ -1305,6 +1391,7 @@ export interface FileRouteTypes {
     | '/_authenticated/academy/'
     | '/_authenticated/access/'
     | '/_authenticated/analytics/'
+    | '/_authenticated/audio/'
     | '/_authenticated/crm/'
     | '/_authenticated/dashboard/'
     | '/_authenticated/kb/'
@@ -1315,6 +1402,7 @@ export interface FileRouteTypes {
     | '/_authenticated/academy/review/$attemptId'
     | '/_authenticated/access/roles/$roleId'
     | '/_authenticated/access/users/$userId'
+    | '/_authenticated/audio/shifts/$shiftId'
     | '/_authenticated/kb/$baseId/$nodeId'
     | '/_authenticated/kb/$baseId/analytics'
     | '/_authenticated/kb/$baseId/templates'
@@ -1324,6 +1412,7 @@ export interface FileRouteTypes {
     | '/_authenticated/academy/courses/'
     | '/_authenticated/academy/review/'
     | '/_authenticated/access/roles/'
+    | '/_authenticated/audio/shifts/'
     | '/_authenticated/kb/$baseId/'
     | '/_authenticated/academy/courses/$courseId/$stepId'
     | '/_authenticated/academy/courses/$courseId/preview'
@@ -1657,6 +1746,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCrmIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/audio/': {
+      id: '/_authenticated/audio/'
+      path: '/audio'
+      fullPath: '/audio/'
+      preLoaderRoute: typeof AuthenticatedAudioIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/analytics/': {
       id: '/_authenticated/analytics/'
       path: '/analytics'
@@ -1846,6 +1942,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCrmInboxRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/audio/settings': {
+      id: '/_authenticated/audio/settings'
+      path: '/audio/settings'
+      fullPath: '/audio/settings'
+      preLoaderRoute: typeof AuthenticatedAudioSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/audio/metrics': {
+      id: '/_authenticated/audio/metrics'
+      path: '/audio/metrics'
+      fullPath: '/audio/metrics'
+      preLoaderRoute: typeof AuthenticatedAudioMetricsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/audio/app': {
+      id: '/_authenticated/audio/app'
+      path: '/audio/app'
+      fullPath: '/audio/app'
+      preLoaderRoute: typeof AuthenticatedAudioAppRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/audio/agreements': {
+      id: '/_authenticated/audio/agreements'
+      path: '/audio/agreements'
+      fullPath: '/audio/agreements'
+      preLoaderRoute: typeof AuthenticatedAudioAgreementsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/analytics/zero': {
       id: '/_authenticated/analytics/zero'
       path: '/analytics/zero'
@@ -1958,6 +2082,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKbBaseIdIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/audio/shifts/': {
+      id: '/_authenticated/audio/shifts/'
+      path: '/audio/shifts'
+      fullPath: '/audio/shifts/'
+      preLoaderRoute: typeof AuthenticatedAudioShiftsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/access/roles/': {
       id: '/_authenticated/access/roles/'
       path: '/access/roles'
@@ -2019,6 +2150,13 @@ declare module '@tanstack/react-router' {
       path: '/kb/$baseId/$nodeId'
       fullPath: '/kb/$baseId/$nodeId'
       preLoaderRoute: typeof AuthenticatedKbBaseIdNodeIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/audio/shifts/$shiftId': {
+      id: '/_authenticated/audio/shifts/$shiftId'
+      path: '/audio/shifts/$shiftId'
+      fullPath: '/audio/shifts/$shiftId'
+      preLoaderRoute: typeof AuthenticatedAudioShiftsShiftIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/access/users/$userId': {
@@ -2128,6 +2266,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnalyticsTrialsRoute: typeof AuthenticatedAnalyticsTrialsRoute
   AuthenticatedAnalyticsUploadRoute: typeof AuthenticatedAnalyticsUploadRoute
   AuthenticatedAnalyticsZeroRoute: typeof AuthenticatedAnalyticsZeroRoute
+  AuthenticatedAudioAgreementsRoute: typeof AuthenticatedAudioAgreementsRoute
+  AuthenticatedAudioAppRoute: typeof AuthenticatedAudioAppRoute
+  AuthenticatedAudioMetricsRoute: typeof AuthenticatedAudioMetricsRoute
+  AuthenticatedAudioSettingsRoute: typeof AuthenticatedAudioSettingsRoute
   AuthenticatedCrmInboxRoute: typeof AuthenticatedCrmInboxRoute
   AuthenticatedCrmReportsRoute: typeof AuthenticatedCrmReportsRoute
   AuthenticatedCrmSettingsRoute: typeof AuthenticatedCrmSettingsRoute
@@ -2150,6 +2292,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAcademyIndexRoute: typeof AuthenticatedAcademyIndexRoute
   AuthenticatedAccessIndexRoute: typeof AuthenticatedAccessIndexRoute
   AuthenticatedAnalyticsIndexRoute: typeof AuthenticatedAnalyticsIndexRoute
+  AuthenticatedAudioIndexRoute: typeof AuthenticatedAudioIndexRoute
   AuthenticatedCrmIndexRoute: typeof AuthenticatedCrmIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
   AuthenticatedKbIndexRoute: typeof AuthenticatedKbIndexRoute
@@ -2160,6 +2303,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAcademyReviewAttemptIdRoute: typeof AuthenticatedAcademyReviewAttemptIdRoute
   AuthenticatedAccessRolesRoleIdRoute: typeof AuthenticatedAccessRolesRoleIdRoute
   AuthenticatedAccessUsersUserIdRoute: typeof AuthenticatedAccessUsersUserIdRoute
+  AuthenticatedAudioShiftsShiftIdRoute: typeof AuthenticatedAudioShiftsShiftIdRoute
   AuthenticatedKbBaseIdNodeIdRoute: typeof AuthenticatedKbBaseIdNodeIdRoute
   AuthenticatedKbBaseIdAnalyticsRoute: typeof AuthenticatedKbBaseIdAnalyticsRoute
   AuthenticatedKbBaseIdTemplatesRoute: typeof AuthenticatedKbBaseIdTemplatesRoute
@@ -2167,6 +2311,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAcademyCoursesIndexRoute: typeof AuthenticatedAcademyCoursesIndexRoute
   AuthenticatedAcademyReviewIndexRoute: typeof AuthenticatedAcademyReviewIndexRoute
   AuthenticatedAccessRolesIndexRoute: typeof AuthenticatedAccessRolesIndexRoute
+  AuthenticatedAudioShiftsIndexRoute: typeof AuthenticatedAudioShiftsIndexRoute
   AuthenticatedKbBaseIdIndexRoute: typeof AuthenticatedKbBaseIdIndexRoute
   AuthenticatedAcademyCoursesCourseIdStepIdRoute: typeof AuthenticatedAcademyCoursesCourseIdStepIdRoute
   AuthenticatedAcademyCoursesCourseIdPreviewRoute: typeof AuthenticatedAcademyCoursesCourseIdPreviewRoute
@@ -2222,6 +2367,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAnalyticsTrialsRoute: AuthenticatedAnalyticsTrialsRoute,
   AuthenticatedAnalyticsUploadRoute: AuthenticatedAnalyticsUploadRoute,
   AuthenticatedAnalyticsZeroRoute: AuthenticatedAnalyticsZeroRoute,
+  AuthenticatedAudioAgreementsRoute: AuthenticatedAudioAgreementsRoute,
+  AuthenticatedAudioAppRoute: AuthenticatedAudioAppRoute,
+  AuthenticatedAudioMetricsRoute: AuthenticatedAudioMetricsRoute,
+  AuthenticatedAudioSettingsRoute: AuthenticatedAudioSettingsRoute,
   AuthenticatedCrmInboxRoute: AuthenticatedCrmInboxRoute,
   AuthenticatedCrmReportsRoute: AuthenticatedCrmReportsRoute,
   AuthenticatedCrmSettingsRoute: AuthenticatedCrmSettingsRoute,
@@ -2244,6 +2393,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAcademyIndexRoute: AuthenticatedAcademyIndexRoute,
   AuthenticatedAccessIndexRoute: AuthenticatedAccessIndexRoute,
   AuthenticatedAnalyticsIndexRoute: AuthenticatedAnalyticsIndexRoute,
+  AuthenticatedAudioIndexRoute: AuthenticatedAudioIndexRoute,
   AuthenticatedCrmIndexRoute: AuthenticatedCrmIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
   AuthenticatedKbIndexRoute: AuthenticatedKbIndexRoute,
@@ -2256,6 +2406,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedAcademyReviewAttemptIdRoute,
   AuthenticatedAccessRolesRoleIdRoute: AuthenticatedAccessRolesRoleIdRoute,
   AuthenticatedAccessUsersUserIdRoute: AuthenticatedAccessUsersUserIdRoute,
+  AuthenticatedAudioShiftsShiftIdRoute: AuthenticatedAudioShiftsShiftIdRoute,
   AuthenticatedKbBaseIdNodeIdRoute: AuthenticatedKbBaseIdNodeIdRoute,
   AuthenticatedKbBaseIdAnalyticsRoute: AuthenticatedKbBaseIdAnalyticsRoute,
   AuthenticatedKbBaseIdTemplatesRoute: AuthenticatedKbBaseIdTemplatesRoute,
@@ -2263,6 +2414,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAcademyCoursesIndexRoute: AuthenticatedAcademyCoursesIndexRoute,
   AuthenticatedAcademyReviewIndexRoute: AuthenticatedAcademyReviewIndexRoute,
   AuthenticatedAccessRolesIndexRoute: AuthenticatedAccessRolesIndexRoute,
+  AuthenticatedAudioShiftsIndexRoute: AuthenticatedAudioShiftsIndexRoute,
   AuthenticatedKbBaseIdIndexRoute: AuthenticatedKbBaseIdIndexRoute,
   AuthenticatedAcademyCoursesCourseIdStepIdRoute:
     AuthenticatedAcademyCoursesCourseIdStepIdRoute,

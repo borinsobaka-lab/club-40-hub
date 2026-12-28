@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 // recharts (~100 kB gzip) — только чанком: дашборд открывается первым после входа.
 export const DailyPlot = lazy(() => import("./plots").then((m) => ({ default: m.DailyPlot })));
 export const RatesPlot = lazy(() => import("./plots").then((m) => ({ default: m.RatesPlot })));
+export const TrendPlot = lazy(() => import("./plots").then((m) => ({ default: m.TrendPlot })));
 export const PiePlot = lazy(() => import("./plots").then((m) => ({ default: m.PiePlot })));
 export const CategoryPlot = lazy(() =>
   import("./plots").then((m) => ({ default: m.CategoryPlot })),

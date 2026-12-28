@@ -39,6 +39,9 @@ export const ACCESS_RIGHTS = [
   "crm.manage",
   "massage.view",
   "massage.manage",
+  "audio.view",
+  "audio.own",
+  "audio.manage",
 ] as const;
 export type AccessRight = (typeof ACCESS_RIGHTS)[number];
 

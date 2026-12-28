@@ -9,6 +9,9 @@ import {
   ACADEMY_ITEMS,
   ANALYTICS_DATA_ITEMS,
   ANALYTICS_ITEMS,
+  AUDIO_AGREEMENTS_URL,
+  AUDIO_SETUP_ITEMS,
+  AUDIO_WORK_ITEMS,
   CRM_INBOX_URL,
   CRM_ITEMS,
   CRM_TASKS_URL,
@@ -39,6 +42,7 @@ import { useKbSidebarWidth } from "@/components/kb/use-kb-sidebar-width";
 import { sectionIcon } from "@/lib/scripts/icons";
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { useStaffProfile } from "@/hooks/use-staff-profile";
+import { useAudioOpenAgreements } from "@/lib/audio/data";
 import { useMyDueTasksCount, useUnreadConversations } from "@/lib/crm/data";
 import { useActiveStudioId } from "@/hooks/use-active-studio";
 import { useClubRequestsBadge } from "@/hooks/use-client-requests";
@@ -70,7 +74,7 @@ import {
 } from "@/components/ui/sidebar";
 
 /** Пункты меню, чей счётчик — «новое», а не «ждёт действия»: серый CountBadge. */
-const QUIET_BADGES = new Set(["/nps"]);
+const QUIET_BADGES = new Set(["/nps", AUDIO_AGREEMENTS_URL]);
 
 /**
  * Разделы рейки со своим меню вместо меню клуба: оно общее для всех студий,
@@ -266,6 +270,8 @@ export function AppSidebar() {
     (allSections && (hasRight(access, "crm.view") || hasRight(access, "crm.manage")));
   const crmDueTasks = useMyDueTasksCount(me?.id ?? null, crmCounts);
   const crmUnread = useUnreadConversations(crmCounts);
+  // Аудиоаналитика: договорённости, которые ждут проверки.
+  const audioOpen = useAudioOpenAgreements(railKey === "audio");
   /** Меню раздела; undefined — у «Клуба», его пункты — `clubGroups` ниже. */
   const menuFor = (key: RailSectionKey): { title: string; groups: NavGroup[] } | undefined =>
     key === "scripts"
@@ -351,22 +357,44 @@ export function AppSidebar() {
                         ].filter((g) => g.items.length > 0)
                       : [],
                   }
-                : key === "manage"
+                : key === "audio"
                   ? {
-                      // Блоки «Знания», «Доступы», «Клубы»; закрытые сотруднику пункты не показываем.
-                      title: "Управление",
+                      title: "Аудиоаналитика",
                       groups: access
-                        ? MANAGE_GROUPS.map((g) => ({
-                            ...g,
-                            items: g.items.filter(
-                              (i) =>
-                                canOpenPath(access, studioId, i.url) &&
-                                (i.url !== WORKDAY_SETTINGS_URL || workdayStudios.length > 0),
-                            ),
-                          })).filter((g) => g.items.length > 0)
+                        ? [
+                            {
+                              key: "audio",
+                              label: "Разговоры",
+                              items: AUDIO_WORK_ITEMS.map((i) =>
+                                i.url === AUDIO_AGREEMENTS_URL ? { ...i, badge: audioOpen } : i,
+                              ),
+                            },
+                            {
+                              key: "audio-setup",
+                              label: "Управление",
+                              items: AUDIO_SETUP_ITEMS.filter((i) =>
+                                canOpenPath(access, studioId, i.url),
+                              ),
+                            },
+                          ].filter((g) => g.items.length > 0)
                         : [],
                     }
-                  : SECTION_MENUS[key];
+                  : key === "manage"
+                    ? {
+                        // Блоки «Знания», «Доступы», «Клубы»; закрытые сотруднику пункты не показываем.
+                        title: "Управление",
+                        groups: access
+                          ? MANAGE_GROUPS.map((g) => ({
+                              ...g,
+                              items: g.items.filter(
+                                (i) =>
+                                  canOpenPath(access, studioId, i.url) &&
+                                  (i.url !== WORKDAY_SETTINGS_URL || workdayStudios.length > 0),
+                              ),
+                            })).filter((g) => g.items.length > 0)
+                          : [],
+                      }
+                    : SECTION_MENUS[key];
   const sectionMenu = menuFor(railKey);
   const clubShown = !sectionMenu || allSections;
   const feedbackStudios = useSectionStudios("feedback");
@@ -406,7 +434,8 @@ export function AppSidebar() {
           railKey === "academy" ||
           railKey === "analytics" ||
           railKey === "crm" ||
-          railKey === "massage"
+          railKey === "massage" ||
+          railKey === "audio"
         ? !access
         : !sectionMenu && !access;
   const [closedGroups, setClosedGroups] = useState(readCollapsedGroups);
@@ -609,7 +638,8 @@ export function AppSidebar() {
                 railKey === "academy" ||
                 railKey === "analytics" ||
                 railKey === "crm" ||
-                railKey === "massage") &&
+                railKey === "massage" ||
+                railKey === "audio") &&
                 "hidden",
             )}
           >
