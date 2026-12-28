@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Drawer as DrawerPrimitive } from "vaul";
@@ -37,6 +37,7 @@ import {
 import { formatRating } from "./trainer-rating";
 import { PackWorkoutCard } from "./workout-card";
 import { StudioSwitcher } from "./studio-switcher";
+import { MassageTab } from "./massage/massage-tab";
 import { DiagnosticsTab, PersonalRequestTab } from "./schedule-requests";
 import {
   SCHEDULE_DAYS,
@@ -49,11 +50,12 @@ import {
 } from "./queries";
 
 /**
- * «Расписание» пакетного приложения (до 2026-10-11 — «Бронь», общий экран с
+ * «Запись» (до 2026-12-28 — «Расписание») пакетного приложения (до 2026-10-11 — «Бронь», общий экран с
  * подписочным). Студии — выбранные (переключатель на главной и под
  * заголовком расписания): отмечено несколько — их занятия вместе, у каждой
  * карточки подписана студия (решение владельца 2026-12-28); записаться можно в любую студию сети, в том числе
  * без действующего абонемента (2026-10-19: абонемент выберут в студии).
+ * Вкладка «Массаж» — запись на массаж (massage/massage-tab.tsx, 2026-12-28).
  * Вкладки «Персональные» и «Диагностика» — заявки администратору и свои
  * диагностики (schedule-requests.tsx). Фильтры — по тренировкам и по тренерам
  * (у пакетных тренировок нет типа, прежний фильтр по типу был пустым).
@@ -63,6 +65,7 @@ import {
 
 const TABS = [
   { key: "class", label: msg("Тренировки") },
+  { key: "massage", label: msg("Массаж") },
   { key: "personal", label: msg("Персональные") },
   { key: "diagnostics", label: msg("Диагностика") },
 ] as const;
@@ -88,7 +91,16 @@ export function PackagesSchedulePage() {
     [today],
   );
   const [activeIdx, setActiveIdx] = useState(SCHEDULE_DAYS_BEFORE);
-  const [activeTab, setActiveTab] = useState<TabKey>("class");
+  // Вкладка — в адресе: на «Массаж» ведут карточка массажиста и пуши.
+  const search = useSearch({ from: "/schedule" });
+  const activeTab: TabKey = TABS.find((x) => x.key === search.tab)?.key ?? "class";
+  const setActiveTab = (tab: TabKey) =>
+    void navigate({
+      to: "/schedule",
+      search: tab === "class" ? {} : { tab },
+      replace: true,
+      resetScroll: false,
+    });
 
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [openEntry, setOpenEntry] = useState<WorkoutDrawerData | null>(null);
@@ -382,8 +394,8 @@ export function PackagesSchedulePage() {
       scrollKey="schedule"
       header={
         <div className="pt-4 pb-8 px-4">
-          <h1 className="text-3xl font-semibold">{t("Расписание")}</h1>
-          <p className="text-sm text-white/70">{t("Выберите день и запишитесь на тренировку")}</p>
+          <h1 className="text-3xl font-semibold">{t("Запись")}</h1>
+          <p className="text-sm text-white/70">{t("Тренировки, массаж и диагностика")}</p>
           {/* Смена студии прямо из расписания — та же плашка, что на главной
               (решение владельца 2026-10-19). */}
           <div className="mt-4">
@@ -401,7 +413,11 @@ export function PackagesSchedulePage() {
       />
 
       {/* Персональные и диагностика — заявки администратору (2026-10-15). */}
-      {activeTab === "personal" ? (
+      {activeTab === "massage" ? (
+        <div key="massage" className="content-enter">
+          <MassageTab master={search.master} />
+        </div>
+      ) : activeTab === "personal" ? (
         <div key="personal" className="content-enter">
           <PersonalRequestTab />
         </div>

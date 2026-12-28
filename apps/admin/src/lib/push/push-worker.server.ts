@@ -229,7 +229,10 @@ async function finish(admin: SupabaseClient, results: DeliveryResult[]) {
 async function runTriggers(admin: SupabaseClient) {
   if (Date.now() - state.triggersAt < TRIGGERS_EVERY_MS) return;
   state.triggersAt = Date.now();
-  const { error } = await admin.rpc("push_triggers_run");
+  const events = await admin.rpc("push_triggers_run");
+  // Напоминания о массаже — своей функцией: его записи не в расписании клуба.
+  const massage = await admin.rpc("massage_push_reminders");
+  const error = events.error ?? massage.error;
   if (error && error.message !== state.lastTriggersError) {
     console.error("[push] триггерные уведомления:", error.message);
   }

@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home,
+  CalendarMinimalistic,
   DumbbellLargeMinimalistic,
   User,
   MenuDots,
@@ -31,12 +32,12 @@ const moreItems = [
   { to: "/memberships" as const, label: msg("Абонементы"), Icon: Card },
 ];
 
-// Пакетное приложение (решение владельца 2026-10-11): «Расписание» вместо
-// «Брони», «Студия» вместо «Клуба», «Абонементы» — на месте «Ещё», «Профиль»
+// Пакетное приложение (решение владельца 2026-10-11): «Запись» (до
+// 2026-12-28 — «Расписание») вместо «Брони», «Студия» вместо «Клуба», «Абонементы» — на месте «Ещё», «Профиль»
 // — правой плиткой вместо ассистента (W).
 const packagesItems: NavItem[] = [
   { to: "/", label: msg("Главное"), Icon: Home, exact: true },
-  { to: "/schedule", label: msg("Расписание"), Icon: DumbbellLargeMinimalistic, exact: false },
+  { to: "/schedule", label: msg("Запись"), Icon: CalendarMinimalistic, exact: false },
   { to: "/club", label: msg("Студия"), Icon: MapPointFavourite, exact: false },
   { to: "/memberships", label: msg("Абонементы"), Icon: Card, exact: false },
 ];

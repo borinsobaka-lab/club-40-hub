@@ -21,6 +21,6 @@ export const CLUB = IS_PACKAGES
  * Раздел записи на занятия: «Расписание» в пакетном, «Бронь» в подписочном.
  * Показывать переведённым: t(SCHEDULE_TITLE).
  */
-export const SCHEDULE_TITLE = IS_PACKAGES ? msg("Расписание") : msg("Бронь");
+export const SCHEDULE_TITLE = IS_PACKAGES ? msg("Запись") : msg("Бронь");
 
 export { APP_BRAND } from "@/lib/app-format";

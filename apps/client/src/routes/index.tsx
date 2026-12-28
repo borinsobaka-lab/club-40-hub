@@ -40,6 +40,9 @@ import { ContactAction } from "@/components/contact-chooser";
 import { mergeSameContent, partialStudios } from "@/lib/studio-selection";
 import { isDiagnostic, packEntryToDrawerData, type PackEntry } from "@/formats/packages/entries";
 import { PackWorkoutCard } from "@/formats/packages/workout-card";
+import { MassageBookingDrawer, MassageCard } from "@/formats/packages/massage/my-booking";
+import type { MassageBooking } from "@/formats/packages/massage/logic";
+import { myMassageQuery } from "@/formats/packages/massage/queries";
 import { StudioSwitcher } from "@/formats/packages/studio-switcher";
 import { TrainerMySchedule } from "@/formats/packages/trainer/my-schedule";
 import { AdminHome } from "@/formats/packages/trainer/admin-home";
@@ -63,6 +66,9 @@ import {
   type ContentTranslations,
   type Translator,
 } from "@/i18n";
+
+/** Строка «Записей»: тренировка (диагностика) или массаж. */
+type HomeItem = { at: string; booking: MyBooking } | { at: string; massage: MassageBooking };
 
 export const Route = createFileRoute("/")({
   head: ({ match }) => {
@@ -217,20 +223,31 @@ function HomePage() {
   const bookingStudioName = (id: string) =>
     labelBookings || (homeStudioId && id !== homeStudioId) ? nameOf(id) : null;
 
+  // Массаж — рядом с тренировками (решение владельца 2026-12-28). Не загрузился
+  // — тренировки показываем как обычно.
+  const massageQuery = useQuery(myMassageQuery(IS_PACKAGES ? userId : null));
+  const massages = useMemo(
+    () =>
+      (massageQuery.data?.bookings ?? []).filter((m) => new Date(m.endsAt).getTime() > Date.now()),
+    [massageQuery.data],
+  );
+  const [openMassage, setOpenMassage] = useState<MassageBooking | null>(null);
+
   const groupedBookings = useMemo(() => {
     if (!myBookings) return null;
-    const groups = new Map<number, MyBooking[]>();
-    for (const b of myBookings) {
-      if (!b.entry) continue;
-      const key = startOfDay(new Date(b.entry.starts_at)).getTime();
-      const arr = groups.get(key) ?? [];
-      arr.push(b);
-      groups.set(key, arr);
+    const all: HomeItem[] = [
+      ...myBookings.flatMap((b) => (b.entry ? [{ at: b.entry.starts_at, booking: b }] : [])),
+      ...massages.map((m) => ({ at: m.startsAt, massage: m })),
+    ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+    const groups = new Map<number, HomeItem[]>();
+    for (const item of all) {
+      const key = startOfDay(new Date(item.at)).getTime();
+      groups.set(key, [...(groups.get(key) ?? []), item]);
     }
     return Array.from(groups.entries())
       .sort((a, b) => a[0] - b[0])
       .map(([ts, items]) => ({ ts, items }));
-  }, [myBookings]);
+  }, [myBookings, massages]);
 
   async function cancelBooking(entryId: string) {
     if (pendingId) return;
@@ -515,7 +532,7 @@ function HomePage() {
           {IS_PACKAGES && <AdminHome />}
           {/* Записи на массаж и выплаты — только массажисту (2026-12-28). */}
           {IS_PACKAGES && <MasseurHome />}
-          {/* Тренировки */}
+          {/* Записи: тренировки и массаж */}
           <section
             className={`bg-background rounded-b-[14px] pb-5 ${isTrainer ? "rounded-t-[14px] pt-5" : ""}`}
           >
@@ -525,18 +542,22 @@ function HomePage() {
                 (решение владельца 2026-11-07). */}
             <OverduePaymentBanner className="px-4 mb-4" />
             <PushBanner className="px-4 mb-4" />
-            <h2 className="px-4 text-2xl font-semibold mb-3">{t("Тренировки")}</h2>
+            <h2 className="px-4 text-2xl font-semibold mb-3">
+              {IS_PACKAGES ? t("Записи") : t("Тренировки")}
+            </h2>
             {bookingsError ? (
               <Card className="mx-4 p-4 text-sm text-destructive">
                 {t("Не удалось загрузить ваши записи. Обновите страницу.")}
               </Card>
-            ) : myBookings === null ? (
+            ) : myBookings === null || (IS_PACKAGES && !!userId && massageQuery.isPending) ? (
               <CarouselSkeleton cards={2} className="h-24 w-56" />
-            ) : myBookings.length === 0 ? (
+            ) : groupedBookings!.length === 0 ? (
               <div className="mx-4 rounded-2xl border border-border bg-card p-5 flex flex-col items-center text-center gap-3">
                 <Ghost className="h-14 w-14 text-muted-foreground ghost-nudge" />
                 <div className="text-sm text-muted-foreground">
-                  {t("У вас нет запланированных тренировок")}
+                  {IS_PACKAGES
+                    ? t("У вас нет предстоящих записей")
+                    : t("У вас нет запланированных тренировок")}
                 </div>
                 <Button asChild>
                   <Link to="/schedule">{IS_PACKAGES ? t("Записаться") : t("Забронировать")}</Link>
@@ -551,7 +572,14 @@ function HomePage() {
                       <div className="text-xs font-semibold text-muted-foreground">
                         {dayHeading(d, t)}
                       </div>
-                      {group.items.map((b) => {
+                      {group.items.map((item) => {
+                        if ("massage" in item) {
+                          const m = item.massage;
+                          return (
+                            <MassageCard key={m.id} booking={m} onOpen={() => setOpenMassage(m)} />
+                          );
+                        }
+                        const b = item.booking;
                         const e = b.entry!;
                         if (IS_PACKAGES) {
                           const pe = e as unknown as PackEntry;
@@ -715,6 +743,10 @@ function HomePage() {
           if (openEntry) cancelBooking(openEntry.id);
         }}
       />
+
+      {IS_PACKAGES && (
+        <MassageBookingDrawer booking={openMassage} onClose={() => setOpenMassage(null)} />
+      )}
 
       <RescheduleOfferDialog
         open={rescheduleOpen}

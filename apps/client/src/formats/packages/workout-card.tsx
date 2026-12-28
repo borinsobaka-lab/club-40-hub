@@ -52,7 +52,7 @@ function useNow(stepMs = 30_000) {
  * «Вы записаны» и строкой ниже «Начинается через 2 ч 15 мин» (решения
  * владельца 2026-10-14); началось — только «Вы записаны».
  */
-function BookedLabel({ startsAt }: { startsAt: string }) {
+export function BookedLabel({ startsAt }: { startsAt: string }) {
   const t = useT();
   const now = useNow();
   const left = now == null ? null : startsIn(startsAt, now);

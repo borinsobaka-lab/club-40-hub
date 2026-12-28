@@ -10,13 +10,20 @@
  */
 import { plural } from "@/lib/payroll";
 
-export type TriggerGroup = "classes" | "memberships" | "payments" | "engagement" | "trainers";
+export type TriggerGroup =
+  | "classes"
+  | "memberships"
+  | "payments"
+  | "engagement"
+  | "massage"
+  | "trainers";
 
 export const TRIGGER_GROUPS: { key: TriggerGroup; title: string }[] = [
   { key: "classes", title: "Занятия" },
   { key: "memberships", title: "Абонементы" },
   { key: "payments", title: "Оплата" },
   { key: "engagement", title: "Вовлечение" },
+  { key: "massage", title: "Массаж" },
   { key: "trainers", title: "Тренерам" },
 ];
 
@@ -114,6 +121,95 @@ const TRAINER_TRIGGERS: TriggerDef[] = [
       "Сразу, когда тренера поставили заменяющим на будущее занятие, — ему. {replaced} — кого заменяет.",
     params: [],
     vars: { ...TRAINER_VARS, replaced: "кого заменяет" },
+  },
+];
+
+// Массаж (2026-12-28): клиенту и массажисту с приложением — о записи, откуда бы
+// её ни сделали: приложение, сайт записи, портал
+// (db/migrations/2026-12-28_zzzzzzzzz_massage_app_booking.sql).
+const MASSAGE_VARS: TriggerVars = {
+  ...NAME,
+  service: "услуга массажа",
+  when: "когда: «сегодня в 18:00», «завтра в 09:30», «17.10 в 18:00»",
+  date: "дата сеанса (ДД.ММ)",
+  time: "время начала",
+  master: "массажист",
+  ...CLUB,
+};
+const MASSEUR_VARS: TriggerVars = {
+  ...MASSAGE_VARS,
+  name: "имя массажиста",
+  client: "клиент из записи",
+};
+
+export const MASSAGE_TRIGGERS: TriggerDef[] = [
+  {
+    key: "massage_booked",
+    group: "massage",
+    name: "Клиент записан на массаж",
+    defaults: {},
+    describe: () =>
+      "Сразу после записи в приложении, на сайте или в портале — клиенту, если у него есть карточка в клубе и приложение. Приходит в любое время суток.",
+    params: [],
+    vars: MASSAGE_VARS,
+  },
+  {
+    key: "massage_moved",
+    group: "massage",
+    name: "Запись клиента перенесли",
+    defaults: {},
+    describe: () => "Сразу, когда у будущей записи сменили время, день или массажиста, — клиенту.",
+    params: [],
+    vars: MASSAGE_VARS,
+  },
+  {
+    key: "massage_cancelled",
+    group: "massage",
+    name: "Запись клиента отменена",
+    defaults: {},
+    describe: () =>
+      "Сразу после отмены будущей записи — клиенту. Если клиент отменил сам в приложении — не приходит.",
+    params: [],
+    vars: MASSAGE_VARS,
+  },
+  {
+    key: "massage_reminder",
+    group: "massage",
+    name: "Напоминание о массаже",
+    defaults: { hours: 3 },
+    describe: (p) =>
+      `За ${hoursText(p.hours ?? 3)} до начала — клиенту. Если это время выпадает на ночь (22:00–09:00) — в 09:00 или накануне в 21:00. Записавшимся позже не приходит.`,
+    params: [{ key: "hours", label: "За сколько часов до начала", min: 1, max: 48 }],
+    vars: MASSAGE_VARS,
+  },
+  {
+    key: "masseur_booked",
+    group: "massage",
+    name: "Массажисту: новая запись",
+    defaults: {},
+    describe: () =>
+      "Сразу после новой записи к массажисту — этому массажисту, если он указан в карточке клиента на вкладке «Приложение». Приходит в любое время суток.",
+    params: [],
+    vars: MASSEUR_VARS,
+  },
+  {
+    key: "masseur_moved",
+    group: "massage",
+    name: "Массажисту: запись перенесена",
+    defaults: {},
+    describe: () => "Сразу, когда у будущей записи сменили время или день, — её массажисту.",
+    params: [],
+    vars: MASSEUR_VARS,
+  },
+  {
+    key: "masseur_cancelled",
+    group: "massage",
+    name: "Массажисту: запись отменена",
+    defaults: {},
+    describe: () =>
+      "Сразу после отмены будущей записи или передачи её другому массажисту — прежнему массажисту.",
+    params: [],
+    vars: MASSEUR_VARS,
   },
 ];
 
@@ -321,6 +417,7 @@ export const PUSH_TRIGGERS: TriggerDef[] = [
     params: [SEND_HOUR],
     vars: { ...NAME, ...CLUB },
   },
+  ...MASSAGE_TRIGGERS,
   ...TRAINER_TRIGGERS,
 ];
 

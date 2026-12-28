@@ -1607,6 +1607,17 @@ AUTH_SETUP.md.
   `trainers` и без модерации — в отзывы карточки (+ `rating`); массажист читает
   свои («massage own»). Актуальные определения `trainers_rating_calc`,
   `client_trainer_comments_published`, `client_trainer_comment_counts` — здесь.
+  Запись на массаж в приложении и пуши (решение владельца 2026-12-28):
+  `db/migrations/2026-12-28_zzzzzzzzz_massage_app_booking.sql` — RPC клиента
+  клуба, только о себе: `massage_app_catalog`, `massage_app_slots` (свободное
+  время — по тем же правилам, что `massage_slot_problem`), `massage_app_my`,
+  `massage_app_book` (в том числе подарочный; до 5 предстоящих),
+  `massage_app_cancel`. Триггеры `push_triggers` (packages, включены):
+  `massage_booked` / `_moved` / `_cancelled` / `_reminder` — клиенту,
+  `masseur_booked` / `_moved` / `_cancelled` — массажисту по `app_masseur_links`;
+  события ловит `massage_bookings_push_aiu` (запись откуда угодно: сайт, портал,
+  приложение), напоминание — `massage_push_reminders` (service_role, раз в
+  минуту).
   **Аудиоаналитика** (решение владельца 2026-12-28; устройство, что дальше —
   AUDIO_ANALYTICS.md): `db/migrations/2026-12-28_zzzz_audio_analytics.sql` —
   таблицы `audio_*` закрыты всем, кроме роли `audio_worker` (сервис
