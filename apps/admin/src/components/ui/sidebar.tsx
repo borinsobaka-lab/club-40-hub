@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, X } from "lucide-react";
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -14,10 +14,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 // Ширина панели вместе с рейкой разделов слева (styles.css): на широком экране
-// рейка свёрнута в полоску --rail-strip, в шторке на телефоне — целиком
-// (--rail-width). Само меню — 12rem, в шторке — 16rem.
+// рейка свёрнута в полоску --rail-strip, само меню — 12rem. На телефоне меню —
+// шторка снизу во всю ширину (MobileSidebar).
 const SIDEBAR_WIDTH = "calc(var(--rail-strip) + 12rem)";
-const SIDEBAR_WIDTH_MOBILE = "calc(var(--rail-width) + 16rem)";
 const SIDEBAR_WIDTH_ICON = "3rem";
 
 type SidebarContextProps = {
@@ -135,56 +134,200 @@ const SidebarProvider = React.forwardRef<
 );
 SidebarProvider.displayName = "SidebarProvider";
 
-/** Смахивание в сторону края, от которого шторка выехала, закрывает её. */
-const SWIPE_CLOSE_PX = 48;
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Шторка меню на телефоне. Не Radix Dialog: тот при каждом открытии заново
- * монтировал всё меню (рейка, пункты, иконки), блокировал прокрутку страницы
- * (пересчёт стилей всего документа) и выезжал полсекунды под размытой
- * подложкой — на телефоне меню открывалось с заметной задержкой. Здесь меню
- * смонтировано всегда, а открытие — только сдвиг готового слоя (translate,
- * 200 мс): анимацию ведёт композитор, она не ждёт, пока под шторкой
- * рисуется новая страница. Закрытая шторка — visibility: hidden и inert:
- * не в фокусе и не читается скринридером. Прокрутку страницы блокировать
- * нечем и незачем: каркас — h-dvh без прокрутки документа, подложка
- * перекрывает рабочую область.
+ * Меню на телефоне — шторка снизу (решение владельца 2026-12-28, перенос из
+ * портала LadyFitPro вместо боковой). Открывают его круглая «Меню» и повторное
+ * нажатие на раздел в нижней панели (components/mobile-nav.tsx); закрывают —
+ * фон, Escape, «Закрыть» и смахивание вниз.
+ *
+ * Не Radix Sheet: тот при каждом открытии строил бы всё меню заново. Здесь
+ * меню строится один раз — в простое после загрузки или при первом открытии —
+ * и дальше только сдвигается (translate идёт мимо основного потока);
+ * закрытая — `inert` и невидима. Окна и списки Radix внутри шторки — в
+ * порталах поверх неё.
  */
-function MobileDrawer({
+function MobileSidebar({
   open,
   onOpenChange,
-  side,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  side: "left" | "right";
   children: React.ReactNode;
 }) {
   const panelRef = React.useRef<HTMLDivElement>(null);
-  const touchStart = React.useRef<{ x: number; y: number } | null>(null);
+  const [built, setBuilt] = React.useState(false);
+  // Смахивание вниз: насколько шторку утянули пальцем (null — не тянут).
+  const [drag, setDrag] = React.useState<number | null>(null);
+  const dragStart = React.useRef<{ y: number; t: number } | null>(null);
+  // Открыли раньше, чем дошла очередь в простое, — строим сразу и насовсем.
+  if (open && !built) setBuilt(true);
 
-  // Фокус — в шторку при открытии и обратно на кнопку меню при закрытии.
+  React.useEffect(() => {
+    type IdleWindow = Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const w = window as IdleWindow;
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => setBuilt(true), { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(() => setBuilt(true), 300);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  // Открыли — фокус в шторку, закрыли — назад, откуда пришли (если тот
+  // элемент ещё на странице: после перехода шапка уже другая). Клавиши
+  // слушаем на документе: после закрытия окна поверх шторки (подтверждение
+  // выхода) фокус может остаться вне её.
   React.useEffect(() => {
     if (!open) return;
+    const panel = panelRef.current;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    panelRef.current?.focus({ preventScroll: true });
-    return () => {
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    panel?.focus({ preventScroll: true });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!panel) return;
+      // Escape сначала закрывает открытое поверх меню или окно (Radix
+      // помечает событие обработанным), и только потом — саму шторку.
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        onOpenChange(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const active = document.activeElement;
+      // Фокус в окне или меню поверх шторки — там свой порядок обхода.
+      if (active && active !== document.body && !panel.contains(active)) return;
+      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (el) => el.offsetParent !== null,
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const inside = !!active && panel.contains(active) && active !== panel;
+      if (!inside || active === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
     };
-  }, [open]);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      const active = document.activeElement;
+      // Закрытая шторка фокус уже отдала (inert) — он на body.
+      if (
+        previous?.isConnected &&
+        (!active || active === document.body || panel?.contains(active))
+      ) {
+        previous.focus({ preventScroll: true });
+      }
+    };
+  }, [open, onOpenChange]);
+
+  // Смахивание вниз по самому меню. Шторку тянет палец, только если
+  // список под пальцем уже в самом верху и движение — вниз; иначе это
+  // обычная прокрутка. Слушатели — свои, не React: touchmove должен быть
+  // не passive, чтобы, пока тянем шторку, страница не прокручивалась.
+  React.useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || !open) return;
+    let start: { x: number; y: number; t: number } | null = null;
+    let pulling = false;
+    let offset = 0;
+    const atTop = (target: EventTarget | null) => {
+      for (let el = target as HTMLElement | null; el && el !== panel; el = el.parentElement) {
+        if (el.scrollHeight > el.clientHeight + 1) {
+          const oy = getComputedStyle(el).overflowY;
+          if ((oy === "auto" || oy === "scroll") && el.scrollTop > 0) return false;
+        }
+      }
+      return true;
+    };
+    const onStart = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      // «Ручку» ведут свои обработчики; два пальца — не смахивание.
+      start = null;
+      if (e.touches.length !== 1 || !touch || !atTop(e.target)) return;
+      if ((e.target as HTMLElement).closest("[data-sheet-handle]")) return;
+      start = { x: touch.clientX, y: touch.clientY, t: e.timeStamp };
+      pulling = false;
+    };
+    const onMove = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      if (!start || !touch) return;
+      const dy = touch.clientY - start.y;
+      const dx = touch.clientX - start.x;
+      if (!pulling) {
+        // Решаем по первым пикселям: вверх или вбок — это не смахивание.
+        if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+        if (dy <= 0 || Math.abs(dx) > dy) {
+          start = null;
+          return;
+        }
+        pulling = true;
+        offset = dy;
+      }
+      e.preventDefault();
+      setDrag(Math.max(0, dy - offset));
+    };
+    const onEnd = (e: TouchEvent) => {
+      const begin = start;
+      const wasPulling = pulling;
+      start = null;
+      pulling = false;
+      if (!begin || !wasPulling) return;
+      setDrag(null);
+      const touch = e.changedTouches[0];
+      const dy = (touch?.clientY ?? begin.y) - begin.y - offset;
+      const speed = dy / Math.max(1, e.timeStamp - begin.t);
+      const height = panel.offsetHeight || 400;
+      if (dy > height / 3 || (dy > 30 && speed > 0.5)) onOpenChange(false);
+    };
+    panel.addEventListener("touchstart", onStart, { passive: true });
+    panel.addEventListener("touchmove", onMove, { passive: false });
+    panel.addEventListener("touchend", onEnd);
+    panel.addEventListener("touchcancel", onEnd);
+    return () => {
+      panel.removeEventListener("touchstart", onStart);
+      panel.removeEventListener("touchmove", onMove);
+      panel.removeEventListener("touchend", onEnd);
+      panel.removeEventListener("touchcancel", onEnd);
+    };
+  }, [open, onOpenChange]);
+
+  // Тянут за «ручку» вверху: ниже трети высоты или резко вниз — закрыть.
+  const onHandleDown = (e: React.PointerEvent) => {
+    dragStart.current = { y: e.clientY, t: e.timeStamp };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onHandleMove = (e: React.PointerEvent) => {
+    if (!dragStart.current) return;
+    setDrag(Math.max(0, e.clientY - dragStart.current.y));
+  };
+  const onHandleUp = (e: React.PointerEvent) => {
+    const start = dragStart.current;
+    dragStart.current = null;
+    setDrag(null);
+    if (!start) return;
+    const dy = e.clientY - start.y;
+    const speed = dy / Math.max(1, e.timeStamp - start.t);
+    const height = panelRef.current?.offsetHeight ?? 400;
+    if (dy > height / 3 || (dy > 30 && speed > 0.5)) onOpenChange(false);
+  };
 
   return (
     <>
       <div
-        aria-hidden="true"
-        onClick={() => onOpenChange(false)}
+        aria-hidden
         className={cn(
-          "fixed inset-0 z-50 bg-black/40 duration-200 ease-out",
-          open
-            ? "visible opacity-100 transition-opacity"
-            : "invisible opacity-0 transition-[opacity,visibility]",
+          "fixed inset-0 z-50 bg-black/40 transition-opacity ease-out motion-reduce:transition-none",
+          open ? "opacity-100 duration-200" : "pointer-events-none opacity-0 duration-150",
         )}
+        onClick={() => onOpenChange(false)}
       />
       <div
         ref={panelRef}
@@ -196,41 +339,40 @@ function MobileDrawer({
         data-sidebar="sidebar"
         data-mobile="true"
         data-state={open ? "open" : "closed"}
-        style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE } as React.CSSProperties}
         className={cn(
-          "fixed inset-y-0 z-50 flex h-full w-(--sidebar-width) max-w-full flex-col bg-sidebar text-sidebar-foreground shadow-lg outline-none duration-200 ease-out will-change-transform",
-          // visibility в переход — только при закрытии (скрыть после сдвига):
-          // при открытии шторка видима сразу, иначе в первый кадр она ещё
-          // hidden и фокус в неё не встаёт.
-          open ? "transition-[translate]" : "transition-[translate,visibility]",
-          side === "left" ? "left-0" : "right-0",
-          open
-            ? "visible translate-x-0"
-            : side === "left"
-              ? "invisible -translate-x-full"
-              : "invisible translate-x-full",
+          "fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh*0.88)] flex-col overflow-hidden overscroll-contain rounded-t-2xl bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground shadow-lg outline-none",
+          "ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none",
+          // Закрытая скрыта (visibility) — но только когда уехала: у закрытия
+          // visibility в переходе. У открытия её там нет: в первый миг
+          // перехода элемент ещё «невидим», и фокус в шторку не вставал.
+          drag !== null
+            ? "visible transition-none"
+            : open
+              ? "visible translate-y-0 transition-[translate] duration-200"
+              : "invisible translate-y-full transition-[translate,visibility] duration-150",
         )}
-        onKeyDown={(event) => {
-          // Escape, уже обработанный списком или окном внутри меню (выбор
-          // клуба, подтверждение выхода), шторку не закрывает.
-          if (event.key === "Escape" && !event.defaultPrevented) onOpenChange(false);
-        }}
-        onTouchStart={(event) => {
-          const touch = event.touches[0];
-          touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
-        }}
-        onTouchEnd={(event) => {
-          const start = touchStart.current;
-          const touch = event.changedTouches[0];
-          touchStart.current = null;
-          if (!start || !touch) return;
-          const dx = touch.clientX - start.x;
-          const dy = touch.clientY - start.y;
-          const away = side === "left" ? -dx : dx;
-          if (away > SWIPE_CLOSE_PX && away > Math.abs(dy) * 1.5) onOpenChange(false);
-        }}
+        style={drag !== null ? { translate: `0 ${drag}px` } : undefined}
       >
-        {children}
+        {/* «Ручка»: за неё шторку смахивают вниз; справа — «Закрыть». */}
+        <div
+          data-sheet-handle
+          className="relative flex h-6 shrink-0 touch-none items-center justify-center"
+          onPointerDown={onHandleDown}
+          onPointerMove={onHandleMove}
+          onPointerUp={onHandleUp}
+          onPointerCancel={onHandleUp}
+        >
+          <span aria-hidden className="h-1 w-10 rounded-full bg-white/25" />
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpenChange(false)}
+          className="absolute top-2 right-2 z-10 inline-flex size-9 items-center justify-center rounded-full text-white/70 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40"
+        >
+          <X className="size-5" />
+          <span className="sr-only">Закрыть</span>
+        </button>
+        <div className="flex min-h-0 flex-1 flex-col">{built && children}</div>
       </div>
     </>
   );
@@ -280,9 +422,9 @@ const Sidebar = React.forwardRef<
 
     if (isMobile) {
       return (
-        <MobileDrawer open={openMobile} onOpenChange={setOpenMobile} side={side}>
+        <MobileSidebar open={openMobile} onOpenChange={setOpenMobile}>
           {children}
-        </MobileDrawer>
+        </MobileSidebar>
       );
     }
 

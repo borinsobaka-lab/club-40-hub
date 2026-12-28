@@ -11,6 +11,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { EdgeWinter } from "@/components/edge-winter";
 import { edgeGutter } from "@/lib/winter-season";
 import { AppSidebar } from "@/components/app-sidebar";
+import { MobileTabBar } from "@/components/mobile-nav";
 import { AdminShell } from "@/components/admin-shell";
 import { StudioBranding } from "@/components/studio-branding";
 import { AppShellSkeleton, RoutePendingSkeleton } from "@/components/skeletons";
@@ -113,8 +114,9 @@ function AuthenticatedLayout() {
       {/*
         С md фон каркаса — цвет меню, а рабочая область лежит поверх него
         скруглённой панелью с тонкой тёмной рамкой сверху, справа и снизу:
-        рамка продолжает меню. Слева отступа нет — там само меню. До md меню
-        в шторке, рамка только съела бы ширину телефона — панель во весь экран.
+        рамка продолжает меню. Слева отступа нет — там само меню. До md
+        разделы — в нижней панели (MobileTabBar), рамка только съела бы ширину
+        телефона — панель во весь экран.
       */}
       {/*
         В новогодний сезон справа отступ шире — там еловые ветки и снег
@@ -126,8 +128,9 @@ function AuthenticatedLayout() {
         style={{ "--edge-gutter": gutter } as CSSProperties}
       >
         <AppSidebar />
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas md:rounded-xl">
+        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas md:rounded-xl">
           <AccessGate />
+          <MobileTabBar />
         </div>
         <EdgeWinter />
       </div>

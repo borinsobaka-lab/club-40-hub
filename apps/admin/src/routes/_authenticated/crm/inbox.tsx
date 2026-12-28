@@ -31,6 +31,7 @@ import {
 } from "@/lib/crm/data";
 import { accountLabel, replyBlock, shortTime } from "@/lib/crm/logic";
 import type { CrmConversation } from "@/lib/crm/types";
+import { useHideBottomNav } from "@/lib/bottom-nav-store";
 import { cn } from "@/lib/utils";
 
 type Search = { c?: string };
@@ -69,6 +70,8 @@ function CrmInboxPage() {
   const selected = conversations?.find((c) => c.id === selectedId) ?? null;
   const account = selected ? accountMap.get(selected.account_id) : undefined;
   const now = new Date();
+  // Открыт диалог — низ экрана телефона отдан полю ответа.
+  useHideBottomNav(!!selectedId);
 
   const select = (id: string | undefined) => void navigate({ search: { c: id }, replace: true });
 

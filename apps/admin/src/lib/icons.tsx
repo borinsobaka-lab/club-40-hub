@@ -99,6 +99,7 @@ import {
   LoaderCircle as Loader2Art,
   Lock as LockArt,
   LogIn as LogInArt,
+  Logout01Icon as LogOutArt,
   Mail as MailArt,
   MapPin as MapPinArt,
   ArrowExpandIcon as MaximizeArt,
@@ -253,6 +254,7 @@ export const ListOrdered = icon(ListOrderedArt, "ListOrdered");
 export const Loader2 = icon(Loader2Art, "Loader2");
 export const Lock = icon(LockArt, "Lock");
 export const LogIn = icon(LogInArt, "LogIn");
+export const LogOut = icon(LogOutArt, "LogOut");
 export const Mail = icon(MailArt, "Mail");
 export const MapPin = icon(MapPinArt, "MapPin");
 export const Maximize = icon(MaximizeArt, "Maximize");

@@ -709,7 +709,9 @@ function SelectedShell({
     );
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">{children}</SheetContent>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-md">
+        {children}
+      </SheetContent>
     </Sheet>
   );
 }
