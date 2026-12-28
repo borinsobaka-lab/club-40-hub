@@ -151,7 +151,7 @@ impl Uploader {
         }
     }
 
-    pub fn stop(mut self) {
+    pub fn stop(&mut self) {
         self.stop_flag.store(true, Ordering::SeqCst);
         if let Some(t) = self.thread.take() {
             let _ = t.join();

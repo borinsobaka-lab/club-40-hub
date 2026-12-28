@@ -65,6 +65,9 @@ struct Shared {
     /// Peak input amplitude, scaled to 0..1000. Stays at 0 when the OS denies
     /// microphone access — the UI surfaces that instead of recording silence.
     level: AtomicU32,
+    /// Самый громкий отсчёт с прошлого вопроса волны, 0..1000. Отдельно от
+    /// level: тот затухает медленно, и волна по нему не успевала бы за речью.
+    peak: AtomicU32,
     /// Is a capture stream open right now? False while reconnecting.
     connected: AtomicBool,
     /// How many times the stream had to be reopened during this session.
@@ -78,6 +81,7 @@ impl Shared {
             stop: AtomicBool::new(false),
             pause: AtomicBool::new(false),
             level: AtomicU32::new(0),
+            peak: AtomicU32::new(0),
             connected: AtomicBool::new(false),
             reconnects: AtomicU32::new(0),
             device_name: Mutex::new(String::new()),
@@ -104,6 +108,11 @@ impl RecorderHandle {
     /// Current input level, 0.0..1.0.
     pub fn input_level(&self) -> f32 {
         self.shared.level.load(Ordering::Relaxed) as f32 / 1000.0
+    }
+
+    /// Громкость с прошлого вызова — для волны на экране.
+    pub fn take_peak(&self) -> f32 {
+        self.shared.peak.swap(0, Ordering::Relaxed) as f32 / 1000.0
     }
 
     pub fn device_name(&self) -> String {
@@ -164,6 +173,11 @@ pub struct MonitorHandle {
 impl MonitorHandle {
     pub fn input_level(&self) -> f32 {
         self.shared.level.load(Ordering::Relaxed) as f32 / 1000.0
+    }
+
+    /// Громкость с прошлого вызова — для волны на экране.
+    pub fn take_peak(&self) -> f32 {
+        self.shared.peak.swap(0, Ordering::Relaxed) as f32 / 1000.0
     }
 
     pub fn device_name(&self) -> String {
@@ -374,7 +388,7 @@ fn open_stream(
         if shared.pause.load(Ordering::SeqCst) {
             return;
         }
-        store_level(&shared.level, floats.iter().copied());
+        store_level(&shared.level, &shared.peak, floats.iter().copied());
         if let Some(tx) = &tx {
             let _ = tx.try_send(AudioBlock {
                 rate,
@@ -419,8 +433,9 @@ fn open_stream(
 
 /// Peak level with slow decay, so a value polled once per second still
 /// reflects the loudest sound of the last couple of seconds (VU-meter feel).
-fn store_level(slot: &AtomicU32, samples: impl Iterator<Item = f32>) {
+fn store_level(slot: &AtomicU32, loudest: &AtomicU32, samples: impl Iterator<Item = f32>) {
     let peak = samples.fold(0.0f32, |acc, s| acc.max(s.abs())).min(1.0);
+    loudest.fetch_max((peak * 1000.0) as u32, Ordering::Relaxed);
     let previous = slot.load(Ordering::Relaxed) as f32 / 1000.0;
     let smoothed = peak.max(previous * 0.99);
     slot.store((smoothed * 1000.0) as u32, Ordering::Relaxed);
