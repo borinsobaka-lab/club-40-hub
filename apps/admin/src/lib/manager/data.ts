@@ -1,4 +1,4 @@
-import { queryOptions, useQuery, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import { overdueDebt, type ControlPayment } from "@/lib/dashboard-control";
@@ -17,7 +17,7 @@ import {
 } from "@/lib/manager/logic";
 import { unwrap } from "@/lib/query";
 
-/** Загрузка и правка «Руководителя клуба» (правила — lib/manager/logic.ts). */
+/** Загрузка и правка раздела «Настя» (правила — lib/manager/logic.ts). */
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
@@ -57,6 +57,8 @@ export const managerGoalsQuery = (from: string, count: number) =>
         bonus: Number(r.bonus),
         input_value: num(r.input_value),
         manual_value: num(r.manual_value),
+        prev_input: num(r.prev_input),
+        prev_value: num(r.prev_value),
         closed_value: num(r.closed_value),
       }));
     },
@@ -115,31 +117,67 @@ async function loadOverdue(studioIds: string[], before: string) {
 }
 
 /**
- * Факты целей месяца: по клубу цели или по всем клубам сотрудника. До начала
- * месяца и у закрытого ничего не грузим.
+ * Просрочка на последний день прошедшего месяца: срок до `next` (первого
+ * числа следующего) и к этому дню не внесено — в том числе внесённое позже.
+ */
+async function loadOverdueAt(studioIds: string[], next: string) {
+  let sum = 0;
+  for (let lo = 0; ; lo += 1000) {
+    const rows = await unwrap<{ amount: number | string }[]>(
+      supabase
+        .from("sale_installments")
+        .select("id, amount, sales!inner(studio_id)")
+        .in("sales.studio_id", studioIds)
+        .eq("refunded", false)
+        .lt("due_date", next)
+        .or(`paid.eq.false,paid_at.gte.${next}`)
+        .order("id")
+        .range(lo, lo + 999),
+    );
+    for (const r of rows) sum += Number(r.amount);
+    if (rows.length < 1000) return sum;
+  }
+}
+
+/** Что считать: цель (ключ), показатель, клуб и число, которого нет в портале. */
+export type FactRequest = {
+  id: string;
+  metric: string | null;
+  studio_id: string | null;
+  input_value: number | null;
+};
+
+/**
+ * Факты месяца: по клубу цели или по всем клубам сотрудника. Месяц, который
+ * не начался, не грузим.
  */
 export function useGoalFacts(
   month: string,
-  goals: ManagerGoal[] | undefined,
+  requests: FactRequest[],
   clubIds: string[],
   today: string,
   enabled: boolean,
 ) {
-  const auto = (goals ?? []).filter((g) => metricOf(g.metric));
+  const qc = useQueryClient();
+  const auto = requests.filter((g) => metricOf(g.metric));
   const scopes = [...new Set(auto.map((g) => g.studio_id ?? "all"))].sort();
   const query = useQuery({
     queryKey: ["dashboard", clubIds.join(","), "manager-facts", month, scopes.join(",")],
     queryFn: async () => {
       const { from, to } = monthRange(month);
-      const before = today <= to ? today : shiftMonth(month, 1);
       return Object.fromEntries(
         await Promise.all(
           scopes.map(async (scope) => {
             const ids = scope === "all" ? clubIds : [scope];
             const [history, entries, overdue] = await Promise.all([
-              loadSalesHistory(ids),
+              // Продажи за всё время одни на оба месяца — и общие с дашбордом.
+              qc.fetchQuery({
+                queryKey: ["dashboard", ids.join(","), "sales-history"],
+                queryFn: () => loadSalesHistory(ids),
+                staleTime: 60_000,
+              }),
               loadClassEntries(ids, from, to),
-              loadOverdue(ids, before),
+              today <= to ? loadOverdue(ids, today) : loadOverdueAt(ids, shiftMonth(month, 1)),
             ]);
             return [scope, { ...history, entries, overdue }] as const;
           }),

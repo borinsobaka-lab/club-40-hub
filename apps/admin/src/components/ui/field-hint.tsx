@@ -1,5 +1,5 @@
 import * as React from "react";
-import { HelpCircle } from "lucide-react";
+import { HelpCircle, Info } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -9,14 +9,19 @@ import { cn } from "@/lib/utils";
  * по нажатию. В формах — проп `tip` у FormField/SwitchRow, в таблицах — у
  * TableHead (тот же текст у поля и у колонки). Свой TooltipProvider — чтобы
  * работать и вне SidebarProvider.
+ * `kind="info"` — значок «i»: инструкция, где и как смотреть (цели «Насти»);
+ * стоит рядом с «?», который объясняет, что это.
  */
 export function FieldHint({
   children,
   className,
+  kind = "help",
 }: {
   children: React.ReactNode;
   className?: string;
+  kind?: "help" | "info";
 }) {
+  const Icon = kind === "info" ? Info : HelpCircle;
   const [open, setOpen] = React.useState(false);
   return (
     <TooltipProvider delayDuration={150}>
@@ -28,7 +33,7 @@ export function FieldHint({
             // «?» вместо поля и подсказка всплывает сама, а Tab между полями
             // спотыкается о каждый значок.
             tabIndex={-1}
-            aria-label="Подсказка"
+            aria-label={kind === "info" ? "Инструкция" : "Подсказка"}
             className={cn(
               "inline-flex shrink-0 rounded-full text-muted-foreground/50 transition-colors hover:text-muted-foreground",
               className,
@@ -41,10 +46,15 @@ export function FieldHint({
               setOpen(true);
             }}
           >
-            <HelpCircle className="size-3.5" />
+            <Icon className="size-3.5" />
           </button>
         </TooltipTrigger>
-        <TooltipContent className="max-w-72 text-left font-normal leading-snug">
+        <TooltipContent
+          className={cn(
+            "text-left font-normal leading-snug",
+            kind === "info" ? "max-w-80" : "max-w-72",
+          )}
+        >
           {children}
         </TooltipContent>
       </Tooltip>

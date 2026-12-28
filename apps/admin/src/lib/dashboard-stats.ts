@@ -70,7 +70,7 @@ export const DASHBOARD_TITLES = {
   classes: "Занятия",
   marketing: "Маркетинг",
   control: "Руководителю",
-  manager: "Руководитель клуба",
+  manager: "Настя",
 } as const;
 
 /** Подписи и подсказки плашки фильтров дашборда. */

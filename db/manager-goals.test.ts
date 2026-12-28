@@ -1,5 +1,6 @@
 /**
- * Тесты «Руководителя клуба» (db/migrations/2026-12-28_zzzzzzz_manager_goals.sql):
+ * Тесты раздела «Настя» — цели руководителя (db/migrations/
+ * 2026-12-28_zzzzzzz_manager_goals.sql и …_zzzzzzzzz_manager_prev_month.sql):
  * кто видит и правит цели, утверждённый месяц, закрытие и надбавка в зарплату,
  * копия месяца, журнал.
  *
@@ -148,7 +149,7 @@ describe.skipIf(!url)("руководитель клуба (база)", () => {
       expect(await failure(tx, () => tx`select manager_month_close(${month}, '{}')`)).toContain(
         "утверждает",
       );
-      await tx`update manager_goals set condition_met = true, input_value = 40 where id = ${down}`;
+      await tx`update manager_goals set condition_met = true, input_value = 40, prev_input = 30, prev_value = 9 where id = ${down}`;
       await tx`insert into manager_tasks (month, title) values (${month}, 'Ещё задача')`;
       await tx`update manager_tasks set status = 'done' where id = ${task}`;
       expect(
@@ -242,13 +243,15 @@ describe.skipIf(!url)("руководитель клуба (база)", () => {
     scenario(async (tx) => {
       const { lead, month, up, task } = await setup(tx);
       await as(tx, lead);
-      await tx`update manager_goals set manual_value = 3, manual_note = 'x' where id = ${up}`;
+      await tx`update manager_goals set manual_value = 3, manual_note = 'x', instruction = 'Где смотреть', prev_value = 7 where id = ${up}`;
       await tx`insert into manager_tasks (month, title, status) values (${month}, 'Готовая', 'done')`;
       await tx`select manager_month_copy(${month}, '2026-02-01')`;
       const goals =
-        await tx`select title, manual_value, target from manager_goals where month = '2026-02-01' order by sort_order`;
+        await tx`select title, manual_value, prev_value, instruction, target from manager_goals where month = '2026-02-01' order by sort_order`;
       expect(goals.length).toBe(2);
       expect(goals[0].manual_value).toBeNull();
+      expect(goals[0].prev_value).toBeNull();
+      expect(goals[0].instruction).toBe("Где смотреть");
       const tasks =
         await tx`select title, due_on::text as due, goal_id from manager_tasks where month = '2026-02-01'`;
       expect(tasks.length).toBe(1);
