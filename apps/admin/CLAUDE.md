@@ -428,7 +428,7 @@ CLAUDE.md, настройка — AGENT_TASKS.md, Задача 17.
     массажисты, услуги, отзывы, настройки; 2026-12-28, отдельный от клубов
     бизнес; устройство — MASSAGE.md): пункты — `MASSAGE_ITEMS` в
     `lib/nav-sections.ts`, права `massage.view` / `massage.manage` / `massage.own`
-    (массажисту — «Записи» и «Расписание» только со своими сеансами,
+    (массажисту — «Записи», «Расписание» и «Отзывы» только со своими,
     `useMassageOwn`), код —
     `lib/massage/`, `components/massage/`; пишет только RPC через
     `lib/massage/data.ts` — после записи он зовёт Worker, чтобы ушли письма.
