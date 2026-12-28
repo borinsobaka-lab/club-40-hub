@@ -97,6 +97,8 @@ await db.unsafe(
   [about("a", 4), about("b", 4), about("m", 3), JSON.stringify(Array.from({ length: 9 }, (_, i) => ({ path: `about/ig${i + 1}.webp`, url: "https://www.instagram.com/" })))],
 );
 
+// Теги рабочего дня — свои, с постоянными id.
+await db.unsafe("delete from workday_tags");
 const world = simulate(put);
 extras(put, world);
 await flush();

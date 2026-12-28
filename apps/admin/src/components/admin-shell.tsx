@@ -150,7 +150,10 @@ export function AdminShell({
             >
               {kbDarkTheme ? <Sun /> : <Moon />}
             </Button>
-            {refreshButton}
+            <div className="flex items-center gap-2">
+              <WorkdayButton compact />
+              {refreshButton}
+            </div>
           </div>
         </header>
       ) : (
@@ -168,7 +171,7 @@ export function AdminShell({
         2026-10-26: поиск «скакал» при переходе между разделами). С lg до xl
         места на равные колонки нет — заголовок берёт ширину по тексту.
         Узкий экран (до lg): первая строка — заголовок, «Обновить»,
-        «Рабочий день», Kate; поиск — второй строкой на всю ширину, а выбор
+        «Рабочий день» (до md он в нижней панели — MobileTabBar), Kate; поиск — второй строкой на всю ширину, а выбор
         клуба — в низ меню (AppSidebar).
         Действия страницы в шапку больше не ставим — они плавают в правом
         нижнем углу (FloatingActions).
@@ -212,6 +215,7 @@ export function AdminShell({
               </div>
             )}
 
+            {network && <WorkdayButton />}
             <div
               className={cn(
                 "flex shrink-0 items-center justify-end gap-2 lg:flex-1 lg:basis-0 xl:col-start-3",

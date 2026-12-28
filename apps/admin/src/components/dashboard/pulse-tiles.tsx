@@ -33,9 +33,11 @@ export function PulseSection({
   title,
   tip,
   note,
+  grid,
   children,
 }: {
   title: string;
+  grid: keyof typeof PULSE_GRID;
   tip: string;
   /** Справа от заголовка: «1–16 декабря», «сейчас». */
   note?: ReactNode;
@@ -50,7 +52,7 @@ export function PulseSection({
         </h2>
         {note && <span className="text-xs text-muted-foreground">{note}</span>}
       </div>
-      <div className={cn("grid grid-cols-2 gap-2 sm:gap-3", PULSE_GRID)}>{children}</div>
+      <div className={cn("grid grid-cols-2 gap-2 sm:gap-3", PULSE_GRID[grid])}>{children}</div>
     </section>
   );
 }

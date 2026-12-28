@@ -5,6 +5,7 @@ import {
   formatTimeRange,
   groupWorkday,
   isOverdue,
+  isSoon,
   moveId,
   tbilisiNow,
   timeInputValue,
@@ -30,6 +31,9 @@ const item = (
   start_time: null,
   due_time,
   sort_order,
+  tag_ids: [],
+  requires_result: false,
+  result_hint: null,
 });
 
 describe("рабочий день", () => {
@@ -62,6 +66,16 @@ describe("рабочий день", () => {
     expect(isOverdue(item("b", "x", null), false, 1439)).toBe(false);
   });
 
+  test("скоро — до срока меньше 15 минут", () => {
+    const i = item("a", "x", "10:00:00");
+    expect(isSoon(i, false, 585)).toBe(false);
+    expect(isSoon(i, false, 586)).toBe(true);
+    expect(isSoon(i, false, 600)).toBe(true);
+    expect(isSoon(i, false, 601)).toBe(false);
+    expect(isSoon(i, true, 590)).toBe(false);
+    expect(isSoon(item("b", "x", null), false, 590)).toBe(false);
+  });
+
   test("блоки по порядку, итог дня", () => {
     const groups = groupWorkday(
       {
@@ -81,6 +95,7 @@ describe("рабочий день", () => {
             checked_by: "u",
             checked_by_name: "Анна",
             checked_at: "",
+            result: null,
           },
         ],
       },
@@ -91,7 +106,7 @@ describe("рабочий день", () => {
       ["music", true, false],
       ["light", false, true],
     ]);
-    expect(workdaySummary(groups)).toEqual({ done: 1, total: 3, overdue: 1 });
+    expect(workdaySummary(groups)).toEqual({ done: 1, total: 3, overdue: 1, soon: 0 });
   });
 
   test("сдвиг в порядке", () => {
@@ -103,7 +118,7 @@ describe("рабочий день", () => {
   test("ошибки базы", () => {
     expect(
       workdayErrorText('new row violates row-level security policy for table "workday_items"'),
-    ).toContain("владелец клуба");
+    ).toContain("Нет прав");
     expect(workdayErrorText("workday_not_today")).toContain("сегодняшний");
     expect(workdayErrorText("что-то ещё")).toBe("что-то ещё");
   });
@@ -112,8 +127,8 @@ describe("рабочий день", () => {
     expect(formatTimeRange({ start_time: "09:00:00", due_time: "10:30:00" })).toBe("9:00–10:30");
     expect(formatTimeRange({ start_time: null, due_time: "10:00:00" })).toBe("до 10:00");
     expect(formatTimeRange({ start_time: null, due_time: null })).toBe("");
-    expect(timeRangeProblem("", "")).toBeNull();
-    expect(timeRangeProblem("", "10:00")).toBeNull();
+    expect(timeRangeProblem("", "")).toBe("Укажите, со скольки делать");
+    expect(timeRangeProblem("", "10:00")).toBe("Укажите, со скольки делать");
     expect(timeRangeProblem("09:00", "10:00")).toBeNull();
     expect(timeRangeProblem("10:00", "10:00")).toBeNull();
     expect(timeRangeProblem("09:00", "")).toBe("Укажите, до скольки сделать");

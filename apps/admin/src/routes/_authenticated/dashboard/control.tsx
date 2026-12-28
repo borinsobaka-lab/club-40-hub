@@ -9,6 +9,7 @@ import { CommentsButton } from "@/components/client-comments";
 import { ChartPanel } from "@/components/dashboard/chart-panel";
 import { DashboardShell, type DashboardView } from "@/components/dashboard/dashboard-shell";
 import { PulseDelta, PulseSection, PulseTile } from "@/components/dashboard/pulse-tiles";
+import { WorkdayTeam } from "@/components/dashboard/workday-team";
 import { useSalesHistory } from "@/components/dashboard/queries";
 import {
   DashboardControlPageSkeleton,
@@ -57,8 +58,6 @@ import {
   renewalWindow,
   soldMemberships,
   trialWindow,
-  workdayByClub,
-  workdayTotal,
   type DayRange,
   type PulseKey,
   type PulseTone,
@@ -66,7 +65,7 @@ import {
 import { DASHBOARD_TITLES } from "@/lib/dashboard-stats";
 import { formatDate, formatMoney, formatNumber, todayISO } from "@/lib/format";
 import { REQUESTS_URL } from "@/lib/nav-sections";
-import { tbilisiNow, type WorkdayData } from "@/lib/workday/logic";
+import { tbilisiNow } from "@/lib/workday/logic";
 import { plural } from "@/lib/payroll";
 import { copyText } from "@/lib/scripts/logic";
 import { cn } from "@/lib/utils";
@@ -79,7 +78,8 @@ export const Route = createFileRoute("/_authenticated/dashboard/control")({
 
 /**
  * «Руководителю» (решение владельца 2026-11-10; первая страница дашборда и
- * все клубы по умолчанию — 2026-12-16). Сверху — сводка за секунду
+ * все клубы по умолчанию — 2026-12-16). Первым — «Администраторы»: рабочий
+ * день клубов и анализ (WorkdayTeam, 2026-12-28, только руководству), ниже — сводка за секунду
  * (lib/dashboard-pulse.ts): «Бизнес» с начала месяца и «Работа
  * администраторов» сейчас. Ниже — абонементы, по клиентам которых давно не
  * писали комментарий, — просрочен платёж, заканчивается срок, мало
@@ -254,6 +254,7 @@ function ControlBody(view: DashboardView) {
 
   return (
     <>
+      <WorkdayTeam clubs={view.clubs} />
       <Pulse view={view} control={summary} controlFailed={query.isError || comments.isError} />
       <div id="control-lists" className="grid scroll-mt-4 items-start gap-3 xl:grid-cols-3">
         {CONTROL_RULE_ORDER.map((key) => (
@@ -290,7 +291,6 @@ type Counted = { count: number; oldest: string | null };
 
 type TeamData = {
   /** undefined — не удалось загрузить (у плитки «—»). */
-  workday?: WorkdayData;
   unmarked?: { bookings: number; classes: number };
   requests?: Counted;
   feedback?: Counted;
@@ -333,7 +333,7 @@ async function countVisits(clubIds: string[], range: DayRange) {
  * Работа администраторов «сейчас». Запросы независимы: упавший даёт «—»
  * только своей плитке, остальные считаются (текст ошибки — в общий тост).
  */
-async function loadTeam(clubIds: string[], day: string, name: string): Promise<TeamData> {
+async function loadTeam(clubIds: string[], name: string): Promise<TeamData> {
   const errors: string[] = [];
   const guard = async <T,>(p: () => Promise<T>) => {
     try {
@@ -345,40 +345,7 @@ async function loadTeam(clubIds: string[], day: string, name: string): Promise<T
   };
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
-  const [workday, unmarked, requests, feedback] = await Promise.all([
-    guard(async (): Promise<WorkdayData> => {
-      const run = async <T,>(
-        q: PromiseLike<{ data: unknown; error: { message: string } | null }>,
-      ) => {
-        const { data, error } = await q;
-        if (error) throw new Error(error.message);
-        return (data ?? []) as T[];
-      };
-      const [sections, items, checks] = await Promise.all([
-        run<WorkdayData["sections"][number]>(
-          supabase
-            .from("workday_sections")
-            .select("id, studio_id, title, sort_order")
-            .in("studio_id", clubIds),
-        ),
-        run<WorkdayData["items"][number]>(
-          supabase
-            .from("workday_items")
-            .select(
-              "id, studio_id, section_id, title, details, details_expanded, start_time, due_time, sort_order",
-            )
-            .in("studio_id", clubIds),
-        ),
-        run<WorkdayData["checks"][number]>(
-          supabase
-            .from("workday_checks")
-            .select("item_id, day, checked_by, checked_by_name, checked_at")
-            .in("studio_id", clubIds)
-            .eq("day", day),
-        ),
-      ]);
-      return { sections, items, checks };
-    }),
+  const [unmarked, requests, feedback] = await Promise.all([
     // Записи «Забронировано» на занятиях, которые закончились за 7 дней и не
     // отменены клубом, — отметку забыли.
     guard(async () => {
@@ -420,7 +387,7 @@ async function loadTeam(clubIds: string[], day: string, name: string): Promise<T
     ),
   ]);
   reportErrors(`${name}: часть сводки не загрузилась`, errors);
-  return { workday, unmarked, requests, feedback };
+  return { unmarked, requests, feedback };
 }
 
 const CLIENTS_UNIT: [string, string, string] = ["клиент", "клиента", "клиентов"];
@@ -477,7 +444,7 @@ function Pulse({
   });
   const team = useQuery({
     queryKey: ["dashboard", view.scope, "pulse-team", tbilisi.day],
-    queryFn: () => loadTeam(view.clubIds, tbilisi.day, view.name),
+    queryFn: () => loadTeam(view.clubIds, view.name),
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     meta: { errorMessage: `${view.name}: не удалось загрузить работу администраторов` },
@@ -510,12 +477,6 @@ function Pulse({
     const t = team.data;
     const teamValue = <T,>(v: T | undefined, f: (v: T) => string) =>
       team.isError ? null : !t ? undefined : v === undefined ? null : f(v);
-
-    const workdayClubs = t?.workday
-      ? workdayByClub(t.workday, view.clubIds, tbilisi.minutes)
-      : undefined;
-    const wd = workdayClubs && workdayTotal(workdayClubs);
-    const clubName = (id: string) => view.clubs.find((c) => c.id === id)?.name ?? "Клуб";
 
     return {
       cash: {
@@ -578,29 +539,6 @@ function Pulse({
           />,
         ],
       },
-      workday: {
-        value: teamValue(wd, (w) =>
-          w.total ? `${formatNumber(w.done)} из ${formatNumber(w.total)}` : "—",
-        ),
-        tone: wd?.tone,
-        lines: wd && [
-          wd.total === 0
-            ? "пункты не настроены"
-            : wd.overdue > 0
-              ? `просрочено ${formatNumber(wd.overdue)}`
-              : wd.done === wd.total
-                ? "всё сделано"
-                : "без просрочек",
-          workdayClubs &&
-            workdayClubs.length > 1 &&
-            workdayClubs
-              .map(
-                (c) =>
-                  `${clubName(c.studioId)} ${c.done}/${c.total}${c.overdue ? ` (!${c.overdue})` : ""}`,
-              )
-              .join(" · "),
-        ],
-      },
       unmarked: {
         value: teamValue(t?.unmarked, (u) => formatNumber(u.bookings)),
         tone: t?.unmarked ? countTone(t.unmarked.bookings, 3) : undefined,
@@ -654,7 +592,7 @@ function Pulse({
   return (
     <div className="space-y-4">
       {PULSE_GROUPS.map((g) => (
-        <PulseSection key={g.key} title={g.title} tip={g.tip} note={notes[g.key]}>
+        <PulseSection key={g.key} grid={g.key} title={g.title} tip={g.tip} note={notes[g.key]}>
           {g.tiles.map((tile) => (
             <PulseTile key={tile.key} label={tile.label} tip={tile.tip} {...tiles[tile.key]} />
           ))}

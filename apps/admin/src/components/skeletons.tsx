@@ -181,7 +181,7 @@ export function ShellSkeleton({
               {/* Поиск клиента и «Рабочий день» — как в AdminShell. */}
               <div className="contents xl:col-start-2 xl:flex xl:items-center xl:gap-2">
                 <Skeleton className="order-last h-10 w-full lg:order-none lg:w-auto lg:min-w-56 lg:flex-[0_1_30rem] xl:min-w-0 xl:flex-1" />
-                <Skeleton className="h-10 w-10 shrink-0 rounded-full sm:w-36 lg:max-xl:w-10" />
+                <Skeleton className="h-10 w-36 shrink-0 rounded-full max-md:hidden lg:max-xl:w-10" />
               </div>
               <div className="flex shrink-0 items-center justify-end gap-2 lg:flex-1 lg:basis-0 xl:col-start-3">
                 <Skeleton className="h-10 w-10 shrink-0 rounded-full sm:w-20" />

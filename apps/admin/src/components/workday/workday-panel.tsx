@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   Settings2,
+  Tag,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -46,7 +47,18 @@ import { useStaffProfile } from "@/hooks/use-staff-profile";
 import { supabase } from "@/integrations/supabase/client";
 import { FormattedText } from "@/lib/formatted-text";
 import { cn } from "@/lib/utils";
-import { WORKDAY_KEY, useWorkdayAdmins, useWorkdayGroups } from "@/lib/workday/data";
+import {
+  WorkdayTagChips,
+  WorkdayTagsField,
+  WorkdayTagsManager,
+} from "@/components/workday/workday-tags";
+import {
+  WORKDAY_KEY,
+  useWorkdayAccess,
+  useWorkdayAdmins,
+  useWorkdayGroups,
+  useWorkdayTags,
+} from "@/lib/workday/data";
 import {
   formatCheckedAt,
   formatDueTime,
@@ -62,40 +74,58 @@ import {
 } from "@/lib/workday/logic";
 
 const TIPS = {
-  start:
-    "С какого времени делать — ориентировочно. Пусто — только «до». Без «до» начало не ставится.",
-  time: "До какого времени сделать. Не отмечен к этому времени — пункт подсвечивается красным, на кнопке «Рабочий день» загорается «!». Пусто — пункт без времени.",
+  start: "С какого времени делать.",
+  time: "До какого времени сделать. Осталось меньше 15 минут, а отметки нет, — пункт оранжевый; время вышло — красный, и кнопка «Рабочий день» тоже.",
+  tags: "К чему относится пункт. По тегам в «Руководителю» видно, что администраторы упускают чаще.",
+  result:
+    "Пункт не отметить, пока сотрудник не впишет результат: сколько продаж, что ответили клиенту, что закончилось.",
+  resultHint: "Подпись над полем, которую увидит администратор.",
+  visible:
+    "Выключено — «Рабочий день» видит только руководство. Включено — видят и отмечают все сотрудники клуба. Анализ в «Руководителю» считается с первого дня, когда раздел открыли.",
   details:
     "Подробная инструкция к пункту: жирный текст, курсив, заголовки, списки и ссылки на документы.",
   expanded:
     "Включено — описание видно у пункта сразу. Выключено — свёрнуто, сотрудник раскрывает его стрелкой.",
 };
 
+/** «Скоро истечёт срок» — оранжевый (решение владельца 2026-12-28). */
+const SOON_CHIP = "bg-orange-100 text-orange-700";
+
 type DialogState =
   | { kind: "item"; item: WorkdayRow | null; sectionId: string }
   | { kind: "section"; section: WorkdaySection | null }
   | { kind: "copy" }
+  | { kind: "tags" }
   | null;
 
 /**
  * Панель «Рабочий день» (окно по центру): блоки дня, пункты с ориентировочным
- * временем и отметками за сегодня. Отмечает любой сотрудник клуба, отметку
- * видят все; владелец клуба по «Настроить» правит блоки и пункты.
+ * временем, тегами и отметками за сегодня; где нужен результат — его вписывают
+ * при отметке. Отмечает любой, кому открыт раздел, отметку видят все; блоки,
+ * пункты, теги и доступ сотрудников — по «Настроить» (useWorkdayAccess).
  */
 export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: Studio }) {
   const queryClient = useQueryClient();
   const { data: me } = useStaffProfile();
   const { query, now, groups, summary } = useWorkdayGroups(studio.id);
   const { data: admins = [] } = useWorkdayAdmins(studio.id, now.day);
-  const canEdit = studio.roles.includes("owner");
+  const { data: tags = [] } = useWorkdayTags();
+  const access = useWorkdayAccess();
+  const canEdit = access.canManage(studio);
   const [editing, setEditing] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
   // Раскрыл / свернул сам сотрудник; без отметки — как задано у пункта
   // («Показывать описание сразу»).
   const [expanded, setExpanded] = useState<Map<string, boolean>>(new Map());
+  // Пункт, у которого сейчас вписывают или правят результат.
+  const [resultFor, setResultFor] = useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirm();
   const key = [WORKDAY_KEY, studio.id, now.day];
-  const refresh = () => queryClient.invalidateQueries({ queryKey: [WORKDAY_KEY, studio.id] });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [WORKDAY_KEY, studio.id] }),
+      queryClient.invalidateQueries({ queryKey: [WORKDAY_KEY, "team"] }),
+    ]);
 
   const today = new Date().toLocaleDateString("ru-RU", {
     timeZone: "Asia/Tbilisi",
@@ -106,7 +136,7 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
 
   // Отметка — сразу на экране, до ответа базы; ошибка — назад и тост.
   // Дубль (коллега отметил тот же пункт секундой раньше) — не ошибка.
-  const toggle = async (row: WorkdayRow, checked: boolean) => {
+  const toggle = async (row: WorkdayRow, checked: boolean, result: string | null = null) => {
     const prev = queryClient.getQueryData<WorkdayData>(key);
     queryClient.setQueryData<WorkdayData>(key, (d) =>
       d
@@ -122,6 +152,7 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
                       checked_by: me?.id ?? null,
                       checked_by_name: me?.fullName ?? null,
                       checked_at: new Date().toISOString(),
+                      result,
                     },
                   ]
                 : []),
@@ -130,13 +161,61 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
         : d,
     );
     const { error } = checked
-      ? await supabase.from("workday_checks").insert({ item_id: row.id })
+      ? await supabase.from("workday_checks").insert({ item_id: row.id, result })
       : await supabase.from("workday_checks").delete().eq("item_id", row.id).eq("day", now.day);
     if (error && !(checked && error.code === "23505")) {
       queryClient.setQueryData(key, prev);
       toast.error(`Не удалось сохранить отметку: ${workdayErrorText(error.message)}`);
     }
     void refresh();
+  };
+
+  const onCheck = async (row: WorkdayRow, checked: boolean) => {
+    if (checked && row.requires_result) {
+      setResultFor(row.id);
+      return;
+    }
+    setResultFor(null);
+    if (
+      !checked &&
+      row.check?.result &&
+      !(await confirm({
+        title: "Снять отметку?",
+        description: "Вписанный результат удалится вместе с ней.",
+        confirmLabel: "Снять",
+      }))
+    )
+      return;
+    await toggle(row, checked);
+  };
+
+  const saveResult = async (row: WorkdayRow, result: string) => {
+    if (!row.check) {
+      setResultFor(null);
+      await toggle(row, true, result);
+      return;
+    }
+    const { error } = await supabase
+      .from("workday_checks")
+      .update({ result })
+      .eq("item_id", row.id)
+      .eq("day", now.day);
+    if (error) toast.error(`Не удалось сохранить результат: ${workdayErrorText(error.message)}`);
+    else setResultFor(null);
+    void refresh();
+  };
+
+  const setVisible = async (visible: boolean) => {
+    const { error } = await supabase.rpc("workday_set_visible", {
+      p_studio: studio.id,
+      p_visible: visible,
+    });
+    if (error) toast.error(`Не удалось изменить доступ: ${workdayErrorText(error.message)}`);
+    else
+      toast.success(
+        visible ? "Рабочий день открыт сотрудникам клуба" : "Рабочий день видит только руководство",
+      );
+    void queryClient.invalidateQueries({ queryKey: [WORKDAY_KEY] });
   };
 
   const reorder = async (kind: "section" | "item", ids: string[] | null) => {
@@ -171,8 +250,9 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
 
   return (
     <>
-      <DialogHeader className={cn("space-y-3", canEdit && "pr-24")}>
-        <div className="space-y-1">
+      {/* Отступ под кнопки — только у заголовка: полоса идёт во всю ширину. */}
+      <DialogHeader className="space-y-3 pr-4 sm:pr-6">
+        <div className={cn("space-y-1", canEdit ? "pr-20" : "pr-8")}>
           {/* После заголовка — кто сегодня на смене по «Графику» клуба. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <DialogTitle>Рабочий день</DialogTitle>
@@ -219,9 +299,14 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
                   {summary.done} из {summary.total}
                 </span>
               </span>
-              {summary.overdue > 0 && (
-                <StatusChip tone="negative">Просрочено: {summary.overdue}</StatusChip>
-              )}
+              <span className="flex flex-wrap justify-end gap-1">
+                {summary.soon > 0 && (
+                  <StatusChip className={SOON_CHIP}>Меньше 15 минут: {summary.soon}</StatusChip>
+                )}
+                {summary.overdue > 0 && (
+                  <StatusChip tone="negative">Просрочено: {summary.overdue}</StatusChip>
+                )}
+              </span>
             </div>
             <div
               className="h-1.5 overflow-hidden rounded-full bg-muted"
@@ -241,6 +326,19 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
       </DialogHeader>
 
       <DialogBody className="space-y-6">
+        {editing && access.isSuper && (
+          <SwitchRow
+            title="Открыт сотрудникам клуба"
+            hint={
+              access.staffVisible(studio.id)
+                ? `Видят и отмечают сотрудники клуба «${studio.name}»`
+                : "Сейчас видит только руководство"
+            }
+            tip={TIPS.visible}
+            checked={access.staffVisible(studio.id)}
+            onCheckedChange={(v) => void setVisible(v)}
+          />
+        )}
         {query.isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 8 }, (_, i) => (
@@ -266,7 +364,7 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
                 )}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Его заполняет владелец клуба.</p>
+              <p className="text-sm text-muted-foreground">Его заполняет руководство.</p>
             )}
           </div>
         ) : (
@@ -312,6 +410,10 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
                         row.overdue &&
                           !editing &&
                           "-mx-2 rounded-md border-transparent bg-destructive/10 px-2",
+                        // До конца промежутка меньше 15 минут — оранжевая.
+                        row.soon &&
+                          !editing &&
+                          "-mx-2 rounded-md border-transparent bg-orange-500/10 px-2",
                       )}
                     >
                       <div className="flex items-start gap-3">
@@ -320,7 +422,7 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
                             id={checkboxId}
                             className="mt-0.5 size-5"
                             checked={!!row.check}
-                            onCheckedChange={(v) => void toggle(row, v === true)}
+                            onCheckedChange={(v) => void onCheck(row, v === true)}
                           />
                         )}
                         <div className="min-w-0 flex-1 space-y-0.5">
@@ -330,8 +432,9 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
                               className={cn(
                                 "min-w-0 flex-1 text-sm leading-5",
                                 !editing && "cursor-pointer",
-                                row.check && "text-muted-foreground line-through",
+                                row.check && !editing && "text-muted-foreground line-through",
                                 row.overdue && !editing && "font-medium text-destructive",
+                                row.soon && !editing && "font-medium text-orange-700",
                               )}
                             >
                               {row.title}
@@ -340,7 +443,10 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
                               <StatusChip
                                 tone={row.overdue ? "negative" : "neutral"}
                                 size="sm"
-                                className="mt-0.5 shrink-0 tabular-nums"
+                                className={cn(
+                                  "mt-0.5 shrink-0 tabular-nums",
+                                  row.soon && SOON_CHIP,
+                                )}
                                 title={
                                   row.overdue
                                     ? `Просрочено: нужно было сделать до ${formatDueTime(row.due_time)}`
@@ -382,6 +488,38 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
                               />
                             )}
                           </div>
+                          <WorkdayTagChips ids={row.tag_ids} tags={tags} />
+                          {row.requires_result &&
+                            (editing || (!row.check && resultFor !== row.id)) && (
+                              <p className="text-xs text-muted-foreground">
+                                Нужен результат: {row.result_hint}
+                              </p>
+                            )}
+                          {resultFor === row.id && !editing && (
+                            <ResultForm
+                              hint={row.result_hint}
+                              initial={row.check?.result ?? ""}
+                              onSave={(text) => saveResult(row, text)}
+                              onCancel={() => setResultFor(null)}
+                            />
+                          )}
+                          {row.check?.result && resultFor !== row.id && !editing && (
+                            <div className="flex items-start gap-1 rounded-md bg-muted/50 py-1.5 pr-1.5 pl-3 text-sm">
+                              <p className="min-w-0 flex-1 break-words whitespace-pre-wrap">
+                                {row.check.result}
+                              </p>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="-my-1"
+                                aria-label="Изменить результат"
+                                title="Изменить результат"
+                                onClick={() => setResultFor(row.id)}
+                              >
+                                <Pencil />
+                              </Button>
+                            </div>
+                          )}
                           {row.check && !editing && (
                             <p className="text-xs text-muted-foreground">
                               {row.check.checked_by_name || "Сотрудник"},{" "}
@@ -428,6 +566,10 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
               <Plus />
               Блок
             </Button>
+            <Button variant="outline" onClick={() => setDialog({ kind: "tags" })}>
+              <Tag />
+              Теги
+            </Button>
             {studios.length > 1 && (
               <Button variant="outline" onClick={() => setDialog({ kind: "copy" })}>
                 <Copy />
@@ -468,6 +610,7 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
               }}
             />
           )}
+          {dialog?.kind === "tags" && <WorkdayTagsManager onDone={() => setDialog(null)} />}
           {dialog?.kind === "copy" && (
             <CopyForm
               studio={studio}
@@ -483,6 +626,59 @@ export function WorkdayPanel({ studios, studio }: { studios: Studio[]; studio: S
       </Dialog>
       {confirmDialog}
     </>
+  );
+}
+
+/** Результат пункта: без текста не сохранить; Ctrl/⌘+Enter — сохранить. */
+function ResultForm({
+  hint,
+  initial,
+  onSave,
+  onCancel,
+}: {
+  hint: string | null;
+  initial: string;
+  onSave: (text: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [text, setText] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!text.trim()) {
+      toast.error("Впишите результат — без него не отметить");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave(text.trim());
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="space-y-2 py-1.5">
+      <FormField label={hint || "Результат"} required>
+        <Textarea
+          autoFocus
+          rows={3}
+          maxLength={5000}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save();
+          }}
+        />
+      </FormField>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={saving} onClick={() => void save()}>
+          <Check />
+          {initial ? "Сохранить" : "Отметить выполненным"}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
+          Отмена
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -553,11 +749,18 @@ function ItemForm({
   const [time, setTime] = useState(timeInputValue(item?.due_time));
   const [details, setDetails] = useState(item?.details ?? "");
   const [detailsExpanded, setDetailsExpanded] = useState(item?.details_expanded ?? false);
+  const [tagIds, setTagIds] = useState<string[]>(item?.tag_ids ?? []);
+  const [needResult, setNeedResult] = useState(item?.requires_result ?? false);
+  const [resultHint, setResultHint] = useState(item?.result_hint ?? "");
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
     if (!title.trim()) {
       toast.error("Напишите, что сделать");
+      return;
+    }
+    if (needResult && !resultHint.trim()) {
+      toast.error("Напишите, что администратор должен вписать");
       return;
     }
     const timeProblem = timeRangeProblem(start, time);
@@ -574,6 +777,9 @@ function ItemForm({
         due_time: time || null,
         details: details.trim() || null,
         details_expanded: detailsExpanded,
+        tag_ids: tagIds,
+        requires_result: needResult,
+        result_hint: resultHint.trim() || null,
       };
       // Перенос в другой блок — в его конец.
       const { error } = item
@@ -597,7 +803,9 @@ function ItemForm({
     <>
       <DialogHeader>
         <DialogTitle>{item ? "Пункт рабочего дня" : "Новый пункт"}</DialogTitle>
-        <DialogDescription>Его видят и отмечают все сотрудники клуба.</DialogDescription>
+        <DialogDescription>
+          Его видят и отмечают все, кому открыт рабочий день клуба.
+        </DialogDescription>
       </DialogHeader>
       <DialogForm onSubmit={handleSave}>
         <DialogBody>
@@ -625,13 +833,37 @@ function ItemForm({
               </Select>
             </FormField>
             <div className="grid grid-cols-2 gap-3">
-              <FormField label="С" tip={TIPS.start} optional>
+              <FormField label="С" tip={TIPS.start} required>
                 <Input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
               </FormField>
-              <FormField label="До" tip={TIPS.time} optional>
+              <FormField label="До" tip={TIPS.time} required>
                 <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
               </FormField>
             </div>
+            <FormField label="Теги" tip={TIPS.tags} htmlFor={null} optional>
+              <WorkdayTagsField value={tagIds} onChange={setTagIds} />
+            </FormField>
+            <SwitchRow
+              title="Требуется результат"
+              hint={
+                needResult
+                  ? "Без вписанного результата пункт не отметить"
+                  : "Достаточно поставить галочку"
+              }
+              tip={TIPS.result}
+              checked={needResult}
+              onCheckedChange={setNeedResult}
+            />
+            {needResult && (
+              <FormField label="Что вписать" tip={TIPS.resultHint} required>
+                <Input
+                  value={resultHint}
+                  onChange={(e) => setResultHint(e.target.value)}
+                  placeholder="Сколько продаж и на какую сумму"
+                  maxLength={500}
+                />
+              </FormField>
+            )}
             <FormField label="Описание" tip={TIPS.details} htmlFor={null} optional>
               <FormattedTextarea
                 value={details}

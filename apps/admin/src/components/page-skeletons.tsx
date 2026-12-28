@@ -2764,10 +2764,11 @@ export function AnalyticsPartnersPageSkeleton() {
 export function DashboardControlSkeleton() {
   return (
     <>
+      <WorkdayTeamSkeleton />
       {/* Сводка: настоящие заголовки и подписи плиток, болванки значений. */}
       <div className="space-y-4">
         {PULSE_GROUPS.map((g) => (
-          <PulseSection key={g.key} title={g.title} tip={g.tip}>
+          <PulseSection key={g.key} grid={g.key} title={g.title} tip={g.tip}>
             {g.tiles.map((t) => (
               <PulseTile key={t.key} label={t.label} tip={t.tip} value={undefined} />
             ))}
@@ -2782,6 +2783,23 @@ export function DashboardControlSkeleton() {
         ))}
       </div>
     </>
+  );
+}
+
+/** «Администраторы» (components/dashboard/workday-team.tsx): листание дней и карточки клубов. */
+export function WorkdayTeamSkeleton({ cards = 3 }: { cards?: number }) {
+  return (
+    <div className="space-y-2" aria-hidden>
+      <div className="flex items-center justify-between gap-2">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-10 w-56 rounded-full" />
+      </div>
+      <div className="grid gap-3 lg:grid-cols-3">
+        {Array.from({ length: cards }, (_, i) => (
+          <Skeleton key={i} className="h-44 rounded-lg" />
+        ))}
+      </div>
+    </div>
   );
 }
 

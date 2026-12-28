@@ -14,6 +14,9 @@
  *   ui/sidebar.tsx): все разделы с раскрывающимися подразделами
  *   (`MobileSectionsMenu`).
  * - Нажатый раздел подсвечивается сразу (`setTappedSection`).
+ * - Между ними — круглая «Рабочий день» (кому он открыт): под большим
+ *   пальцем с любой страницы, красная — есть просроченные пункты, оранжевая —
+ *   осталось меньше 15 минут (решение владельца 2026-12-28).
  * - Точка на «Меню» — новое в разделах вне панели.
  * - Панели нет с md (там рейка), в открытом диалоге CRM (`useHideBottomNav`)
  *   и пока открыта клавиатура (курсор в поле ввода на сенсорном экране).
@@ -25,6 +28,7 @@ import { ChevronUp, X } from "lucide-react";
 import { railBadgeLabel, useRailEntries, type RailEntry } from "@/hooks/use-rail-entries";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useRootFlag } from "@/hooks/use-root-flag";
+import { WorkdayButton } from "@/components/workday/workday-button";
 import { CountBadge } from "@/components/ui/status-chip";
 import {
   setTappedSection,
@@ -233,6 +237,7 @@ export function MobileTabBar() {
                     })}
                 </div>
               </div>
+              {entries && <WorkdayButton tabbar />}
               {entries && (
                 <button
                   type="button"

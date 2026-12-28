@@ -7,6 +7,8 @@
  * администратора часы компьютера могут быть в другом поясе.
  */
 
+import type { KbTagColor } from "@/lib/kb/tags";
+
 export type WorkdaySection = {
   id: string;
   studio_id: string;
@@ -28,7 +30,16 @@ export type WorkdayItem = {
   /** Конец промежутка «до HH:MM» («10:00:00» из базы), null — без времени. */
   due_time: string | null;
   sort_order: number;
+  /** Теги «к чему относится» — id из workday_tags. */
+  tag_ids: string[];
+  /** Без вписанного результата пункт не отметить. */
+  requires_result: boolean;
+  /** Что вписать в результат — подпись поля для сотрудника. */
+  result_hint: string | null;
 };
+
+/** Тег пунктов («Уборка», «Продажи»…) — общий для всех клубов; цвета — lib/kb/tags.ts. */
+export type WorkdayTag = { id: string; name: string; color: KbTagColor | null };
 
 export type WorkdayCheck = {
   item_id: string;
@@ -36,6 +47,7 @@ export type WorkdayCheck = {
   checked_by: string | null;
   checked_by_name: string | null;
   checked_at: string;
+  result: string | null;
 };
 
 export type WorkdayData = {
@@ -94,13 +106,15 @@ export function formatTimeRange(item: Pick<WorkdayItem, "start_time" | "due_time
 
 /**
  * Проверка промежутка в форме («HH:MM» полей type="time"): ошибка текстом
- * или null. Начало без конца не бывает, начало не позже конца.
+ * или null. Нужны и начало, и конец (решение владельца 2026-12-28), начало
+ * не позже конца.
  */
 export function timeRangeProblem(start: string, end: string): string | null {
   const s = timeToMinutes(start);
   const e = timeToMinutes(end);
-  if (s != null && e == null) return "Укажите, до скольки сделать";
-  if (s != null && e != null && s > e) return "Начало промежутка позже конца";
+  if (s == null) return "Укажите, со скольки делать";
+  if (e == null) return "Укажите, до скольки сделать";
+  if (s > e) return "Начало промежутка позже конца";
   return null;
 }
 
@@ -124,15 +138,37 @@ export function formatCheckedAt(iso: string): string {
  * Просрочен: у пункта есть время «до», оно прошло (строго позже — к 10:00
  * можно успеть до 10:00 включительно), а отметки за сегодня нет.
  */
-export function isOverdue(item: WorkdayItem, checked: boolean, nowMinutes: number): boolean {
+export function isOverdue(
+  item: Pick<WorkdayItem, "due_time">,
+  checked: boolean,
+  nowMinutes: number,
+): boolean {
   if (checked) return false;
   const due = timeToMinutes(item.due_time);
   return due != null && nowMinutes > due;
 }
 
+/** За сколько минут до «до» пункт подсвечивается оранжевым. */
+export const SOON_MINUTES = 15;
+
+/**
+ * Скоро просрочится: отметки нет, до конца промежутка осталось меньше 15
+ * минут (решение владельца 2026-12-28).
+ */
+export function isSoon(
+  item: Pick<WorkdayItem, "due_time">,
+  checked: boolean,
+  nowMinutes: number,
+): boolean {
+  if (checked) return false;
+  const due = timeToMinutes(item.due_time);
+  return due != null && nowMinutes <= due && due - nowMinutes < SOON_MINUTES;
+}
+
 export type WorkdayRow = WorkdayItem & {
   check: WorkdayCheck | null;
   overdue: boolean;
+  soon: boolean;
 };
 
 export type WorkdayGroup = {
@@ -140,6 +176,7 @@ export type WorkdayGroup = {
   rows: WorkdayRow[];
   done: number;
   overdue: number;
+  soon: number;
 };
 
 const bySort = <T extends { sort_order: number; id: string }>(a: T, b: T) =>
@@ -154,26 +191,33 @@ export function groupWorkday(data: WorkdayData, nowMinutes: number): WorkdayGrou
       .sort(bySort)
       .map((i) => {
         const check = checks.get(i.id) ?? null;
-        return { ...i, check, overdue: isOverdue(i, !!check, nowMinutes) };
+        return {
+          ...i,
+          check,
+          overdue: isOverdue(i, !!check, nowMinutes),
+          soon: isSoon(i, !!check, nowMinutes),
+        };
       });
     return {
       section,
       rows,
       done: rows.filter((r) => r.check).length,
       overdue: rows.filter((r) => r.overdue).length,
+      soon: rows.filter((r) => r.soon).length,
     };
   });
 }
 
-/** Итог дня: выполнено, всего и просрочено — для шапки панели и кнопки. */
+/** Итог дня: выполнено, всего, просрочено и «скоро» — для шапки панели и кнопки. */
 export function workdaySummary(groups: WorkdayGroup[]) {
   return groups.reduce(
     (acc, g) => ({
       done: acc.done + g.done,
       total: acc.total + g.rows.length,
       overdue: acc.overdue + g.overdue,
+      soon: acc.soon + g.soon,
     }),
-    { done: 0, total: 0, overdue: 0 },
+    { done: 0, total: 0, overdue: 0, soon: 0 },
   );
 }
 
@@ -192,7 +236,10 @@ export function workdayErrorText(message: string): string {
   if (message.includes("workday_not_today"))
     return "Отметить можно только сегодняшний день — обновите страницу";
   if (message.includes("workday_forbidden") || message.includes("row-level security"))
-    return "Нет прав: пункты меняет владелец клуба";
+    return "Нет прав на это действие в «Рабочем дне»";
+  if (message.includes("workday_result_required"))
+    return "Впишите результат — без него не отметить";
+  if (message.includes("workday_tags_name_idx")) return "Такой тег уже есть";
   if (message.includes("workday_source_empty")) return "В выбранном клубе пунктов пока нет";
   if (message.includes("workday_other_studio")) return "Блок другого клуба выбрать нельзя";
   if (message.includes("workday_items_time_range_check"))
