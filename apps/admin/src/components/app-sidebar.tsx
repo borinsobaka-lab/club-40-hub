@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronUp } from "lucide-react";
 import { Notebook, Settings } from "@/components/nav-icons";
 import { AppRail } from "@/components/app-rail";
+import { MobileSectionsMenu } from "@/components/mobile-sections-menu";
 import {
   ACADEMY_ITEMS,
   ANALYTICS_DATA_ITEMS,
@@ -40,7 +41,7 @@ import { useActiveStudioId } from "@/hooks/use-active-studio";
 import { useClubRequestsBadge } from "@/hooks/use-client-requests";
 import { usePendingTrainerComments } from "@/hooks/use-trainer-comments";
 import { studioIdsKey, useSectionStudios } from "@/hooks/use-section-studios";
-import { canOpenClubSection, canOpenRail, type AdminAccess } from "@/lib/admin-access";
+import { canOpenClubSection, canOpenRail, hasRight, type AdminAccess } from "@/lib/admin-access";
 import { StudioSwitcher } from "@/components/studio-switcher";
 import { useActiveStudio, useStudios } from "@/hooks/use-studios";
 import { MenuSkeleton } from "@/components/skeletons";
@@ -141,6 +142,12 @@ function useScriptsMenu(enabled: boolean): { groups: NavGroup[]; loading: boolea
   return { groups, loading: false };
 }
 
+/** «Скрипты LS» в меню телефона: их разделы — в базе, грузим при раскрытии. */
+function ScriptsMobileMenu({ renderGroups }: { renderGroups: (groups: NavGroup[]) => ReactNode }) {
+  const { groups, loading } = useScriptsMenu(true);
+  return loading ? <MenuSkeleton /> : renderGroups(groups);
+}
+
 /**
  * Сколько обращений «Обратной связи» клуба не отработано — счётчик у пункта
  * меню. Новые обращения приходят из приложения и по QR-коду
@@ -235,22 +242,11 @@ export function AppSidebar() {
   const studioId = useActiveStudioId();
   const access = useAdminAccess();
   const currentPath = useRouterState({ select: (router) => router.location.pathname });
-  // Шторка на телефоне: раздел рейки сначала только показывает своё меню
-  // (preview), страница открывается по пункту меню. Раньше нажатие на раздел
-  // грузило его первую страницу под открытой шторкой — лишняя загрузка и
-  // отрисовка перед каждым переходом. Закрыли шторку или перешли — меню
-  // снова раздела открытой страницы.
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
-  const pageRailKey = railSectionKey(currentPath);
-  const [preview, setPreview] = useState<{ key: RailSectionKey; path: string } | null>(null);
-  useEffect(() => {
-    if (!openMobile) setPreview(null);
-  }, [openMobile]);
-  const railKey = isMobile && preview && preview.path === currentPath ? preview.key : pageRailKey;
-  const previewRail = useCallback(
-    (key: RailSectionKey) => setPreview({ key, path: currentPath }),
-    [currentPath],
-  );
+  const railKey = railSectionKey(currentPath);
+  // Меню телефона показывает подразделы всех разделов сразу — их счётчики
+  // нужны и тогда, когда открыт другой раздел.
+  const allSections = isMobile && openMobile;
   const scriptsMenu = useScriptsMenu(railKey === "scripts");
   // База знаний: в меню — дерево открытой базы, панель шире.
   const kbBaseId = railKey === "kb" ? kbBaseIdOf(currentPath) : null;
@@ -260,14 +256,18 @@ export function AppSidebar() {
   const kbWidth = useKbSidebarWidth();
   // CRM: на «Задачах» — свои задачи на сегодня и просроченные.
   const { data: me } = useStaffProfile();
-  const crmDueTasks = useMyDueTasksCount(me?.id ?? null, railKey === "crm");
-  const crmUnread = useUnreadConversations(railKey === "crm");
-  const sectionMenu =
-    railKey === "scripts"
+  const crmCounts =
+    railKey === "crm" ||
+    (allSections && (hasRight(access, "crm.view") || hasRight(access, "crm.manage")));
+  const crmDueTasks = useMyDueTasksCount(me?.id ?? null, crmCounts);
+  const crmUnread = useUnreadConversations(crmCounts);
+  /** Меню раздела; undefined — у «Клуба», его пункты — `clubGroups` ниже. */
+  const menuFor = (key: RailSectionKey): { title: string; groups: NavGroup[] } | undefined =>
+    key === "scripts"
       ? { title: "Скрипты LS", groups: scriptsMenu.groups }
-      : railKey === "kb"
+      : key === "kb"
         ? { title: kbBaseId ? kbBaseTitle : "База знаний", groups: [] }
-        : railKey === "academy"
+        : key === "academy"
           ? {
               // Пункты — по правам в «Академии»; счётчики: свои непройденные
               // курсы и ответы, ждущие проверки.
@@ -292,7 +292,7 @@ export function AppSidebar() {
                   ]
                 : [],
             }
-          : railKey === "analytics"
+          : key === "analytics"
             ? {
                 // «Данные» (загрузка и справочники) — по праву analytics.manage.
                 title: "Аналитика сети",
@@ -309,7 +309,7 @@ export function AppSidebar() {
                     ].filter((g) => g.items.length > 0)
                   : [],
               }
-            : railKey === "crm"
+            : key === "crm"
               ? {
                   // «Настройки» — по праву «CRM: настройка».
                   title: "CRM",
@@ -330,7 +330,7 @@ export function AppSidebar() {
                       ]
                     : [],
                 }
-              : railKey === "manage"
+              : key === "manage"
                 ? {
                     // Блоки «Знания», «Доступы», «Клубы»; закрытые сотруднику пункты не показываем.
                     title: "Управление",
@@ -341,14 +341,13 @@ export function AppSidebar() {
                         })).filter((g) => g.items.length > 0)
                       : [],
                   }
-                : SECTION_MENUS[railKey];
+                : SECTION_MENUS[key];
+  const sectionMenu = menuFor(railKey);
+  const clubShown = !sectionMenu || allSections;
   const feedbackStudios = useSectionStudios("feedback");
   const npsStudios = useSectionStudios("nps");
   const feedbackEnabled =
-    !sectionMenu &&
-    !!feedbackStudios &&
-    !!access &&
-    canOpenClubSection(access, studioId, "feedback");
+    clubShown && !!feedbackStudios && !!access && canOpenClubSection(access, studioId, "feedback");
   // На «Обратной связи» — неотработанные обращения и комментарии о тренерах
   // на модерации (вкладки раздела, 2026-11-14).
   const pendingFeedback =
@@ -357,7 +356,7 @@ export function AppSidebar() {
   const openRequests = useClubRequestsBadge();
   const unreadNps = useUnreadNps(
     studioIdsKey(npsStudios),
-    !sectionMenu && !!npsStudios && !!access && canOpenClubSection(access, studioId, "nps"),
+    clubShown && !!npsStudios && !!access && canOpenClubSection(access, studioId, "nps"),
   );
   // Счётчики меню клуба: неотработанные заявки клиентов — на «Заявках»,
   // неотработанная обратная связь и комментарии о тренерах на модерации — на
@@ -369,12 +368,11 @@ export function AppSidebar() {
     "/feedback": pendingFeedback,
     "/nps": unreadNps,
   };
-  const groups =
-    sectionMenu?.groups ??
-    visibleGroups(access, studioId).map((g) => ({
-      ...g,
-      items: g.items.map((i) => (i.url in badges ? { ...i, badge: badges[i.url] } : i)),
-    }));
+  const clubGroups = visibleGroups(access, studioId).map((g) => ({
+    ...g,
+    items: g.items.map((i) => (i.url in badges ? { ...i, badge: badges[i.url] } : i)),
+  }));
+  const groups = sectionMenu?.groups ?? clubGroups;
   // Меню клуба собирается по правам сотрудника: пока их нет, оно пустое.
   const menuLoading =
     railKey === "scripts"
@@ -401,9 +399,7 @@ export function AppSidebar() {
 
   // Шторка на телефоне сама не закрывается по переходу: страница менялась
   // под ней, и после каждого пункта меню шторку приходилось смахивать руками.
-  // Закрывает её только пункт меню второго уровня (и логотип); раздел рейки
-  // шторку оставляет открытой и показывает своё меню — дальше выбирают его
-  // пункт (решение владельца 2026-10-13).
+  // Закрывает её только пункт меню; раздел раскрывается на месте.
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
   };
@@ -414,6 +410,87 @@ export function AppSidebar() {
     currentPath === path || (!exact && currentPath.startsWith(`${path}/`));
   const itemActive = (item: NavItem) =>
     isActive(item.url, item.exact) || !!item.paths?.some((path) => isActive(path));
+
+  const renderGroups = (list: NavGroup[]) =>
+    list.map((group) => (
+      <Collapsible
+        key={group.key}
+        open={!closedGroups[group.key]}
+        onOpenChange={(open) => setGroupOpen(group.key, open)}
+      >
+        <SidebarGroup className="py-1">
+          <SidebarGroupLabel asChild>
+            <CollapsibleTrigger className="group/label h-7 w-full cursor-pointer gap-2 text-[13px] text-white/50 hover:text-white/70">
+              <span className="shrink-0">{group.label}</span>
+              <span className="h-px flex-1 bg-white/15" />
+              <ChevronUp className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-data-[state=closed]/label:rotate-180" />
+            </CollapsibleTrigger>
+          </SidebarGroupLabel>
+          <CollapsibleContent>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => (
+                  <SidebarMenuItem key={item.url}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={itemActive(item)}
+                      /*
+                            active: перекрывать обязательно — в базовых стилях shadcn нажатая
+                            кнопка красится в `sidebar-accent`, а это почти белый: на тёмной
+                            панели получалась вспышка под курсором на каждый клик.
+                          */
+                      className="group/nav font-medium text-white hover:bg-white/10 hover:text-white active:bg-white/10 active:text-white data-[active=true]:bg-white/10 data-[active=true]:font-semibold data-[active=true]:text-white"
+                    >
+                      <Link to={item.url} className="flex items-center gap-2" onClick={closeMobile}>
+                        {/*
+                              Свечение за иконкой — размытый круг цвета
+                              currentColor. У обычного пункта белое и только
+                              при наведении; у активного розовое, как и сама
+                              иконка, горит всегда и ярче под курсором.
+                            */}
+                        <span
+                          className={cn(
+                            "relative isolate inline-flex shrink-0 before:absolute before:-inset-1 before:-z-10 before:rounded-full before:bg-current before:opacity-0 before:blur-[6px] before:transition-opacity before:duration-200",
+                            itemActive(item)
+                              ? "text-brand-on-dark before:opacity-45 group-hover/nav:before:opacity-70"
+                              : "text-white group-hover/nav:before:opacity-45",
+                          )}
+                        >
+                          <item.icon active={itemActive(item)} className="size-[18px]" />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                        {!!item.badge && (
+                          <CountBadge
+                            count={item.badge}
+                            tone={QUIET_BADGES.has(item.url) ? "quiet" : "urgent"}
+                          />
+                        )}
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </CollapsibleContent>
+        </SidebarGroup>
+      </Collapsible>
+    ));
+
+  // Телефон: подразделы раздела в общем меню (MobileSectionsMenu).
+  const renderMobileMenu = (key: RailSectionKey) => {
+    if (key === "scripts") return <ScriptsMobileMenu renderGroups={renderGroups} />;
+    if (key === "kb") {
+      if (kbBaseId)
+        return (
+          <Suspense fallback={<MenuSkeleton />}>
+            <KbSidebarMenu key={kbBaseId} baseId={kbBaseId} onNavigate={closeMobile} />
+          </Suspense>
+        );
+      return null;
+    }
+    if (!access) return <MenuSkeleton />;
+    return renderGroups(menuFor(key)?.groups ?? clubGroups);
+  };
 
   return (
     /*
@@ -430,126 +507,67 @@ export function AppSidebar() {
         «Доступы» и «Клубы»), справа — меню клуба или меню раздела
         («Мобильное приложение», «Доступы», «Клубы»).
         Ширина панели (--sidebar-width) включает свёрнутую рейку (полоску
-        --rail-strip): развёрнутая выезжает поверх меню. В шторке на телефоне
-        рейка видна целиком, переход по ней шторку не закрывает.
+        --rail-strip): развёрнутая выезжает поверх меню. На телефоне рейки нет:
+        разделы — в нижней панели (mobile-nav.tsx) и в шторке со всеми
+        подразделами (MobileSectionsMenu).
       */}
       <div className="flex h-full min-h-0">
-        <AppRail
-          collapsed={!isMobile}
-          activeKey={railKey}
-          onPreview={isMobile ? previewRail : undefined}
-        />
+        {!isMobile && <AppRail />}
         <div className="relative flex min-w-0 flex-1 flex-col">
           {kbBaseId && !isMobile && <KbSidebarResize {...kbWidth} />}
-          <SidebarHeader className="px-3 py-4">
-            {kbBaseId ? (
-              // В базе знаний шапка ведёт на главную базы.
-              <Link
-                to="/kb/$baseId"
-                params={{ baseId: kbBaseId }}
-                className="flex min-w-0 items-center px-2 text-white"
-                onClick={closeMobile}
-              >
-                <span className="min-w-0 text-lg leading-tight font-semibold">{kbBaseTitle}</span>
-              </Link>
-            ) : (
-              <Link
-                to="/"
-                aria-label="На главную"
-                className="flex items-center text-white"
-                onClick={closeMobile}
-              >
-                {/* Раздел общий для студий — логотип студии там не к месту. */}
-                {sectionMenu ? (
-                  <span className="text-lg leading-tight font-semibold">{sectionMenu.title}</span>
+          {isMobile ? (
+            <MobileSectionsMenu currentKey={railKey} renderMenu={renderMobileMenu} />
+          ) : (
+            <>
+              <SidebarHeader className="px-3 py-4">
+                {kbBaseId ? (
+                  // В базе знаний шапка ведёт на главную базы.
+                  <Link
+                    to="/kb/$baseId"
+                    params={{ baseId: kbBaseId }}
+                    className="flex min-w-0 items-center px-2 text-white"
+                    onClick={closeMobile}
+                  >
+                    <span className="min-w-0 text-lg leading-tight font-semibold">
+                      {kbBaseTitle}
+                    </span>
+                  </Link>
                 ) : (
-                  <StudioLogo />
+                  <Link
+                    to="/"
+                    aria-label="На главную"
+                    className="flex items-center text-white"
+                    onClick={closeMobile}
+                  >
+                    {/* Раздел общий для студий — логотип студии там не к месту. */}
+                    {sectionMenu ? (
+                      <span className="text-lg leading-tight font-semibold">
+                        {sectionMenu.title}
+                      </span>
+                    ) : (
+                      <StudioLogo />
+                    )}
+                  </Link>
                 )}
-              </Link>
-            )}
-          </SidebarHeader>
+              </SidebarHeader>
 
-          {/*
+              {/*
             Блоки плотнее, чем в shadcn: там между последним пунктом блока и
             заголовком следующего набегало ~33px пустоты (gap-2 + p-2 снизу +
             p-2 сверху + высокая строка заголовка h-8). Теперь gap-1, py-1 и
             заголовок h-7 — в меню по высоте помещается больше пунктов.
           */}
-          {kbBaseId && (
-            <Suspense fallback={<MenuSkeleton />}>
-              <KbSidebarMenu key={kbBaseId} baseId={kbBaseId} onNavigate={closeMobile} />
-            </Suspense>
+              {kbBaseId && (
+                <Suspense fallback={<MenuSkeleton />}>
+                  <KbSidebarMenu key={kbBaseId} baseId={kbBaseId} onNavigate={closeMobile} />
+                </Suspense>
+              )}
+              <SidebarContent className={cn("sidebar-scroll gap-1", kbBaseId && "hidden")}>
+                {menuLoading && <MenuSkeleton />}
+                {renderGroups(groups)}
+              </SidebarContent>
+            </>
           )}
-          <SidebarContent className={cn("sidebar-scroll gap-1", kbBaseId && "hidden")}>
-            {menuLoading && <MenuSkeleton />}
-            {groups.map((group) => (
-              <Collapsible
-                key={group.key}
-                open={!closedGroups[group.key]}
-                onOpenChange={(open) => setGroupOpen(group.key, open)}
-              >
-                <SidebarGroup className="py-1">
-                  <SidebarGroupLabel asChild>
-                    <CollapsibleTrigger className="group/label h-7 w-full cursor-pointer gap-2 text-[13px] text-white/50 hover:text-white/70">
-                      <span className="shrink-0">{group.label}</span>
-                      <span className="h-px flex-1 bg-white/15" />
-                      <ChevronUp className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-data-[state=closed]/label:rotate-180" />
-                    </CollapsibleTrigger>
-                  </SidebarGroupLabel>
-                  <CollapsibleContent>
-                    <SidebarGroupContent>
-                      <SidebarMenu>
-                        {group.items.map((item) => (
-                          <SidebarMenuItem key={item.url}>
-                            <SidebarMenuButton
-                              asChild
-                              isActive={itemActive(item)}
-                              /*
-                            active: перекрывать обязательно — в базовых стилях shadcn нажатая
-                            кнопка красится в `sidebar-accent`, а это почти белый: на тёмной
-                            панели получалась вспышка под курсором на каждый клик.
-                          */
-                              className="group/nav font-medium text-white hover:bg-white/10 hover:text-white active:bg-white/10 active:text-white data-[active=true]:bg-white/10 data-[active=true]:font-semibold data-[active=true]:text-white"
-                            >
-                              <Link
-                                to={item.url}
-                                className="flex items-center gap-2"
-                                onClick={closeMobile}
-                              >
-                                {/*
-                              Свечение за иконкой — размытый круг цвета
-                              currentColor. У обычного пункта белое и только
-                              при наведении; у активного розовое, как и сама
-                              иконка, горит всегда и ярче под курсором.
-                            */}
-                                <span
-                                  className={cn(
-                                    "relative isolate inline-flex shrink-0 before:absolute before:-inset-1 before:-z-10 before:rounded-full before:bg-current before:opacity-0 before:blur-[6px] before:transition-opacity before:duration-200",
-                                    itemActive(item)
-                                      ? "text-brand-on-dark before:opacity-45 group-hover/nav:before:opacity-70"
-                                      : "text-white group-hover/nav:before:opacity-45",
-                                  )}
-                                >
-                                  <item.icon active={itemActive(item)} className="size-[18px]" />
-                                </span>
-                                <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                                {!!item.badge && (
-                                  <CountBadge
-                                    count={item.badge}
-                                    tone={QUIET_BADGES.has(item.url) ? "quiet" : "urgent"}
-                                  />
-                                )}
-                              </Link>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                        ))}
-                      </SidebarMenu>
-                    </SidebarGroupContent>
-                  </CollapsibleContent>
-                </SidebarGroup>
-              </Collapsible>
-            ))}
-          </SidebarContent>
 
           {/*
         До lg выбор студии не помещается в шапку страницы рядом с заголовком

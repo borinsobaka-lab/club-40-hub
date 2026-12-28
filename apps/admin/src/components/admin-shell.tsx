@@ -3,7 +3,6 @@ import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Cat, Moon, RefreshCw, Sun, X } from "lucide-react";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { StudioSwitcher } from "@/components/studio-switcher";
 import { Button } from "@/components/ui/button";
 import { HeaderClientSearch } from "@/components/header-client-search";
@@ -50,7 +49,7 @@ export function FloatingActions({ children }: { children: ReactNode }) {
   return (
     <div
       ref={ref}
-      className="fab-actions fixed right-4 bottom-4 z-40 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-3 sm:right-6 sm:bottom-6 lg:right-8 lg:bottom-8"
+      className="fab-actions fixed right-4 bottom-[calc(1rem+var(--mobile-tabbar-h,0px))] z-40 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-3 sm:right-6 sm:bottom-[calc(1.5rem+var(--mobile-tabbar-h,0px))] lg:right-8 lg:bottom-8"
     >
       {children}
     </div>
@@ -120,7 +119,7 @@ export function AdminShell({
       {kb ? (
         // Раскладка — lib/kb/header-layout.ts: с lg три колонки, поиск ровно
         // по центру, справа от него тема, у края — «Обновить».
-        // Узкий экран: первая строка — меню, вкладки, кнопки; поиск — второй
+        // Узкий экран: первая строка — вкладки, кнопки; поиск — второй
         // строкой на всю ширину. Заголовок страницы — для скринридера:
         // название статьи и так крупно над текстом.
         <header
@@ -129,7 +128,6 @@ export function AdminShell({
             KB_HEADER_GRID,
           )}
         >
-          <SidebarTrigger className="-ml-1 size-10 md:hidden" />
           <h1 className="sr-only">{title}</h1>
           <KbBaseTabs />
           {kbBaseId && (
@@ -169,9 +167,9 @@ export function AdminShell({
         страницах, какой бы длины ни был заголовок (решение владельца
         2026-10-26: поиск «скакал» при переходе между разделами). С lg до xl
         места на равные колонки нет — заголовок берёт ширину по тексту.
-        Узкий экран (до lg): первая строка — меню, заголовок, «Обновить»,
+        Узкий экран (до lg): первая строка — заголовок, «Обновить»,
         «Рабочий день», Kate; поиск — второй строкой на всю ширину, а выбор
-        клуба — в низ бокового меню (AppSidebar).
+        клуба — в низ меню (AppSidebar).
         Действия страницы в шапку больше не ставим — они плавают в правом
         нижнем углу (FloatingActions).
       */}
@@ -186,11 +184,6 @@ export function AdminShell({
             обрезается. Не shrink-[0.1]: когда поиск упирается в минимум, браузер
             отдаёт заголовку лишь 0,1 нехватки — шапка вылезала за край. */}
             <div className="flex min-w-0 flex-1 items-center gap-2 lg:basis-auto xl:col-start-1">
-              {/*
-            На узком экране боковое меню уходит в шторку и кнопка сворачивания
-            внутри него недоступна — открыть меню больше нечем.
-          */}
-              <SidebarTrigger className="-ml-1 size-10 md:hidden" />
               {/*
             Заголовок раздела: font-semibold — тот же вес, что у заголовков
             диалогов и карточек, и он же прописан в дизайн-системе как вес
@@ -274,7 +267,10 @@ export function AdminShell({
                 <div className="mx-auto h-dvh w-full max-w-3xl lg:max-w-5xl rounded-lg border bg-background max-md:rounded-none max-md:border-0 md:h-[min(80vh,720px)]" />
               }
             >
-              <KateChat heightClass="h-dvh md:h-[min(80vh,720px)]" fullscreenOnMobile />
+              <KateChat
+                heightClass="h-dvh max-md:bg-background max-md:pb-[env(safe-area-inset-bottom)] md:h-[min(80vh,720px)]"
+                fullscreenOnMobile
+              />
             </Suspense>
             {/* Во весь экран подложки не видно — закрыть окно иначе нечем. */}
             <DialogPrimitive.Close className="absolute right-2 top-2 z-20 inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden">

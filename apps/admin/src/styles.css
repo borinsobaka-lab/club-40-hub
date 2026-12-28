@@ -73,6 +73,8 @@
   --radius-2xl: calc((var(--radius) + 8px) * var(--radius-k, 1));
   --radius-3xl: calc((var(--radius) + 12px) * var(--radius-k, 1));
   --radius-4xl: calc((var(--radius) + 16px) * var(--radius-k, 1));
+  /* Плавная кривая шторок и подложки нижней панели. */
+  --ease-window: cubic-bezier(0.32, 0.72, 0, 1);
   --animate-gradient-flow: gradient-flow 8s ease infinite;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -608,8 +610,6 @@ input[type="number"]::-webkit-outer-spin-button {
   color: var(--muted-foreground);
   border-color: var(--border);
 }
-/* Запас снизу у рабочей области, пока на странице есть плавающие действия:
-   конец таблицы и пагинация прокручиваются из-под кнопок. */
 /* Доска листается мышью (useDragScroll): пока тянут — «сжатая рука» везде и
    без выделения текста. */
 html.drag-scrolling,
@@ -619,8 +619,37 @@ html.drag-scrolling * {
   user-select: none !important;
 }
 
+/* Нижняя панель телефона (components/mobile-nav.tsx): белая «таблетка»
+   разделов и круглая кнопка меню плавают поверх страницы. --mobile-tabbar-h —
+   её высота: на неё поднимаются плавающие кнопки и растёт запас снизу у
+   рабочей области. Панель спрятана (открыта клавиатура, диалог CRM) —
+   data-tabbar-off на <html>. Новое fixed снизу — тоже с этой переменной. */
+@media (max-width: 767px) {
+  :root {
+    --mobile-tabbar-h: calc(4.375rem + env(safe-area-inset-bottom, 0px));
+  }
+  :root[data-tabbar-off] {
+    --mobile-tabbar-h: env(safe-area-inset-bottom, 0px);
+  }
+  .mobile-tabbar-surface {
+    background: var(--background);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.05),
+      0 6px 24px rgb(0 0 0 / 0.12);
+  }
+  .dark .mobile-tabbar-surface {
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.08),
+      0 6px 24px rgb(0 0 0 / 0.4);
+  }
+  .admin-main {
+    padding-bottom: calc(0.75rem + var(--mobile-tabbar-h));
+  }
+}
+/* Запас снизу у рабочей области, пока на странице есть плавающие действия:
+   конец таблицы и пагинация прокручиваются из-под кнопок. */
 .admin-main:has(.fab-actions) {
-  padding-bottom: 6.5rem;
+  padding-bottom: calc(6.5rem + var(--mobile-tabbar-h, 0px));
 }
 /* Стрелки пагинации — левее плавающих кнопок: пока таблица не докручена до
    конца, кнопки лежали прямо на них. --fab-width ставит FloatingActions.
@@ -952,6 +981,39 @@ body[data-sidebar-resizing] {
     background: conic-gradient(#ec4899, #f97316, #a855f7, #6366f1, #06b6d4, #ec4899);
     filter: blur(7px);
     animation: rail-glow-spin 8s linear infinite;
+  }
+  /* На сенсорном экране не вращается: размытый градиент перерисовывался бы
+     каждый кадр. */
+  @media (pointer: coarse), (prefers-reduced-motion: reduce) {
+    &::before {
+      animation: none;
+    }
+  }
+}
+
+/* Подложка активного раздела нижней панели телефона (TabGlow в
+   components/mobile-nav.tsx): то же разноцветное пятно, что у rail-glow, но
+   вытянутое и приглушённое светлой вуалью. Без движения: на телефоне
+   размытый слой не перерисовывается. */
+@utility tabbar-glow {
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(100deg, #ec4899, #f97316 28%, #a855f7 52%, #6366f1 74%, #06b6d4);
+    filter: blur(8px);
+    opacity: 0.55;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    z-index: -1;
+    border-radius: inherit;
+    background: color-mix(in oklab, var(--background) 62%, transparent);
   }
 }
 

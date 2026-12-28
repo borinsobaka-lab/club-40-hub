@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useRouter, useRouterState } from "@tanstack/react-router";
-import { PanelLeft, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { RailStrip } from "@/components/rail-strip";
@@ -141,9 +141,6 @@ export function ShellSkeleton({
             KB_HEADER_GRID,
           )}
         >
-          <span className="-ml-1 inline-flex size-10 shrink-0 items-center justify-center md:hidden">
-            <PanelLeft className="size-4" />
-          </span>
           <h1 className="sr-only">{title}</h1>
           {/* Вкладки баз, поиск и кнопки — те же колонки, что у AdminShell. */}
           <div className={cn("flex gap-1", KB_TABS_SLOT)}>
@@ -172,10 +169,6 @@ export function ShellSkeleton({
           )}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2 lg:basis-auto xl:col-start-1">
-            {/* Кнопка меню на узком экране — как SidebarTrigger. */}
-            <span className="-ml-1 inline-flex size-10 shrink-0 items-center justify-center md:hidden">
-              <PanelLeft className="size-4" />
-            </span>
             <h1 className="min-w-0 truncate text-xl font-semibold leading-tight lg:text-2xl">
               {title}
             </h1>
@@ -209,7 +202,7 @@ export function ShellSkeleton({
         {/* Плавающие действия — как FloatingActions: тот же контейнер,
             «пилюли» размера .fab-actions button. */}
         {actions.length > 0 && (
-          <div className="fab-actions fixed right-4 bottom-4 z-40 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-3 sm:right-6 sm:bottom-6 lg:right-8 lg:bottom-8">
+          <div className="fab-actions fixed right-4 bottom-[calc(1rem+var(--mobile-tabbar-h,0px))] z-40 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-3 sm:right-6 sm:bottom-[calc(1.5rem+var(--mobile-tabbar-h,0px))] lg:right-8 lg:bottom-8">
             {actions.map((a, i) => (
               <ControlSkeletonView
                 key={i}
@@ -426,8 +419,16 @@ export function AppShellSkeleton() {
           <MenuSkeleton items={8} />
         </div>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas md:rounded-xl">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas md:rounded-xl">
         <RoutePendingSkeleton />
+        {/* Нижняя панель телефона (components/mobile-nav.tsx). */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 flex gap-2.5 px-3 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] md:hidden"
+        >
+          <div className="mobile-tabbar-surface h-14 flex-1 rounded-full" />
+          <div className="mobile-tabbar-surface size-14 rounded-full" />
+        </div>
       </div>
     </div>
   );

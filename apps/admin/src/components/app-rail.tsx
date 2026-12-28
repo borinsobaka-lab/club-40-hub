@@ -1,19 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { useAdminAccess } from "@/hooks/use-admin-access";
-import { useActiveStudioId } from "@/hooks/use-active-studio";
-import { useClubRequestsBadge } from "@/hooks/use-client-requests";
-import {
-  ADMIN_SECTIONS,
-  MANAGE_GROUPS,
-  SECTIONS,
-  canOpenPath,
-  railSectionKey,
-  type RailSection,
-  type RailSectionKey,
-} from "@/lib/nav-sections";
-import { canOpenRail, hasRight } from "@/lib/admin-access";
-import { useUnreadConversations } from "@/lib/crm/data";
+import { Link } from "@tanstack/react-router";
+import { railBadgeLabel, useRailEntries, type RailEntry } from "@/hooks/use-rail-entries";
+import { ADMIN_SECTIONS, SECTIONS, type RailSection } from "@/lib/nav-sections";
 import { cn } from "@/lib/utils";
 import { RailSkeleton } from "@/components/skeletons";
 import { RailAccount } from "@/components/rail-account";
@@ -24,16 +12,11 @@ function RailItem({
   section,
   active,
   badge,
-  onNavigate,
-  onPreview,
 }: {
   section: RailSection;
   active: boolean;
   /** Счётчик на иконке («Клуб» — неотработанные заявки клиентов). */
   badge?: number;
-  onNavigate?: () => void;
-  /** Телефон: вместо перехода показать меню раздела (см. AppRail). */
-  onPreview?: (key: RailSectionKey) => void;
 }) {
   const content = (
     <>
@@ -90,19 +73,10 @@ function RailItem({
       title={section.fullTitle}
       // Счётчик внутри ссылки aria-label глушит — число добавляем сюда.
       aria-label={
-        badge
-          ? `${section.fullTitle}, ${section.key === "academy" ? "ждут внимания" : section.key === "crm" ? "непрочитанных диалогов" : "новых заявок"}: ${badge}`
-          : section.fullTitle
+        badge ? `${section.fullTitle}, ${railBadgeLabel(section.key)}: ${badge}` : section.fullTitle
       }
       aria-current={active ? "page" : undefined}
       className={cn(itemClass, "group/rail")}
-      onClick={(event) => {
-        if (onPreview) {
-          event.preventDefault();
-          onPreview(section.key);
-        }
-        onNavigate?.();
-      }}
     >
       {content}
     </Link>
@@ -154,116 +128,53 @@ function RailDock({ attention, children }: { attention: boolean; children: React
  * («Мобильное приложение», «База знаний», «Управление») — общее для всех
  * студий.
  *
- * На широком экране рейка свёрнута (`collapsed`, решение владельца
- * 2026-12-23): видна полоска RailStrip, а сама рейка выезжает поверх меню при
- * наведении или когда в неё пришёл фокус с клавиатуры. Всё — в CSS
- * (`.rail-dock` / `.rail-panel` в styles.css): рейка смонтирована всегда,
- * открытие — сдвиг готового слоя, без состояния React и без пересчёта
- * раскладки страницы.
+ * На телефоне рейки нет — разделы в нижней панели (mobile-nav.tsx). На
+ * широком экране она свёрнута (решение владельца 2026-12-23): видна полоска
+ * RailStrip, а сама рейка выезжает поверх меню при наведении или когда в неё
+ * пришёл фокус с клавиатуры. Всё — в CSS (`.rail-dock` / `.rail-panel` в
+ * styles.css): рейка смонтирована всегда, открытие — сдвиг готового слоя, без
+ * состояния React и без пересчёта раскладки страницы.
  */
-export function AppRail({
-  collapsed = false,
-  onNavigate,
-  activeKey: activeKeyProp,
-  onPreview,
-}: {
-  /** Свёрнута в полоску, разворачивается наведением; в шторке — нет. */
-  collapsed?: boolean;
-  onNavigate?: () => void;
-  /** Раздел, чьё меню сейчас показано, если это не раздел открытой страницы. */
-  activeKey?: RailSectionKey;
-  /**
-   * Шторка на телефоне: нажатие на раздел не открывает его первую страницу, а
-   * только показывает его меню — страница грузится один раз, когда выбран
-   * пункт. «База знаний» открывается переходом, как на широком экране:
-   * её меню — дерево открытой базы.
-   */
-  onPreview?: (key: RailSectionKey) => void;
-}) {
-  const pathname = useRouterState({ select: (router) => router.location.pathname });
-  const activeKey = activeKeyProp ?? railSectionKey(pathname);
-  const access = useAdminAccess();
-  const studioId = useActiveStudioId();
-  const openRequests = useClubRequestsBadge();
-  // CRM: диалоги с непрочитанными сообщениями.
-  const crmUnread = useUnreadConversations(
-    hasRight(access, "crm.view") || hasRight(access, "crm.manage"),
-  );
-
-  // Разделы, закрытые сотруднику в «Доступах», не показываем; заготовки без
-  // url — как есть. «Клуб» виден, если открыт раздел рейки, — даже когда
-  // в активной студии ему не открыт ни один пункт (студию можно сменить), —
-  // или «Сотрудники»: они в меню клуба.
-  const visible = (section: RailSection) =>
-    !section.hidden &&
-    (!section.url ||
-      (!!access &&
-        (section.key === "club"
-          ? canOpenPath(access, null, section.url) || canOpenRail(access, "staff")
-          : canOpenPath(access, studioId, section.url))));
-
-  // «Управление» ведёт на первую открытую страницу своего меню: не
-  // владельцу «Знания» и «Доступы» закрыты, остаются «Клубы».
-  const withUrl = (section: RailSection): RailSection => {
-    if (section.key !== "manage" || !access) return section;
-    const url = MANAGE_GROUPS.flatMap((g) => g.items.map((i) => i.url)).find((u) =>
-      canOpenPath(access, studioId, u),
-    );
-    return { ...section, url: url ?? section.url };
-  };
-
-  const badgeOf = (key: RailSectionKey): number =>
-    key === "club"
-      ? openRequests
-      : key === "academy"
-        ? (access?.academy?.my_open ?? 0) + (access?.academy?.to_review ?? 0)
-        : key === "crm"
-          ? crmUnread
-          : 0;
-  const attention = SECTIONS.some((s) => visible(s) && badgeOf(s.key) > 0);
+export function AppRail() {
+  const { activeKey, main, admin } = useRailEntries();
+  const attention = !!main?.some((e) => e.badge > 0);
 
   // Пока права грузятся — скелетоны на месте разделов: иначе рейка сначала
   // пустая, а потом разделы «выпрыгивают».
-  const renderGroup = (sections: RailSection[]) =>
-    !access ? (
+  const renderGroup = (sections: RailSection[], entries: RailEntry[] | null) =>
+    !entries ? (
       <RailSkeleton items={sections.filter((s) => !s.hidden).length} />
     ) : (
-      sections
-        .map(withUrl)
-        .filter(visible)
-        .map((section) => (
-          <RailItem
-            key={section.key}
-            section={section}
-            active={section.key === activeKey}
-            badge={badgeOf(section.key)}
-            onNavigate={onNavigate}
-            onPreview={section.key === "kb" ? undefined : onPreview}
-          />
-        ))
+      entries.map(({ section, badge }) => (
+        <RailItem
+          key={section.key}
+          section={section}
+          active={section.key === activeKey}
+          badge={badge}
+        />
+      ))
     );
 
-  const nav = (
-    <nav
-      aria-label="Разделы"
-      className={cn(
-        "sidebar-scroll flex w-(--rail-width) shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-rail px-1 py-4",
-        collapsed && "rail-panel",
-      )}
-    >
-      {/*
-        Рабочие разделы стоят по центру высоты. my-auto, а не
-        justify-center: когда разделов станет больше высоты экрана,
-        justify-center обрезал бы верхние без возможности прокрутить к ним.
-      */}
-      <div className="my-auto flex w-full flex-col items-center gap-1">{renderGroup(SECTIONS)}</div>
-      {/* Внизу: «Управление» и в самом низу — кто вошёл (аватарка, по нажатию — выход). */}
-      <div className="flex w-full flex-col items-center gap-1 border-t border-white/10 pt-2">
-        {renderGroup(ADMIN_SECTIONS)}
-        <RailAccount />
-      </div>
-    </nav>
+  return (
+    <RailDock attention={attention}>
+      <nav
+        aria-label="Разделы"
+        className="rail-panel sidebar-scroll flex w-(--rail-width) shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-rail px-1 py-4"
+      >
+        {/*
+          Рабочие разделы стоят по центру высоты. my-auto, а не
+          justify-center: когда разделов станет больше высоты экрана,
+          justify-center обрезал бы верхние без возможности прокрутить к ним.
+        */}
+        <div className="my-auto flex w-full flex-col items-center gap-1">
+          {renderGroup(SECTIONS, main)}
+        </div>
+        {/* Внизу: «Управление» и в самом низу — кто вошёл (аватарка, по нажатию — выход). */}
+        <div className="flex w-full flex-col items-center gap-1 border-t border-white/10 pt-2">
+          {renderGroup(ADMIN_SECTIONS, admin)}
+          <RailAccount />
+        </div>
+      </nav>
+    </RailDock>
   );
-  if (!collapsed) return nav;
-  return <RailDock attention={attention}>{nav}</RailDock>;
 }

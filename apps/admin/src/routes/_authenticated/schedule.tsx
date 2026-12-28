@@ -965,7 +965,7 @@ function SchedulePage() {
           <div
             className={cn(
               fullscreen
-                ? "fixed inset-0 z-50 flex flex-col gap-2 bg-background p-3 sm:p-4"
+                ? "fixed inset-0 z-50 flex flex-col gap-2 bg-background p-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4"
                 : "space-y-3",
             )}
           >
