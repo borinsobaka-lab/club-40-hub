@@ -149,10 +149,7 @@ function MeetingDialog({
           onChange={(e) => setNotes(e.target.value)}
         />
       </FormField>
-      <FormField
-        label="О чём договорились"
-        tip="Что каждый тренер пробует до следующей встречи. Дела со сроком — в «Задачах» на вкладке «Цели»."
-      >
+      <FormField label="О чём договорились" tip="Что каждый тренер пробует до следующей встречи.">
         <Textarea
           rows={3}
           maxLength={4000}

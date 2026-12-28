@@ -16,9 +16,8 @@ import { toast } from "sonner";
 
 import { AdminShell } from "@/components/admin-shell";
 import { useConfirm } from "@/components/confirm-dialog";
-import { FactDialog, GoalDialog, MonthDialog, TaskDialog } from "@/components/manager/forms";
+import { FactDialog, GoalDialog, MonthDialog } from "@/components/manager/forms";
 import { GoalCards, GoalTable, PlanTable } from "@/components/manager/goals";
-import { TaskList } from "@/components/manager/tasks";
 import { DashboardManagerSkeleton } from "@/components/page-skeletons";
 import { PeriodStepper } from "@/components/period-stepper";
 import { TableToolbar } from "@/components/table-toolbar";
@@ -40,12 +39,11 @@ import {
   copyMonth,
   deleteGoal,
   deleteMonth,
-  deleteTask,
   invalidateManager,
   managerGoalsQuery,
   managerLogQuery,
   managerMonthsQuery,
-  managerTasksQuery,
+  managerTaskBonusQuery,
   orderGoals,
   reopenMonth,
   saveMonth,
@@ -69,7 +67,6 @@ import {
   type BoardKey,
   type ManagerGoal,
   type ManagerMonth,
-  type ManagerTask,
 } from "@/lib/manager/logic";
 import { plural } from "@/lib/payroll";
 
@@ -92,8 +89,7 @@ const MONTH_TONE = { draft: "neutral", approved: "info", closed: "positive" } as
 type DialogState =
   | { kind: "month" }
   | { kind: "goal"; goal: ManagerGoal | null }
-  | { kind: "fact"; goal: ManagerGoal }
-  | { kind: "task"; task: ManagerTask | null };
+  | { kind: "fact"; goal: ManagerGoal };
 
 export type BoardExtraProps = {
   month: string;
@@ -105,7 +101,7 @@ export type BoardExtraProps = {
 /**
  * Раздел сотрудника в «Дашборде» — «Настя» (руководитель клуба, решение
  * владельца 2026-12-28) и «Лиза» (старший тренер, 2026-12-29): цели на месяц
- * с фактом и значением прошлого месяца из портала, премия за каждую, задачи и
+ * с фактом и значением прошлого месяца из портала, премия за каждую и
  * план на четыре месяца вперёд. Видят владелец (…admin — утверждает,
  * закрывает, меняет суммы) и сам сотрудник (…edit — ведёт). Прибыль и расходы
  * сети здесь не показываем. `tabs` — свои вкладки раздела рядом с «Целями».
@@ -178,14 +174,16 @@ function BoardView({
   // С прошлого месяца: его факт стоит у каждой цели для сравнения.
   const prevMonth = shiftMonth(month, -1);
   const planQuery = useQuery(managerGoalsQuery(board, prevMonth, PLAN_MONTHS + 1));
-  const tasksQuery = useQuery(managerTasksQuery(board, month));
+  // Задачи из раздела убраны (решение владельца 2026-12-28), но премия за уже
+  // выполненные остаётся: её же прибавляет manager_month_close.
+  const taskBonusQuery = useQuery(managerTaskBonusQuery(board, month));
   const allGoals = useMemo(() => planQuery.data ?? [], [planQuery.data]);
   const canPlan = !!row && !closed && (boss || row.status === "draft");
   const goals = useMemo(
     () => allGoals.filter((g) => g.month === month && (canPlan || !g.hidden)),
     [allGoals, month, canPlan],
   );
-  const tasks = tasksQuery.data ?? [];
+  const taskBonus = taskBonusQuery.data ?? 0;
   const clubIds = clubs.map((c) => c.id);
   const facts = useGoalFacts(month, goals, clubIds, today, !!row && !closed);
   const states = new Map(goals.map((g) => [g.id, goalState(g, facts.facts.get(g.id), closed)]));
@@ -214,7 +212,7 @@ function BoardView({
       ]),
     ),
   };
-  const sum = bonusSummary(goals, states, tasks);
+  const sum = bonusSummary(goals, states, taskBonus);
   // Обязательный минимум («Лиза»): не сделан — премии за месяц нет.
   const visits = useQuery({ ...coachVisitsQuery, enabled: board === "coach" });
   const meetings = useQuery({ ...coachMeetingsQuery, enabled: board === "coach" });
@@ -253,7 +251,8 @@ function BoardView({
       facts.isLoading ||
       facts.isError ||
       planQuery.isError ||
-      tasksQuery.isError ||
+      taskBonusQuery.isPending ||
+      taskBonusQuery.isError ||
       visits.isLoading ||
       meetings.isLoading
     )
@@ -285,7 +284,7 @@ function BoardView({
   const removeMonth = async () => {
     const ok = await confirm({
       title: `Удалить ${monthTitle(month).toLowerCase()}?`,
-      description: "Цели и задачи этого месяца удалятся насовсем.",
+      description: "Цели этого месяца удалятся насовсем.",
     });
     if (ok) await act(() => deleteMonth(board, month), "Месяц удалён");
   };
@@ -293,10 +292,6 @@ function BoardView({
   const removeGoal = async (g: ManagerGoal) => {
     const ok = await confirm({ title: "Удалить цель?", description: g.title });
     if (ok) await act(() => deleteGoal(g.id));
-  };
-  const removeTask = async (t: ManagerTask) => {
-    const ok = await confirm({ title: "Удалить задачу?", description: t.title });
-    if (ok) await act(() => deleteTask(t.id));
   };
 
   const source = [...months].reverse().find((m) => m.month < month) ?? months[0];
@@ -545,18 +540,6 @@ function BoardView({
               <GoalCards {...viewProps} />
             )}
           </section>
-
-          <TaskList
-            key={month}
-            tasks={tasks}
-            goals={goals}
-            today={today}
-            canEdit={!closed}
-            canDelete={(t) => canPlan || t.bonus === 0}
-            onAdd={() => setDialog({ kind: "task", task: null })}
-            onEdit={(task) => setDialog({ kind: "task", task })}
-            onDelete={(t) => void removeTask(t)}
-          />
         </>
       )}
 
@@ -606,17 +589,6 @@ function BoardView({
           goal={dialog.goal}
           future={future}
           prevTitle={prevOf.get(dialog.goal.id) ? null : monthTitle(prevMonth)}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog?.kind === "task" && (
-        <TaskDialog
-          board={board}
-          month={month}
-          task={dialog.task}
-          goals={goals}
-          canSetBonus={canPlan}
-          nextOrder={Math.max(0, ...tasks.map((t) => t.sort_order)) + 1}
           onClose={() => setDialog(null)}
         />
       )}

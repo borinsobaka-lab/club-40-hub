@@ -14,9 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as LCodeRouteImport } from './routes/l/$code'
 import { Route as ApiVersionRouteImport } from './routes/api/version'
-import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiPhoneLoginRouteImport } from './routes/api/phone-login'
-import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiAuthEmailRouteImport } from './routes/api/auth-email'
 import { Route as AuthenticatedWorkoutsRouteImport } from './routes/_authenticated/workouts'
 import { Route as AuthenticatedWorkdaySettingsRouteImport } from './routes/_authenticated/workday-settings'
@@ -45,7 +43,6 @@ import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedClientMembershipsRouteImport } from './routes/_authenticated/client-memberships'
 import { Route as AuthenticatedCashRouteImport } from './routes/_authenticated/cash'
 import { Route as AuthenticatedBookingsLogRouteImport } from './routes/_authenticated/bookings-log'
-import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
 import { Route as AuthenticatedAppSettingsRouteImport } from './routes/_authenticated/app-settings'
 import { Route as AuthenticatedAppAboutRouteImport } from './routes/_authenticated/app-about'
 import { Route as AuthenticatedAdminShiftsRouteImport } from './routes/_authenticated/admin-shifts'
@@ -149,19 +146,9 @@ const ApiVersionRoute = ApiVersionRouteImport.update({
   path: '/api/version',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
-  id: '/api/transcribe',
-  path: '/api/transcribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPhoneLoginRoute = ApiPhoneLoginRouteImport.update({
   id: '/api/phone-login',
   path: '/api/phone-login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiChatRoute = ApiChatRouteImport.update({
-  id: '/api/chat',
-  path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthEmailRoute = ApiAuthEmailRouteImport.update({
@@ -310,11 +297,6 @@ const AuthenticatedBookingsLogRoute =
     path: '/bookings-log',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAssistantRoute = AuthenticatedAssistantRouteImport.update({
-  id: '/assistant',
-  path: '/assistant',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedAppSettingsRoute =
   AuthenticatedAppSettingsRouteImport.update({
     id: '/app-settings',
@@ -774,7 +756,6 @@ export interface FileRoutesByFullPath {
   '/admin-shifts': typeof AuthenticatedAdminShiftsRoute
   '/app-about': typeof AuthenticatedAppAboutRoute
   '/app-settings': typeof AuthenticatedAppSettingsRoute
-  '/assistant': typeof AuthenticatedAssistantRoute
   '/bookings-log': typeof AuthenticatedBookingsLogRoute
   '/cash': typeof AuthenticatedCashRoute
   '/client-memberships': typeof AuthenticatedClientMembershipsRoute
@@ -803,9 +784,7 @@ export interface FileRoutesByFullPath {
   '/workday-settings': typeof AuthenticatedWorkdaySettingsRoute
   '/workouts': typeof AuthenticatedWorkoutsRoute
   '/api/auth-email': typeof ApiAuthEmailRoute
-  '/api/chat': typeof ApiChatRoute
   '/api/phone-login': typeof ApiPhoneLoginRoute
-  '/api/transcribe': typeof ApiTranscribeRoute
   '/api/version': typeof ApiVersionRoute
   '/l/$code': typeof LCodeRoute
   '/academy/report': typeof AuthenticatedAcademyReportRoute
@@ -889,7 +868,6 @@ export interface FileRoutesByTo {
   '/admin-shifts': typeof AuthenticatedAdminShiftsRoute
   '/app-about': typeof AuthenticatedAppAboutRoute
   '/app-settings': typeof AuthenticatedAppSettingsRoute
-  '/assistant': typeof AuthenticatedAssistantRoute
   '/bookings-log': typeof AuthenticatedBookingsLogRoute
   '/cash': typeof AuthenticatedCashRoute
   '/client-memberships': typeof AuthenticatedClientMembershipsRoute
@@ -918,9 +896,7 @@ export interface FileRoutesByTo {
   '/workday-settings': typeof AuthenticatedWorkdaySettingsRoute
   '/workouts': typeof AuthenticatedWorkoutsRoute
   '/api/auth-email': typeof ApiAuthEmailRoute
-  '/api/chat': typeof ApiChatRoute
   '/api/phone-login': typeof ApiPhoneLoginRoute
-  '/api/transcribe': typeof ApiTranscribeRoute
   '/api/version': typeof ApiVersionRoute
   '/l/$code': typeof LCodeRoute
   '/': typeof AuthenticatedIndexRoute
@@ -1007,7 +983,6 @@ export interface FileRoutesById {
   '/_authenticated/admin-shifts': typeof AuthenticatedAdminShiftsRoute
   '/_authenticated/app-about': typeof AuthenticatedAppAboutRoute
   '/_authenticated/app-settings': typeof AuthenticatedAppSettingsRoute
-  '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
   '/_authenticated/bookings-log': typeof AuthenticatedBookingsLogRoute
   '/_authenticated/cash': typeof AuthenticatedCashRoute
   '/_authenticated/client-memberships': typeof AuthenticatedClientMembershipsRoute
@@ -1036,9 +1011,7 @@ export interface FileRoutesById {
   '/_authenticated/workday-settings': typeof AuthenticatedWorkdaySettingsRoute
   '/_authenticated/workouts': typeof AuthenticatedWorkoutsRoute
   '/api/auth-email': typeof ApiAuthEmailRoute
-  '/api/chat': typeof ApiChatRoute
   '/api/phone-login': typeof ApiPhoneLoginRoute
-  '/api/transcribe': typeof ApiTranscribeRoute
   '/api/version': typeof ApiVersionRoute
   '/l/$code': typeof LCodeRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
@@ -1126,7 +1099,6 @@ export interface FileRouteTypes {
     | '/admin-shifts'
     | '/app-about'
     | '/app-settings'
-    | '/assistant'
     | '/bookings-log'
     | '/cash'
     | '/client-memberships'
@@ -1155,9 +1127,7 @@ export interface FileRouteTypes {
     | '/workday-settings'
     | '/workouts'
     | '/api/auth-email'
-    | '/api/chat'
     | '/api/phone-login'
-    | '/api/transcribe'
     | '/api/version'
     | '/l/$code'
     | '/academy/report'
@@ -1241,7 +1211,6 @@ export interface FileRouteTypes {
     | '/admin-shifts'
     | '/app-about'
     | '/app-settings'
-    | '/assistant'
     | '/bookings-log'
     | '/cash'
     | '/client-memberships'
@@ -1270,9 +1239,7 @@ export interface FileRouteTypes {
     | '/workday-settings'
     | '/workouts'
     | '/api/auth-email'
-    | '/api/chat'
     | '/api/phone-login'
-    | '/api/transcribe'
     | '/api/version'
     | '/l/$code'
     | '/'
@@ -1358,7 +1325,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin-shifts'
     | '/_authenticated/app-about'
     | '/_authenticated/app-settings'
-    | '/_authenticated/assistant'
     | '/_authenticated/bookings-log'
     | '/_authenticated/cash'
     | '/_authenticated/client-memberships'
@@ -1387,9 +1353,7 @@ export interface FileRouteTypes {
     | '/_authenticated/workday-settings'
     | '/_authenticated/workouts'
     | '/api/auth-email'
-    | '/api/chat'
     | '/api/phone-login'
-    | '/api/transcribe'
     | '/api/version'
     | '/l/$code'
     | '/_authenticated/'
@@ -1474,9 +1438,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiAuthEmailRoute: typeof ApiAuthEmailRoute
-  ApiChatRoute: typeof ApiChatRoute
   ApiPhoneLoginRoute: typeof ApiPhoneLoginRoute
-  ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiVersionRoute: typeof ApiVersionRoute
   LCodeRoute: typeof LCodeRoute
   ApiCrmMetaRoute: typeof ApiCrmMetaRoute
@@ -1525,25 +1487,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/transcribe': {
-      id: '/api/transcribe'
-      path: '/api/transcribe'
-      fullPath: '/api/transcribe'
-      preLoaderRoute: typeof ApiTranscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/phone-login': {
       id: '/api/phone-login'
       path: '/api/phone-login'
       fullPath: '/api/phone-login'
       preLoaderRoute: typeof ApiPhoneLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/chat': {
-      id: '/api/chat'
-      path: '/api/chat'
-      fullPath: '/api/chat'
-      preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth-email': {
@@ -1740,13 +1688,6 @@ declare module '@tanstack/react-router' {
       path: '/bookings-log'
       fullPath: '/bookings-log'
       preLoaderRoute: typeof AuthenticatedBookingsLogRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/assistant': {
-      id: '/_authenticated/assistant'
-      path: '/assistant'
-      fullPath: '/assistant'
-      preLoaderRoute: typeof AuthenticatedAssistantRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/app-settings': {
@@ -2302,7 +2243,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminShiftsRoute: typeof AuthenticatedAdminShiftsRoute
   AuthenticatedAppAboutRoute: typeof AuthenticatedAppAboutRoute
   AuthenticatedAppSettingsRoute: typeof AuthenticatedAppSettingsRoute
-  AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
   AuthenticatedBookingsLogRoute: typeof AuthenticatedBookingsLogRoute
   AuthenticatedCashRoute: typeof AuthenticatedCashRoute
   AuthenticatedClientMembershipsRoute: typeof AuthenticatedClientMembershipsRoute
@@ -2405,7 +2345,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminShiftsRoute: AuthenticatedAdminShiftsRoute,
   AuthenticatedAppAboutRoute: AuthenticatedAppAboutRoute,
   AuthenticatedAppSettingsRoute: AuthenticatedAppSettingsRoute,
-  AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
   AuthenticatedBookingsLogRoute: AuthenticatedBookingsLogRoute,
   AuthenticatedCashRoute: AuthenticatedCashRoute,
   AuthenticatedClientMembershipsRoute: AuthenticatedClientMembershipsRoute,
@@ -2517,9 +2456,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiAuthEmailRoute: ApiAuthEmailRoute,
-  ApiChatRoute: ApiChatRoute,
   ApiPhoneLoginRoute: ApiPhoneLoginRoute,
-  ApiTranscribeRoute: ApiTranscribeRoute,
   ApiVersionRoute: ApiVersionRoute,
   LCodeRoute: LCodeRoute,
   ApiCrmMetaRoute: ApiCrmMetaRoute,

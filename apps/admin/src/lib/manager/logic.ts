@@ -8,7 +8,7 @@ import type { SalesHistory } from "@/lib/dashboard-data";
 import { formatMoney, formatNumber } from "@/lib/format";
 
 /**
- * «Настя» — прежде «Руководитель клуба» (решение владельца 2026-12-28): цели месяца, задачи и
+ * «Настя» — прежде «Руководитель клуба» (решение владельца 2026-12-28): цели месяца и
  * премия. Здесь — расчёты без React и базы (тест — logic.test.ts); правила
  * правки, закрытие и надбавка в зарплату — в базе
  * (db/migrations/2026-12-28_zzzzzzz_manager_goals.sql).
@@ -77,31 +77,14 @@ export type ManagerGoal = {
   closed_done: boolean | null;
 };
 
-export type TaskStatus = "todo" | "doing" | "done";
-
-export type ManagerTask = {
-  id: string;
-  board: BoardKey;
-  month: string;
-  title: string;
-  details: string | null;
-  owners: string | null;
-  due_on: string | null;
-  status: TaskStatus;
-  result: string | null;
-  goal_id: string | null;
-  bonus: number;
-  sort_order: number;
-  done_at: string | null;
-};
-
 export const MONTH_STATUS_LABEL: Record<MonthStatus, string> = {
   draft: "Черновик",
   approved: "Утверждён",
   closed: "Закрыт",
 };
 
-export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
+/** Статусы прежних задач — для «Истории изменений». */
+const TASK_STATUS_LABEL = {
   todo: "Не начата",
   doing: "В работе",
   done: "Выполнена",
@@ -581,21 +564,19 @@ export function sourceText(goal: Pick<ManagerGoal, "metric" | "condition">): str
 export function bonusSummary(
   goals: ManagerGoal[],
   states: Map<string, GoalState>,
-  tasks: ManagerTask[],
+  /** Премия за выполненные задачи прежнего списка. */
+  taskBonus = 0,
 ) {
   const visible = goals.filter((g) => !g.hidden);
   const done = visible.filter((g) => states.get(g.id)?.done);
   const sum = (rows: { bonus: number }[]) => rows.reduce((s, r) => s + Number(r.bonus), 0);
   return {
-    earned: sum(done) + sum(tasks.filter((t) => t.status === "done")),
-    possible: sum(visible) + sum(tasks),
+    earned: sum(done) + taskBonus,
+    possible: sum(visible) + taskBonus,
     goalsDone: done.length,
     goalsTotal: visible.length,
   };
 }
-
-export const isTaskLate = (t: ManagerTask, today: string) =>
-  t.status !== "done" && !!t.due_on && t.due_on < today;
 
 /** Люди из поля «Ответственные»: «Анна, Мария» → две строки. */
 export const ownersOf = (row: { owners: string | null }) =>

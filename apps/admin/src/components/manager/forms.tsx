@@ -34,16 +34,13 @@ import {
   saveBoardPerson,
   saveGoal,
   saveMonth,
-  saveTask,
   useBoardPeople,
 } from "@/lib/manager/data";
 import { BOARDS } from "@/lib/manager/boards";
 import {
   METRICS,
   METRIC_KEYS,
-  TASK_STATUS_LABEL,
   metricOf,
-  monthRange,
   monthTitle,
   sourceText,
   targetText,
@@ -52,11 +49,9 @@ import {
   type GoalUnit,
   type ManagerGoal,
   type ManagerMonth,
-  type ManagerTask,
-  type TaskStatus,
 } from "@/lib/manager/logic";
 
-/** Окна разделов «Настя» и «Лиза»: месяц, цель, факт цели, задача. */
+/** Окна разделов «Настя» и «Лиза»: месяц, цель, факт цели. */
 
 const NONE = "none";
 
@@ -562,121 +557,6 @@ export function FactDialog({
           checked={met}
           onCheckedChange={setMet}
         />
-      )}
-    </FormDialog>
-  );
-}
-
-/** Задача месяца. */
-export function TaskDialog({
-  board,
-  month,
-  task,
-  goals,
-  canSetBonus,
-  nextOrder,
-  onClose,
-}: {
-  board: BoardKey;
-  month: string;
-  task: ManagerTask | null;
-  goals: ManagerGoal[];
-  canSetBonus: boolean;
-  nextOrder: number;
-  onClose: () => void;
-}) {
-  const [title, setTitle] = useState(task?.title ?? "");
-  const [details, setDetails] = useState(task?.details ?? "");
-  const [owners, setOwners] = useState(task?.owners ?? "");
-  const [due, setDue] = useState(task ? (task.due_on ?? "") : monthRange(month).to);
-  const [status, setStatus] = useState<TaskStatus>(task?.status ?? "todo");
-  const [result, setResult] = useState(task?.result ?? "");
-  const [goalId, setGoalId] = useState(task?.goal_id ?? NONE);
-  const [bonus, setBonus] = useState(show(task?.bonus || null));
-  const { saving, run } = useSave(onClose);
-
-  const submit = () => {
-    const sum = parse(bonus);
-    if (!title.trim()) return void toast.error("Укажите задачу");
-    if (sum === undefined || (sum ?? 0) < 0) return void toast.error("Премия — число");
-    void run(() =>
-      saveTask(
-        task?.id ?? null,
-        { board, month },
-        {
-          title: title.trim(),
-          details: text(details),
-          owners: text(owners),
-          due_on: due || null,
-          status,
-          result: text(result),
-          goal_id: goalId === NONE ? null : goalId,
-          bonus: sum ?? 0,
-          ...(task ? {} : { sort_order: nextOrder }),
-        },
-      ),
-    );
-  };
-
-  return (
-    <FormDialog
-      title={task ? "Задача" : "Новая задача"}
-      description={monthTitle(month)}
-      saving={saving}
-      onSubmit={submit}
-      onClose={onClose}
-    >
-      <FormField label="Задача" required>
-        <Input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
-      </FormField>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Ответственные" tip="Имена через запятую.">
-          <Input value={owners} maxLength={200} onChange={(e) => setOwners(e.target.value)} />
-        </FormField>
-        <FormField label="Срок">
-          <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-        </FormField>
-        <FormField label="Статус">
-          <Choice
-            value={status}
-            onChange={setStatus}
-            options={(Object.keys(TASK_STATUS_LABEL) as TaskStatus[]).map((s) => ({
-              value: s,
-              label: TASK_STATUS_LABEL[s],
-            }))}
-          />
-        </FormField>
-        <FormField label="К какой цели">
-          <Choice
-            value={goalId}
-            onChange={setGoalId}
-            options={[
-              { value: NONE, label: "Без цели" },
-              ...goals.map((g) => ({ value: g.id, label: g.title })),
-            ]}
-          />
-        </FormField>
-      </div>
-      <FormField label="Что сделать">
-        <Textarea
-          rows={3}
-          maxLength={2000}
-          value={details}
-          onChange={(e) => setDetails(e.target.value)}
-        />
-      </FormField>
-      <FormField label="Результат">
-        <Textarea
-          rows={2}
-          maxLength={2000}
-          value={result}
-          onChange={(e) => setResult(e.target.value)}
-        />
-      </FormField>
-      {canSetBonus && (
-        <FormField label="Премия за задачу, ₾" optional>
-          <Input inputMode="decimal" value={bonus} onChange={(e) => setBonus(e.target.value)} />
-        </FormField>
       )}
     </FormDialog>
   );
