@@ -13,19 +13,22 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDragRow } from "@/hooks/use-drag-row";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import {
   formatValue,
   metricOf,
   monthTitle,
+  prevDelta,
+  sourceText,
   targetText,
   type GoalState,
   type ManagerGoal,
   type PlanRow,
+  type PrevState,
 } from "@/lib/manager/logic";
 import { cn } from "@/lib/utils";
 
-/** Цели месяца «Руководителя клуба»: карточки, таблица и план по месяцам. */
+/** Цели месяца раздела «Настя»: карточки, таблица и план по месяцам. */
 
 export type GoalActions = {
   /** Правка плана и премии; нет — только факт. */
@@ -36,6 +39,16 @@ export type GoalActions = {
   onMove?: (source: string, target: string, after: boolean) => void;
 };
 
+/** Прошлый месяц у целей: значения, загрузка и с чем сравниваем. */
+export type PrevView = {
+  month: string;
+  today: string;
+  loading: boolean;
+  /** Открытый месяц идёт: накопленное с целым прошлым не сравниваем. */
+  running: boolean;
+  states: Map<string, PrevState>;
+};
+
 type ViewProps = GoalActions & {
   goals: ManagerGoal[];
   states: Map<string, GoalState>;
@@ -44,6 +57,7 @@ type ViewProps = GoalActions & {
   closed: boolean;
   /** Месяц ещё не начался. */
   future: boolean;
+  prev: PrevView;
 };
 
 /** Премия одной строкой: получена, можно получить, не получена. */
@@ -103,9 +117,26 @@ function RowActions({
   );
 }
 
-function FactButton({ goal, onFact }: { goal: ManagerGoal } & Pick<GoalActions, "onFact">) {
+function FactButton({
+  goal,
+  prev,
+  future,
+  onFact,
+}: { goal: ManagerGoal; prev: PrevView; future: boolean } & Pick<GoalActions, "onFact">) {
   if (!onFact) return null;
   const def = metricOf(goal.metric);
+  // Месяц не начался — внести можно только прошлый: если он уже идёт или
+  // прошёл и у него нет своей такой же цели (тогда правят в нём).
+  if (future) {
+    const state = prev.states.get(goal.id);
+    if (!state || state.linked || prev.month > prev.today) return null;
+    const name = monthTitle(prev.month).split(" ")[0].toLowerCase();
+    return (
+      <Button variant="outline" size="xs" onClick={() => onFact(goal)}>
+        {state.value === null && !prev.loading ? "Внести" : "Уточнить"} {name}
+      </Button>
+    );
+  }
   const label =
     def?.input && !goal.input_value
       ? "Внести заявки"
@@ -140,6 +171,68 @@ function Value({
   );
 }
 
+/** Значение прошлого месяца текстом: «41%», «план — не меньше 43%», «—». */
+function prevText(goal: ManagerGoal, state: PrevState | undefined) {
+  if (state && state.value !== null) return formatValue(state.value, goal.unit);
+  return state?.plan ? `план — ${state.plan}` : "—";
+}
+
+/** Прошлый месяц: название, значение и насколько изменилось. */
+function PrevValue({
+  goal,
+  value,
+  prev,
+}: {
+  goal: ManagerGoal;
+  value: number | null;
+  prev: PrevView;
+}) {
+  const state = prev.states.get(goal.id);
+  if (prev.loading && state?.value === null && !state.plan)
+    return <Skeleton className="h-5 w-40" />;
+  const delta = state && prevDelta(goal, value, state, prev.running);
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm">
+      <span className="text-muted-foreground">
+        {monthTitle(prev.month)}
+        {state?.running && ` (на ${formatDate(prev.today).slice(0, 5)})`}:
+      </span>
+      <span className="font-semibold tabular-nums">{prevText(goal, state)}</span>
+      {delta && (
+        <span
+          className={cn(
+            "font-medium tabular-nums",
+            delta.better === null
+              ? "text-muted-foreground"
+              : delta.better
+                ? "text-emerald-700"
+                : "text-rose-700",
+          )}
+        >
+          {delta.text}
+        </span>
+      )}
+      {state?.detail && <span className="text-xs text-muted-foreground">{state.detail}</span>}
+    </p>
+  );
+}
+
+/** «?» — что за показатель, «i» — откуда он берётся и что делать руками. */
+function GoalHints({ goal }: { goal: ManagerGoal }) {
+  const hint = metricOf(goal.metric)?.hint;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      {hint && <FieldHint>{hint}</FieldHint>}
+      <FieldHint kind="info">
+        <span className="block font-medium">{sourceText(goal)}</span>
+        {goal.instruction && (
+          <span className="mt-1.5 block whitespace-pre-line">{goal.instruction}</span>
+        )}
+      </FieldHint>
+    </span>
+  );
+}
+
 /** Сколько осталось до плана и из чего сложился факт. */
 function noteOf(state: GoalState | undefined, future: boolean, loading: boolean) {
   if (future) return "Начнём считать 1-го числа";
@@ -148,12 +241,11 @@ function noteOf(state: GoalState | undefined, future: boolean, loading: boolean)
   return [state.left, state.detail].filter(Boolean).join(" · ");
 }
 
-export function GoalCards({ goals, states, loading, closed, future, ...actions }: ViewProps) {
+export function GoalCards({ goals, states, loading, closed, future, prev, ...actions }: ViewProps) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {goals.map((goal) => {
         const state = states.get(goal.id);
-        const hint = metricOf(goal.metric)?.hint;
         return (
           <article
             key={goal.id}
@@ -166,7 +258,7 @@ export function GoalCards({ goals, states, loading, closed, future, ...actions }
               <div className="min-w-0 flex-1">
                 <h3 className="flex items-center gap-1 text-sm font-semibold">
                   <span className="min-w-0">{goal.title}</span>
-                  {hint && <FieldHint>{hint}</FieldHint>}
+                  <GoalHints goal={goal} />
                 </h3>
                 {(goal.owners || goal.hidden) && (
                   <p className="text-xs text-muted-foreground">
@@ -209,6 +301,7 @@ export function GoalCards({ goals, states, loading, closed, future, ...actions }
                   </div>
                 </>
               )}
+              <PrevValue goal={goal} value={state?.value ?? null} prev={prev} />
               <p className="text-xs text-muted-foreground">{noteOf(state, future, loading)}</p>
               {state?.corrected && (
                 <p className="text-xs text-muted-foreground">
@@ -227,7 +320,7 @@ export function GoalCards({ goals, states, loading, closed, future, ...actions }
             </div>
             <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
               <BonusChip goal={goal} state={state} closed={closed} />
-              {!future && <FactButton goal={goal} onFact={actions.onFact} />}
+              <FactButton goal={goal} prev={prev} future={future} onFact={actions.onFact} />
             </div>
           </article>
         );
@@ -242,6 +335,7 @@ function GoalRow({
   loading,
   closed,
   future,
+  prev,
   onEdit,
   onDelete,
   onFact,
@@ -279,10 +373,16 @@ function GoalRow({
             </button>
           )}
           <div>
-            <div className="font-medium">{goal.title}</div>
+            <div className="flex items-center gap-1 font-medium">
+              {goal.title}
+              <GoalHints goal={goal} />
+            </div>
             {goal.owners && <div className="text-xs text-muted-foreground">{goal.owners}</div>}
           </div>
         </div>
+      </TableCell>
+      <TableCell>
+        <PrevValue goal={goal} value={state?.value ?? null} prev={prev} />
       </TableCell>
       <TableCell>{targetText(goal)}</TableCell>
       <TableCell>
@@ -296,7 +396,7 @@ function GoalRow({
       </TableCell>
       <TableCell>
         <div className="flex items-center justify-end gap-1">
-          {!future && <FactButton goal={goal} onFact={onFact} />}
+          <FactButton goal={goal} prev={prev} future={future} onFact={onFact} />
           <RowActions goal={goal} onEdit={onEdit} onDelete={onDelete} />
         </div>
       </TableCell>
@@ -311,6 +411,7 @@ export function GoalTable({ goals, states, ...rest }: ViewProps) {
         <TableHeader>
           <TableRow>
             <TableHead>Цель</TableHead>
+            <TableHead>Прошлый месяц</TableHead>
             <TableHead>План</TableHead>
             <TableHead>Факт</TableHead>
             <TableHead>Осталось</TableHead>
@@ -335,6 +436,8 @@ const linkButton =
 export function PlanTable({
   months,
   rows,
+  prev,
+  factText,
   marks,
   salaries,
   onOpen,
@@ -343,6 +446,10 @@ export function PlanTable({
 }: {
   months: string[];
   rows: PlanRow[];
+  /** Первая колонка — факт прошлого месяца: от чего идём. */
+  prev: PrevView;
+  /** Факт под планом: у открытого месяца — на сегодня, у закрытых — итог. */
+  factText: (goal: ManagerGoal) => string | null;
   /** «предварительно» под названием месяца. */
   marks: (string | null)[];
   /** Оклад месяца; null — месяца нет. */
@@ -358,6 +465,18 @@ export function PlanTable({
         <TableHeader>
           <TableRow>
             <TableHead className="min-w-44">Цель</TableHead>
+            <TableHead className="min-w-32 py-2 text-right">
+              <button
+                type="button"
+                className={cn(linkButton, "text-link hover:text-link-hover")}
+                onClick={() => onOpen(prev.month)}
+              >
+                {monthTitle(prev.month)}
+              </button>
+              <span className="block text-xs font-normal text-muted-foreground">
+                {prev.month > prev.today ? "ещё не начался" : "факт"}
+              </span>
+            </TableHead>
             {months.map((m, i) => (
               <TableHead key={m} className="min-w-32 py-2 text-right">
                 <button
@@ -387,6 +506,15 @@ export function PlanTable({
                   </span>
                 )}
               </TableCell>
+              <TableCell className="text-right font-semibold tabular-nums">
+                {prev.loading ? (
+                  <Skeleton className="ml-auto h-4 w-12" />
+                ) : r.cells[0] ? (
+                  prevText(r.cells[0], prev.states.get(r.cells[0].id))
+                ) : (
+                  "—"
+                )}
+              </TableCell>
               {r.cells.map((g, i) => (
                 <TableCell key={months[i]} className="text-right tabular-nums">
                   {!g ? (
@@ -403,12 +531,16 @@ export function PlanTable({
                   ) : (
                     targetText(g)
                   )}
+                  {g && factText(g) && (
+                    <span className="block text-xs text-muted-foreground">факт {factText(g)}</span>
+                  )}
                 </TableCell>
               ))}
             </TableRow>
           ))}
           <TableRow>
             <TableCell className="font-medium">Премия за все цели</TableCell>
+            <TableCell />
             {bonus.map((b, i) => (
               <TableCell key={months[i]} className="text-right tabular-nums">
                 {salaries[i] === null ? "—" : `до ${formatMoney(b)}`}
@@ -417,6 +549,7 @@ export function PlanTable({
           </TableRow>
           <TableRow>
             <TableCell className="font-medium">Оклад и премия</TableCell>
+            <TableCell />
             {bonus.map((b, i) => {
               const salary = salaries[i];
               return (

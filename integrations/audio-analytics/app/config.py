@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     presigned_url_ttl_s: int = 3600
 
     elevenlabs_api_key: str = ""
-    elevenlabs_model_id: str = "scribe_v2"
+    elevenlabs_model_id: str = "scribe_v3"
 
     anthropic_api_key: str = ""
     # Этап 1 — деление смены на разговоры и итоги, этап 2 — оценка по метрикам.
@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # Тарифы для «Стоимости разбора», USD. Час распознавания — из тарифа
     # ElevenLabs; цены моделей Claude — в pipeline/cost.py, эти две — для
     # модели, которой там нет.
-    price_asr_per_hour_usd: float = 0.40
+    price_asr_per_hour_usd: float = 0.20
     price_llm_input_per_mtok_usd: float = 2.00
     price_llm_output_per_mtok_usd: float = 10.00
 
