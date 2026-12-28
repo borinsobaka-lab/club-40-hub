@@ -6,6 +6,7 @@ import { FieldHint } from "@/components/ui/field-hint";
 import { accessKbBasesQuery } from "@/lib/access/data";
 import {
   clubSectionPerms,
+  dashboardSectionPerms,
   groupCatalog,
   LEVEL_LABEL,
   permLevel,
@@ -104,7 +105,7 @@ export function RoleMatrix({
                         }}
                         disabled={disabled}
                       >
-                        Все разделы — и те, что появятся позже
+                        Все разделы, весь дашборд — и те, что появятся позже
                       </CheckboxOption>
                       {!allSections && (
                         <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
@@ -127,8 +128,19 @@ export function RoleMatrix({
             </>
           )}
 
+          {g.block === "dashboard" && !networkOnly && (
+            <DashboardSections
+              catalog={catalog}
+              value={value}
+              onChange={onChange}
+              disabled={disabled}
+              hasTier={!!tier}
+              all={allSections}
+            />
+          )}
+
           {g.items
-            .filter((p) => p.block !== "club")
+            .filter((p) => !p.key.startsWith("club.") && p.block !== "club")
             .map((p) =>
               p.target === "kb_base" ? (
                 <div key={p.key} className="space-y-2">
@@ -182,6 +194,59 @@ export function RoleMatrix({
             )}
         </fieldset>
       ))}
+    </div>
+  );
+}
+
+/** Подразделы показателей дашборда: все сразу или по одному. */
+function DashboardSections({
+  catalog,
+  value,
+  onChange,
+  disabled,
+  hasTier,
+  all,
+}: {
+  catalog: PermissionDef[];
+  value: RolePerm[];
+  onChange: (v: RolePerm[]) => void;
+  disabled?: boolean;
+  /** Выбран доступ к данным клуба: без него показывать нечего. */
+  hasTier: boolean;
+  /** Открыты все разделы клуба — значит, и весь дашборд. */
+  all: boolean;
+}) {
+  if (!hasTier)
+    return (
+      <InfoNote>
+        Чтобы открыть подразделы с показателями, выберите выше «Доступ к данным клуба».
+      </InfoNote>
+    );
+  if (all) return <InfoNote>Все подразделы с показателями открыты: у роли — все разделы.</InfoNote>;
+  const items = dashboardSectionPerms(catalog);
+  const setAll = (on: boolean) =>
+    onChange(items.reduce((perms, p) => setPerm(perms, p.key, on ? "on" : null), value));
+  return (
+    <div className="space-y-2">
+      <CheckboxOption
+        checked={items.every((p) => permLevel(value, p.key))}
+        onCheckedChange={(on) => setAll(!!on)}
+        disabled={disabled}
+      >
+        Все показатели
+      </CheckboxOption>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-2 border-b pb-3 sm:grid-cols-2">
+        {items.map((p) => (
+          <CheckboxOption
+            key={p.key}
+            checked={!!permLevel(value, p.key)}
+            onCheckedChange={(on) => onChange(setPerm(value, p.key, on ? "on" : null))}
+            disabled={disabled}
+          >
+            {p.label}
+          </CheckboxOption>
+        ))}
+      </div>
     </div>
   );
 }

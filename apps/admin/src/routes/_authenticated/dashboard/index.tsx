@@ -53,7 +53,11 @@ const RATE_COLORS = { renewal: SALE_ORIGIN_COLOR.renewal, returnRate: SALE_ORIGI
 
 function OverviewPage() {
   return (
-    <DashboardShell title={DASHBOARD_TITLES.overview} skeleton={<DashboardOverviewSkeleton />}>
+    <DashboardShell
+      section="dashboard-overview"
+      title={DASHBOARD_TITLES.overview}
+      skeleton={<DashboardOverviewSkeleton />}
+    >
       {(view) => <OverviewBody {...view} />}
     </DashboardShell>
   );

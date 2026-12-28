@@ -50,15 +50,17 @@ export const ACCESS_RIGHTS = [
 ] as const;
 export type AccessRight = (typeof ACCESS_RIGHTS)[number];
 
-export const BLOCK_ORDER: PermBlock[] = ["club", "sections", "knowledge", "admin"];
+export const BLOCK_ORDER: PermBlock[] = ["club", "dashboard", "sections", "knowledge", "admin"];
 export const BLOCK_LABEL: Record<PermBlock, string> = {
   club: "Клуб — данные и разделы",
+  dashboard: "Дашборд",
   sections: "Разделы админки",
   knowledge: "База знаний и Академия",
   admin: "Управление порталом",
 };
 export const BLOCK_HINT: Record<PermBlock, string> = {
   club: "Действуют в клубах, выбранных при назначении роли: во всех, в клубах бренда или в отдельных.",
+  dashboard: "Каждый подраздел — отдельно. Показатели — по клубам, выбранным при назначении роли.",
   sections: "Общие для всей сети.",
   knowledge: "Базы знаний и курсы общие для сети.",
   admin: "Кто управляет людьми, ролями и структурой.",
@@ -158,6 +160,15 @@ export function setPerm(
   return level === null ? rest : [...rest, { perm_key: key, target_id: target, level }];
 }
 
+const DASHBOARD_PREFIX = "club.dashboard-";
+
+/** Подразделы показателей дашборда (права «в клубе»). */
+export function dashboardSectionPerms(catalog: PermissionDef[]) {
+  return catalog
+    .filter((p) => p.key.startsWith(DASHBOARD_PREFIX))
+    .sort((a, b) => a.sort_order - b.sort_order);
+}
+
 /** Разделы клуба по одному (без «Все разделы»). */
 export function clubSectionPerms(catalog: PermissionDef[]) {
   return catalog
@@ -189,8 +200,17 @@ export function roleSummary(perms: RolePerm[], catalog: PermissionDef[]): string
   if (tier) out.push(TIER_LABEL[tier]);
   if (permLevel(perms, "club.all")) out.push("все разделы клуба");
   else {
-    const n = perms.filter((p) => p.perm_key.startsWith("club.")).length;
+    const sections = perms.filter((p) => p.perm_key.startsWith("club."));
+    const n = sections.filter((p) => !p.perm_key.startsWith(DASHBOARD_PREFIX)).length;
     if (n) out.push(`разделов клуба: ${n}`);
+    const all = dashboardSectionPerms(catalog);
+    const open = all.filter((p) => permLevel(perms, p.key));
+    if (open.length)
+      out.push(
+        open.length === all.length
+          ? "весь дашборд"
+          : `Дашборд: ${open.map((p) => p.label).join(", ")}`,
+      );
   }
   const kb = perms.filter((p) => p.perm_key === "kb.base");
   const kbAll = kb.find((p) => p.target_id === null);

@@ -1,5 +1,5 @@
 import type { AccessRight } from "@/lib/access/logic";
-import type { AdminAccess } from "@/lib/admin-access";
+import { dashboardStudioIds, type AdminAccess } from "@/lib/admin-access";
 import { DASHBOARD_TITLES } from "@/lib/dashboard-stats";
 import type { BoardKey, MetricKey } from "@/lib/manager/logic";
 
@@ -51,23 +51,17 @@ export const boardOfUrl = (pathname: string): BoardKey | null =>
 const hasBoardRight = (access: AdminAccess, key: BoardKey) =>
   access.rights.includes(BOARDS[key].edit) || access.rights.includes(BOARDS[key].admin);
 
-const dashboardOpen = (access: AdminAccess, id: string) => {
-  const s = access.studios[id];
-  return (
-    (access.rail === null || access.rail.includes("club")) &&
-    (s.owner || s.sections === null || s.sections.includes("dashboard"))
-  );
-};
-
 /**
- * Клубы, по которым считаются показатели раздела. «Настя» — где открыт
- * дашборд. «Лиза» — и без него: тогда все клубы сотрудника (старшему тренеру
- * остальной дашборд с выручкой закрыт).
+ * Клубы, по которым считаются показатели раздела. Остальной дашборд для него
+ * не нужен. «Лиза» — все клубы сотрудника: открытое старшему тренеру
+ * «Занятия» в одном клубе не должно менять цифры, от которых зависит премия.
+ * «Настя» — клубы, где открыт дашборд, а если он закрыт везде — тоже все.
  */
 export function boardStudioIds(access: AdminAccess, key: BoardKey): string[] {
   const all = Object.keys(access.studios);
-  const open = all.filter((id) => dashboardOpen(access, id));
-  return key === "coach" && open.length === 0 ? all : open;
+  if (key === "coach") return all;
+  const open = dashboardStudioIds(access);
+  return open.length === 0 ? all : open;
 }
 
 export const canOpenBoard = (access: AdminAccess, key: BoardKey) =>

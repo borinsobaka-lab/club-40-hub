@@ -1688,6 +1688,13 @@ AUTH_SETUP.md.
   и не будущей датой). RPC `manager_month_copy` / `_close` / `_reopen` — с
   `p_board`; актуальные определения всех `manager_*` — здесь. Отзывы о тренерах —
   только в базе. Тест — тот же.
+  **Подразделы дашборда — отдельными правами** (решение владельца 2026-12-29):
+  `db/migrations/2026-12-29_zzz_dashboard_sections_access.sql` — вместо
+  `club.dashboard` права `club.dashboard-control` / `-overview` / `-sales` /
+  `-clients` / `-classes` / `-marketing` (у кого был дашборд — открыты все),
+  блок каталога `dashboard` — вместе с `manager.*` и `coach.*`. Как и разделы
+  клуба, скрывает интерфейс, данные клуба ограничивает RLS. Тест —
+  `db/access.test.ts`.
   Язык клиентов для «Экспорта» (решение владельца 2026-12-10, рассылки и
   прозвон под акцию): `db/migrations/2026-12-10_client_languages.sql` — RPC
   `client_languages(p_studio_ids)` (security definer, клубы сети вызывающего

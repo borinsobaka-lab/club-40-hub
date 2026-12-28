@@ -7,7 +7,7 @@
  *   скриптов — 'scripts-edit' там же (ADMIN_SECTION_KEYS).
  * - Разделы клуба в студии — admin_studio_permissions.sections
  *   (CLUB_SECTION_KEYS — пункты меню клуба, см. CLUB_GROUPS в nav-sections.ts,
- *   и дашборд: он в рейке над студиями, но открывается по каждой студии).
+ *   и подразделы дашборда: он в рейке над студиями, но открывается по каждой).
  *
  * null — строки нет, доступно всё. С 2026-10-25 эти таблицы пишет пересчёт
  * прав из ролей («Пользователи и роли», lib/access/, ACCESS.md), а сетевые
@@ -39,8 +39,22 @@ export const RAIL_ACCESS_LABEL: Record<AdminSectionKey, string> = {
   "scripts-edit": "Скрипты LS: правка",
 };
 
+/**
+ * Подразделы показателей дашборда — у каждого своё право в клубе (решение
+ * владельца 2026-12-29). «Настя» и «Лиза» — по сетевым правам (BOARDS).
+ */
+export const DASHBOARD_SECTION_KEYS = [
+  "dashboard-control",
+  "dashboard-overview",
+  "dashboard-sales",
+  "dashboard-clients",
+  "dashboard-classes",
+  "dashboard-marketing",
+] as const;
+export type DashboardSectionKey = (typeof DASHBOARD_SECTION_KEYS)[number];
+
 export const CLUB_SECTION_KEYS = [
-  "dashboard",
+  ...DASHBOARD_SECTION_KEYS,
   "schedule",
   "clients",
   "client-memberships",
@@ -124,10 +138,9 @@ export function sectionStudioIds(access: AdminAccess, key: ClubSectionKey): stri
   return Object.keys(access.studios).filter((id) => canOpenClubSection(access, id, key));
 }
 
-/**
- * Студии, чьи показатели сотрудник видит на дашборде (раздел рейки над
- * студиями): роль в студии и открытый в ней раздел dashboard.
- */
+/** Студии, где сотруднику открыт хоть один подраздел показателей дашборда. */
 export function dashboardStudioIds(access: AdminAccess): string[] {
-  return sectionStudioIds(access, "dashboard");
+  return Object.keys(access.studios).filter((id) =>
+    DASHBOARD_SECTION_KEYS.some((key) => canOpenClubSection(access, id, key)),
+  );
 }
