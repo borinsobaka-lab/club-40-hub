@@ -1,0 +1,539 @@
+import { useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogForm,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FormField, SwitchRow } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type { Studio } from "@/hooks/use-studios";
+import {
+  createMonth,
+  invalidateManager,
+  managerPeopleQuery,
+  saveGoal,
+  saveMonth,
+  saveTask,
+} from "@/lib/manager/data";
+import {
+  METRICS,
+  METRIC_KEYS,
+  TASK_STATUS_LABEL,
+  metricOf,
+  monthRange,
+  monthTitle,
+  targetText,
+  type GoalDirection,
+  type GoalUnit,
+  type ManagerGoal,
+  type ManagerMonth,
+  type ManagerTask,
+  type TaskStatus,
+} from "@/lib/manager/logic";
+
+/** Окна «Руководителя клуба»: месяц, цель, факт цели, задача. */
+
+const NONE = "none";
+
+/** Число из поля; пусто — null, не число — undefined. */
+const parse = (raw: string): number | null | undefined => {
+  const value = raw.replace(/\s/g, "").replace(",", ".");
+  if (!value) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+};
+const show = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
+const text = (raw: string) => raw.trim() || null;
+
+function useSave(onDone: () => void) {
+  const qc = useQueryClient();
+  const [saving, setSaving] = useState(false);
+  const run = async (action: () => Promise<unknown>) => {
+    setSaving(true);
+    try {
+      await action();
+      await invalidateManager(qc);
+      onDone();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return { saving, run };
+}
+
+function FormDialog({
+  title,
+  description,
+  saving,
+  onSubmit,
+  onClose,
+  children,
+}: {
+  title: string;
+  description?: string;
+  saving: boolean;
+  onSubmit: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className={description ? undefined : "sr-only"}>
+            {description ?? title}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogForm onSubmit={onSubmit}>
+          <DialogBody>
+            <div className="space-y-4">{children}</div>
+          </DialogBody>
+          <DialogFooter>
+            <Button type="submit" disabled={saving}>
+              {saving && <Loader2 className="animate-spin" />}
+              Сохранить
+            </Button>
+          </DialogFooter>
+        </DialogForm>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Choice<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+}) {
+  return (
+    <Select value={value} onValueChange={(v) => onChange(v as T)}>
+      <SelectTrigger>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Новый месяц или его настройки: оклад, кому премия, пометки. */
+export function MonthDialog({
+  month,
+  row,
+  onClose,
+}: {
+  month: string;
+  row: ManagerMonth | null;
+  onClose: () => void;
+}) {
+  const { data: people = [] } = useQuery(managerPeopleQuery);
+  const [salary, setSalary] = useState(show(row?.base_salary || null));
+  const [payee, setPayee] = useState(row?.payee_id ?? NONE);
+  const [preliminary, setPreliminary] = useState(row?.preliminary ?? true);
+  const [trial, setTrial] = useState(row?.trial ?? false);
+  const [note, setNote] = useState(row?.note ?? "");
+  const { saving, run } = useSave(onClose);
+
+  const submit = () => {
+    const base = parse(salary);
+    if (base === undefined || (base ?? 0) < 0) return void toast.error("Оклад — число");
+    void run(async () => {
+      if (!row) await createMonth(month);
+      await saveMonth(month, {
+        base_salary: base ?? 0,
+        payee_id: payee === NONE ? null : payee,
+        preliminary,
+        trial,
+        note: text(note),
+      });
+    });
+  };
+
+  return (
+    <FormDialog title={monthTitle(month)} saving={saving} onSubmit={submit} onClose={onClose}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField
+          label="Руководитель"
+          tip="Кому начислить премию: при закрытии месяца она уйдёт надбавкой в «Зарплаты» этого сотрудника."
+        >
+          <Choice
+            value={payee}
+            onChange={setPayee}
+            options={[
+              { value: NONE, label: "Не выбран" },
+              ...people.map((p) => ({ value: p.id, label: p.full_name })),
+            ]}
+          />
+        </FormField>
+        <FormField
+          label="Оклад, ₾"
+          tip="Для итога на странице. Сам оклад платится как раньше: в «Зарплаты» отсюда уходит только премия."
+        >
+          <Input inputMode="decimal" value={salary} onChange={(e) => setSalary(e.target.value)} />
+        </FormField>
+      </div>
+      <SwitchRow
+        title="Предварительный расчёт"
+        hint="Планы ещё пересчитают: на странице будет пометка."
+        checked={preliminary}
+        onCheckedChange={setPreliminary}
+      />
+      <SwitchRow
+        title="Пробный месяц"
+        hint="Считаем как обычно, но премию в зарплату не отправляем."
+        checked={trial}
+        onCheckedChange={setTrial}
+      />
+      <FormField label="Пометка к месяцу">
+        <Textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      </FormField>
+    </FormDialog>
+  );
+}
+
+const DIRECTIONS: { value: GoalDirection; label: string }[] = [
+  { value: "gte", label: "Не меньше плана" },
+  { value: "lte", label: "Не больше плана" },
+];
+const UNITS: { value: GoalUnit; label: string }[] = [
+  { value: "num", label: "Число" },
+  { value: "pct", label: "Проценты" },
+  { value: "gel", label: "Лари" },
+];
+
+/** Цель: показатель, план, премия, условие. */
+export function GoalDialog({
+  month,
+  goal,
+  studios,
+  nextOrder,
+  onClose,
+}: {
+  month: string;
+  goal: ManagerGoal | null;
+  studios: Studio[];
+  nextOrder: number;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(goal?.title ?? "");
+  const [metric, setMetric] = useState(goal?.metric ?? NONE);
+  const [studio, setStudio] = useState(goal?.studio_id ?? NONE);
+  const [direction, setDirection] = useState<GoalDirection>(goal?.direction ?? "gte");
+  const [unit, setUnit] = useState<GoalUnit>(goal?.unit ?? "num");
+  const [target, setTarget] = useState(show(goal?.target));
+  const [bonus, setBonus] = useState(show(goal?.bonus));
+  const [owners, setOwners] = useState(goal?.owners ?? "");
+  const [details, setDetails] = useState(goal?.details ?? "");
+  const [condition, setCondition] = useState(goal?.condition ?? "");
+  const [hidden, setHidden] = useState(goal?.hidden ?? false);
+  const { saving, run } = useSave(onClose);
+  const def = metricOf(metric);
+
+  const pick = (key: string) => {
+    const next = metricOf(key);
+    if (next) {
+      // Название, взятое у прежнего показателя, меняется вместе с ним.
+      if (!title.trim() || title === def?.label) setTitle(next.label);
+      setUnit(next.unit);
+      setDirection(next.direction);
+    }
+    setMetric(key);
+  };
+
+  const submit = () => {
+    const plan = parse(target);
+    const sum = parse(bonus);
+    if (!title.trim()) return void toast.error("Укажите название цели");
+    if (plan === null || plan === undefined) return void toast.error("План — число");
+    if (sum === undefined || (sum ?? 0) < 0) return void toast.error("Премия — число");
+    void run(() =>
+      saveGoal(goal?.id ?? null, month, {
+        title: title.trim(),
+        metric: metric === NONE ? null : metric,
+        studio_id: studio === NONE ? null : studio,
+        direction,
+        unit,
+        target: plan,
+        bonus: sum ?? 0,
+        owners: text(owners),
+        details: text(details),
+        condition: text(condition),
+        hidden,
+        ...(goal ? {} : { sort_order: nextOrder }),
+      }),
+    );
+  };
+
+  return (
+    <FormDialog
+      title={goal ? "Цель" : "Новая цель"}
+      description={monthTitle(month)}
+      saving={saving}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <FormField
+        label="Откуда берём факт"
+        hint={def?.hint ?? "Факт вносится руками на карточке цели."}
+      >
+        <Choice
+          value={metric}
+          onChange={pick}
+          options={[
+            { value: NONE, label: "Вносим вручную" },
+            ...METRIC_KEYS.map((k) => ({ value: k as string, label: METRICS[k].label })),
+          ]}
+        />
+      </FormField>
+      <FormField label="Название" required>
+        <Input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+      </FormField>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="План" required>
+          <Input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
+        </FormField>
+        <FormField label="Премия, ₾" tip="Начисляется целиком, когда план выполнен.">
+          <Input inputMode="decimal" value={bonus} onChange={(e) => setBonus(e.target.value)} />
+        </FormField>
+        <FormField label="Выполнено, если">
+          <Choice value={direction} onChange={setDirection} options={DIRECTIONS} />
+        </FormField>
+        <FormField label="Считаем в">
+          <Choice value={unit} onChange={setUnit} options={UNITS} />
+        </FormField>
+        <FormField label="Клуб">
+          <Choice
+            value={studio}
+            onChange={setStudio}
+            options={[
+              { value: NONE, label: "Все клубы" },
+              ...studios.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
+        </FormField>
+        <FormField label="Ответственные" tip="Имена через запятую.">
+          <Input value={owners} maxLength={200} onChange={(e) => setOwners(e.target.value)} />
+        </FormField>
+      </div>
+      <FormField
+        label="Дополнительное условие"
+        tip="Проверяется вручную: пока его не отметили на карточке, цель не выполнена."
+      >
+        <Input value={condition} maxLength={300} onChange={(e) => setCondition(e.target.value)} />
+      </FormField>
+      <FormField label="Пояснение">
+        <Textarea
+          rows={3}
+          maxLength={2000}
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+        />
+      </FormField>
+      <SwitchRow
+        title="Скрыть цель"
+        hint="Не показывается в утверждённом месяце и не участвует в премии."
+        checked={hidden}
+        onCheckedChange={setHidden}
+      />
+    </FormDialog>
+  );
+}
+
+/** Факт цели: недостающее число, правка вручную, отметка условия. */
+export function FactDialog({ goal, onClose }: { goal: ManagerGoal; onClose: () => void }) {
+  const def = metricOf(goal.metric);
+  const [input, setInput] = useState(show(goal.input_value));
+  const [value, setValue] = useState(show(goal.manual_value));
+  const [note, setNote] = useState(goal.manual_note ?? "");
+  const [met, setMet] = useState(goal.condition_met);
+  const { saving, run } = useSave(onClose);
+
+  const submit = () => {
+    const base = parse(input);
+    const manual = parse(value);
+    if (base === undefined || manual === undefined || (base ?? 0) < 0)
+      return void toast.error("Введите число");
+    if (def && manual !== null && !note.trim())
+      return void toast.error("Напишите, почему факт отличается от портала");
+    void run(() =>
+      saveGoal(goal.id, goal.month, {
+        input_value: base,
+        manual_value: manual,
+        manual_note: text(note),
+        condition_met: met,
+      }),
+    );
+  };
+
+  return (
+    <FormDialog
+      title={goal.title}
+      description={`План — ${targetText(goal)}`}
+      saving={saving}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      {def?.input && (
+        <FormField label={def.input} hint="Этого числа нет в портале — возьмите его из CRM.">
+          <Input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} />
+        </FormField>
+      )}
+      <FormField
+        label={def ? "Поправить факт вручную" : "Факт"}
+        hint={def ? "Пусто — берём расчёт портала." : undefined}
+      >
+        <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+      </FormField>
+      <FormField label="Пояснение к факту">
+        <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+      </FormField>
+      {goal.condition && (
+        <SwitchRow
+          title="Условие выполнено"
+          hint={goal.condition}
+          checked={met}
+          onCheckedChange={setMet}
+        />
+      )}
+    </FormDialog>
+  );
+}
+
+/** Задача месяца. */
+export function TaskDialog({
+  month,
+  task,
+  goals,
+  canSetBonus,
+  nextOrder,
+  onClose,
+}: {
+  month: string;
+  task: ManagerTask | null;
+  goals: ManagerGoal[];
+  canSetBonus: boolean;
+  nextOrder: number;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(task?.title ?? "");
+  const [details, setDetails] = useState(task?.details ?? "");
+  const [owners, setOwners] = useState(task?.owners ?? "");
+  const [due, setDue] = useState(task ? (task.due_on ?? "") : monthRange(month).to);
+  const [status, setStatus] = useState<TaskStatus>(task?.status ?? "todo");
+  const [result, setResult] = useState(task?.result ?? "");
+  const [goalId, setGoalId] = useState(task?.goal_id ?? NONE);
+  const [bonus, setBonus] = useState(show(task?.bonus || null));
+  const { saving, run } = useSave(onClose);
+
+  const submit = () => {
+    const sum = parse(bonus);
+    if (!title.trim()) return void toast.error("Укажите задачу");
+    if (sum === undefined || (sum ?? 0) < 0) return void toast.error("Премия — число");
+    void run(() =>
+      saveTask(task?.id ?? null, month, {
+        title: title.trim(),
+        details: text(details),
+        owners: text(owners),
+        due_on: due || null,
+        status,
+        result: text(result),
+        goal_id: goalId === NONE ? null : goalId,
+        bonus: sum ?? 0,
+        ...(task ? {} : { sort_order: nextOrder }),
+      }),
+    );
+  };
+
+  return (
+    <FormDialog
+      title={task ? "Задача" : "Новая задача"}
+      description={monthTitle(month)}
+      saving={saving}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <FormField label="Задача" required>
+        <Input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+      </FormField>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Ответственные" tip="Имена через запятую.">
+          <Input value={owners} maxLength={200} onChange={(e) => setOwners(e.target.value)} />
+        </FormField>
+        <FormField label="Срок">
+          <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        </FormField>
+        <FormField label="Статус">
+          <Choice
+            value={status}
+            onChange={setStatus}
+            options={(Object.keys(TASK_STATUS_LABEL) as TaskStatus[]).map((s) => ({
+              value: s,
+              label: TASK_STATUS_LABEL[s],
+            }))}
+          />
+        </FormField>
+        <FormField label="К какой цели">
+          <Choice
+            value={goalId}
+            onChange={setGoalId}
+            options={[
+              { value: NONE, label: "Без цели" },
+              ...goals.map((g) => ({ value: g.id, label: g.title })),
+            ]}
+          />
+        </FormField>
+      </div>
+      <FormField label="Что сделать">
+        <Textarea
+          rows={3}
+          maxLength={2000}
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+        />
+      </FormField>
+      <FormField label="Результат">
+        <Textarea
+          rows={2}
+          maxLength={2000}
+          value={result}
+          onChange={(e) => setResult(e.target.value)}
+        />
+      </FormField>
+      {canSetBonus && (
+        <FormField label="Премия за задачу, ₾" optional>
+          <Input inputMode="decimal" value={bonus} onChange={(e) => setBonus(e.target.value)} />
+        </FormField>
+      )}
+    </FormDialog>
+  );
+}

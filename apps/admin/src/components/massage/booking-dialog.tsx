@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { PhoneInput, type PhoneValue } from "@/components/contact-inputs";
 import { SearchableCombobox } from "@/components/searchable-combobox";
 import {
-  KindChip,
+  ClientPayChip,
   MasterName,
   MassageClientName,
   parseAmount,
@@ -49,13 +49,18 @@ import {
   MASSAGE_KEY,
   useMassageAction,
   useMassageCatalog,
+  useMassageOwn,
   type MassageClubClient,
 } from "@/lib/massage/data";
 import {
+  BOOKING_KINDS,
   bookingKind,
   dayLabel,
+  expectedAmount,
+  formatPay,
   freeSlots,
   isPast,
+  isStarted,
   KIND_LABEL,
   lt,
   masterName,
@@ -281,6 +286,7 @@ function NewBooking({
   const [lang, setLang] = useState<ContentLang>(target.client?.lang ?? "en");
   const [comment, setComment] = useState("");
   const [gift, setGift] = useState(false);
+  const [trial, setTrial] = useState(false);
 
   const pick = (c: MassageClubClient | null) => {
     setClub(c);
@@ -312,6 +318,7 @@ function NewBooking({
           comment,
           lang,
           gift,
+          trial: trial && !gift,
         },
       },
       "Клиент записан",
@@ -342,6 +349,14 @@ function NewBooking({
             hint={`Осталось: ${club.gifts}. Спишется с абонемента клуба, вернётся при отмене.`}
             checked={gift}
             onCheckedChange={setGift}
+          />
+        )}
+        {!gift && (
+          <SwitchRow
+            title="Пробный сеанс"
+            hint="Бесплатно. Если клиент что-то заплатит, сумму впишут после сеанса."
+            checked={trial}
+            onCheckedChange={setTrial}
           />
         )}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -426,6 +441,8 @@ function BookingBody({
   const { confirm, confirmDialog } = useConfirm();
   const now = tbilisiNow();
   const past = isPast(b, now);
+  const started = isStarted(b, now);
+  const own = useMassageOwn();
   const cancelled = b.status === "cancelled";
   const kind = bookingKind(b);
   const ids = useMemo(() => (b.client_id ? [b.client_id] : []), [b.client_id]);
@@ -471,6 +488,15 @@ function BookingBody({
             ? "Не отправлялось"
             : "Уйдёт за час до сеанса",
     ],
+    ["Цена", formatMoneyPrecise(b.price)],
+    ...(own
+      ? [
+          [
+            "Вам за сеанс",
+            `${formatMoneyPrecise(b.payout)}${b.paid_at ? ` · выплачено ${formatDateTime(b.paid_at)}` : ""}`,
+          ] as [string, React.ReactNode],
+        ]
+      : []),
     ...(b.comment ? [["Комментарий", b.comment] as [string, React.ReactNode]] : []),
   ];
 
@@ -484,7 +510,7 @@ function BookingBody({
               Отменена{b.cancelled_by_name ? `: ${b.cancelled_by_name}` : ""}
             </StatusChip>
           ) : (
-            <KindChip kind={kind} />
+            <ClientPayChip b={b} />
           )}
         </div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
@@ -495,81 +521,80 @@ function BookingBody({
             </div>
           ))}
         </dl>
-        {!cancelled && (
+        {!cancelled && (started || !own) && (
           <div className="space-y-4 rounded-lg border p-4">
-            {kind !== "gift" && giftsLeft > 0 && (
+            {!b.outcome && kind !== "gift" && giftsLeft > 0 && (
               <InfoNote variant="info">
                 У клиента есть подарочные массажи из абонемента клуба: {giftsLeft}. Выберите
                 «Подарочный», чтобы списать один.
               </InfoNote>
             )}
-            <FormField
-              label="Чем оплачен сеанс"
-              htmlFor={null}
-              tip="По абонементу — визит спишется с абонемента на массаж по телефону клиента. Подарочный — с абонемента клуба."
-            >
-              <SegmentedControl
-                aria-label="Чем оплачен сеанс"
-                value={kind}
-                onChange={(k: BookingKind) =>
-                  void run(
-                    "massage_booking_set_kind",
-                    { p_id: b.id, p_kind: k },
-                    `Оплата: ${KIND_LABEL[k].toLowerCase()}`,
-                  )
-                }
-                options={(["self", "membership", "gift"] as BookingKind[]).map((k) => ({
-                  value: k,
-                  label: KIND_LABEL[k],
-                }))}
-              />
-            </FormField>
-            {kind === "self" && (
-              <FormField
-                label={
-                  b.client_paid_at
-                    ? `Оплачено ${formatDateTime(b.client_paid_at)}`
-                    : `Оплата клиента — нажмите способ (цена ${formatMoneyPrecise(b.price)})`
-                }
-                htmlFor={null}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <Input
-                    inputMode="decimal"
-                    aria-label="Сумма, ₾"
-                    className="w-24"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+            {started ? (
+              <SessionResult key={`${b.outcome}|${kind}|${b.client_paid_amount}`} b={b} own={own} />
+            ) : (
+              <>
+                <FormField label="Чем оплачен сеанс" htmlFor={null} tip={KIND_TIP}>
+                  <KindPicker
+                    value={kind}
+                    onChange={(k) =>
+                      void run(
+                        "massage_booking_set_kind",
+                        { p_id: b.id, p_kind: k },
+                        `Оплата: ${KIND_LABEL[k].toLowerCase()}`,
+                      )
+                    }
                   />
-                  <PayMethodPicker value={b.client_payment_method ?? ""} onChange={pay} />
-                  {b.client_paid_at && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => pay(null)}
-                    >
-                      Снять отметку
-                    </Button>
-                  )}
-                </div>
-              </FormField>
+                </FormField>
+                {kind === "self" && (
+                  <FormField
+                    label={
+                      b.client_paid_at
+                        ? `Предоплата внесена ${formatDateTime(b.client_paid_at)}`
+                        : `Предоплата — нажмите способ (цена ${formatMoneyPrecise(b.price)})`
+                    }
+                    htmlFor={null}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        inputMode="decimal"
+                        aria-label="Сумма, ₾"
+                        className="w-24"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                      />
+                      <PayMethodPicker value={b.client_payment_method ?? ""} onChange={pay} />
+                      {b.client_paid_at && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => pay(null)}
+                        >
+                          Снять отметку
+                        </Button>
+                      )}
+                    </div>
+                  </FormField>
+                )}
+              </>
             )}
-            <SwitchRow
-              title={`Выплачено массажисту: ${formatMoneyPrecise(b.payout)}`}
-              hint={b.paid_at ? formatDateTime(b.paid_at) : undefined}
-              checked={!!b.paid_at}
-              disabled={busy}
-              onCheckedChange={(on) =>
-                void run("massage_bookings_payout", { p_ids: [b.id], p_paid: on })
-              }
-            />
+            {!own && b.outcome === "done" && (
+              <SwitchRow
+                title={`Выплачено массажисту: ${formatMoneyPrecise(b.payout)}`}
+                hint={b.paid_at ? formatDateTime(b.paid_at) : undefined}
+                checked={!!b.paid_at}
+                disabled={busy}
+                onCheckedChange={(on) =>
+                  void run("massage_bookings_payout", { p_ids: [b.id], p_paid: on })
+                }
+              />
+            )}
           </div>
         )}
       </DialogBody>
       <DialogFooter>
-        {!cancelled && (
+        {!own && !cancelled && (
           <Button
             variant="destructive"
             className="sm:mr-auto"
@@ -579,12 +604,169 @@ function BookingBody({
             Отменить запись
           </Button>
         )}
-        <Button variant="outline" onClick={() => onMode("edit")}>
-          Изменить клиента
+        <Button variant="outline" onClick={() => (own ? onClose() : onMode("edit"))}>
+          {own ? "Закрыть" : "Изменить клиента"}
         </Button>
-        {!cancelled && !past && <Button onClick={() => onMode("move")}>Перенести</Button>}
+        {!own && !cancelled && !past && <Button onClick={() => onMode("move")}>Перенести</Button>}
       </DialogFooter>
       {confirmDialog}
+    </>
+  );
+}
+
+const KIND_TIP =
+  "По абонементу — визит спишется с абонемента на массаж по телефону клиента. Подарочный — с абонемента клуба. Пробный — бесплатно, если не вписать сумму.";
+
+function KindPicker({
+  value,
+  onChange,
+}: {
+  value: BookingKind;
+  onChange: (k: BookingKind) => void;
+}) {
+  // Четыре варианта: на телефоне SegmentedControl не поместился бы в строку.
+  return (
+    <div role="radiogroup" aria-label="Чем оплачен сеанс" className="flex flex-wrap gap-2">
+      {BOOKING_KINDS.map((k) => (
+        <Button
+          key={k}
+          type="button"
+          role="radio"
+          aria-checked={k === value}
+          size="sm"
+          variant={k === value ? "default" : "outline"}
+          onClick={() => onChange(k)}
+        >
+          {KIND_LABEL[k]}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** Итог сеанса: состоялся и сколько внёс клиент, или не пришёл. */
+function SessionResult({ b, own }: { b: MassageBooking; own: boolean }) {
+  const { run, busy } = useMassageAction();
+  const [kind, setKind] = useState<BookingKind>(bookingKind(b));
+  const expected = expectedAmount(kind, b.price);
+  const paid = b.client_paid_at ? (b.client_paid_amount ?? 0) : null;
+  const [custom, setCustom] = useState(paid !== null && paid !== expected);
+  const [amount, setAmount] = useState(paid ? String(paid) : "");
+  const [method, setMethod] = useState<MassagePayMethod | "">(b.client_payment_method ?? "");
+  const value = custom ? parseAmount(amount) : expected;
+  const done = b.outcome === "done";
+  const marked = b.outcome && (
+    <p className="text-sm">
+      <StatusChip tone={done ? "positive" : "negative"}>
+        {done ? "Сеанс состоялся" : "Клиент не пришёл"}
+      </StatusChip>
+      {b.outcome_at && (
+        <span className="ml-2 text-muted-foreground">
+          {b.outcome_by_name ? `${b.outcome_by_name}, ` : ""}
+          {formatDateTime(b.outcome_at)}
+        </span>
+      )}
+    </p>
+  );
+
+  // Выплаченный сеанс массажист не правит — база ответила бы отказом.
+  if (own && b.paid_at)
+    return (
+      <>
+        {marked}
+        <ClientPayChip b={b} />
+      </>
+    );
+
+  const save = () => {
+    if (value === null || Number.isNaN(value))
+      return void toast.error("Впишите, сколько заплатил клиент");
+    if (value > 0 && !method) return void toast.error("Выберите, как клиент заплатил");
+    void run(
+      "massage_booking_complete",
+      {
+        p_id: b.id,
+        p_outcome: "done",
+        p_kind: kind,
+        p_amount: value,
+        p_method: value > 0 ? method : null,
+      },
+      done ? "Сохранено" : "Сеанс отмечен",
+    );
+  };
+  const mark = (outcome: "no_show" | null) =>
+    void run(
+      "massage_booking_complete",
+      { p_id: b.id, p_outcome: outcome },
+      outcome ? "Отмечено: клиент не пришёл" : "Отметка снята",
+    );
+
+  return (
+    <>
+      {marked}
+      {b.outcome !== "no_show" && (
+        <>
+          <FormField label="Чем оплачен сеанс" htmlFor={null} tip={KIND_TIP}>
+            <KindPicker
+              value={kind}
+              onChange={(k) => {
+                setKind(k);
+                setCustom(false);
+              }}
+            />
+          </FormField>
+          <FormField label="Сколько заплатил клиент" htmlFor={null} required>
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl
+                aria-label="Сколько заплатил клиент"
+                value={custom ? "custom" : "default"}
+                onChange={(v) => setCustom(v === "custom")}
+                options={[
+                  {
+                    value: "default",
+                    label: expected > 0 ? formatPay(expected) : "Ничего",
+                  },
+                  { value: "custom", label: "Другая сумма" },
+                ]}
+              />
+              {custom && (
+                <Input
+                  autoFocus
+                  inputMode="decimal"
+                  aria-label="Сумма, ₾"
+                  placeholder="₾"
+                  className="w-24"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              )}
+            </div>
+          </FormField>
+          {value !== 0 && (
+            <FormField label="Как заплатил" htmlFor={null} required>
+              <PayMethodPicker value={method} onChange={setMethod} />
+            </FormField>
+          )}
+        </>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {b.outcome !== "no_show" && (
+          <Button type="button" disabled={busy} onClick={save}>
+            {busy && <Loader2 className="animate-spin" />}
+            {done ? "Сохранить" : "Сеанс состоялся"}
+          </Button>
+        )}
+        {!b.outcome && (
+          <Button type="button" variant="outline" disabled={busy} onClick={() => mark("no_show")}>
+            Клиент не пришёл
+          </Button>
+        )}
+        {b.outcome && !b.paid_at && (
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => mark(null)}>
+            Снять отметку
+          </Button>
+        )}
+      </div>
     </>
   );
 }

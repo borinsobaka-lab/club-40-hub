@@ -195,6 +195,8 @@ export const DASHBOARD_ITEM: ClubNavItem = {
 
 /** «Руководителю» — первая страница дашборда: на неё ведёт «Дашборд» в рейке. */
 export const DASHBOARD_CONTROL_URL = "/dashboard/control";
+/** «Руководитель клуба»: цели и премия (lib/manager/logic.ts). */
+export const DASHBOARD_MANAGER_URL = "/dashboard/manager";
 
 /**
  * Меню раздела «Дашборд»: подразделы показателей. Как и сам дашборд, они
@@ -204,6 +206,8 @@ export const DASHBOARD_ITEMS: NavItem[] = [
   // Сводка руководителя (2026-11-10, lib/dashboard-control.ts) — первой:
   // с неё начинается дашборд (решение владельца 2026-12-16).
   { title: DASHBOARD_TITLES.control, url: DASHBOARD_CONTROL_URL, icon: Crown },
+  // Цели, премия и задачи руководителя (2026-12-28) — по праву manager.*.
+  { title: DASHBOARD_TITLES.manager, url: DASHBOARD_MANAGER_URL, icon: Flag },
   { title: DASHBOARD_TITLES.overview, url: DASHBOARD_ITEM.url, icon: PieChart2, exact: true },
   { title: DASHBOARD_TITLES.sales, url: "/dashboard/sales", icon: GraphUp },
   { title: DASHBOARD_TITLES.clients, url: "/dashboard/clients", icon: UsersGroupRounded },
@@ -260,7 +264,8 @@ export const CRM_ITEMS: NavItem[] = [
  * «Массаж» (решение владельца 2026-12-28, MASSAGE.md) — студия массажа NEBA:
  * записи, расписание, клиенты и деньги; сайт записи booking.neba.space
  * работает с той же базой. Права — «Массаж: записи и расписание»
- * (massage.view) и «Массаж: финансы и настройка» (massage.manage).
+ * (massage.view), «Массаж: финансы и настройка» (massage.manage) и «Массаж:
+ * свои сеансы» (massage.own — массажисту: «Записи», «Расписание», «Отзывы»).
  */
 export const MASSAGE_URL = "/massage";
 export const MASSAGE_WORK_ITEMS: NavItem[] = [
@@ -608,7 +613,13 @@ export function canOpenPath(
   }
   if (section === "academy") return hasAcademyRight(access, academyNeed(pathname));
   // Дашборд над студиями: открыт, если открыт хоть в одной студии.
-  if (section === "dashboard") return dashboardStudioIds(access).length > 0;
+  if (section === "dashboard")
+    return (
+      dashboardStudioIds(access).length > 0 &&
+      (!matches(pathname, DASHBOARD_MANAGER_URL) ||
+        access.rights.includes("manager.edit") ||
+        access.rights.includes("manager.admin"))
+    );
   if (section === "analytics")
     return ANALYTICS_DATA_ITEMS.some((i) => matches(pathname, i.url))
       ? !!access.analytics?.manage
@@ -620,7 +631,13 @@ export function canOpenPath(
   if (section === "massage")
     return MASSAGE_SETUP_ITEMS.some((i) => matches(pathname, i.url))
       ? access.rights.includes("massage.manage")
-      : access.rights.includes("massage.view") || access.rights.includes("massage.manage");
+      : access.rights.includes("massage.view") ||
+          access.rights.includes("massage.manage") ||
+          // Массажист: только свои записи, расписание и отзывы.
+          (access.rights.includes("massage.own") &&
+            [MASSAGE_URL, "/massage/schedule", "/massage/reviews"].includes(
+              pathname.replace(/\/$/, ""),
+            ));
   if (section === "audio")
     return AUDIO_SETUP_ITEMS.some((i) => matches(pathname, i.url))
       ? access.rights.includes("audio.manage")

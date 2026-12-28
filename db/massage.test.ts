@@ -610,6 +610,402 @@ describe.skipIf(!url)("Массаж (база)", () => {
       expect((await row(tx, "old1")).paid_at).toBeNull();
     }));
 
+  test("итог сеанса: сумма по умолчанию и своя, пробный, не пришёл, снятие отметки", () =>
+    scenario(async (tx) => {
+      const { desk, d1, d2 } = await setup(tx);
+      const yesterday = await day(tx, -1);
+      /** Прошедший неотмеченный сеанс: записан на завтра, перенесён в прошлое сервером. */
+      const past = async (start: string, p: Record<string, unknown> = {}) => {
+        await as(tx, desk);
+        const id = await book(tx, { date: d1, start, ...p });
+        await asServer(tx);
+        await tx`update massage_bookings set date = ${yesterday}::date where id = ${id}`;
+        await as(tx, desk);
+        return id;
+      };
+      const done = (
+        id: string,
+        kind: string | null,
+        amount: number | null,
+        method: string | null,
+      ) =>
+        tx`select massage_booking_complete(${id}, 'done', ${kind}, ${amount}::numeric, ${method})`;
+
+      await as(tx, desk);
+      const future = await book(tx, { date: d2 });
+      expect(await failure(tx, () => done(future, null, null, "cash"))).toContain("ещё не начался");
+
+      const a = await past("10:00");
+      expect(await failure(tx, () => done(a, "self", null, null))).toContain("как клиент заплатил");
+      await done(a, "self", null, "cash");
+      let r = await row(tx, a);
+      expect([r.outcome, Number(r.client_paid_amount), r.client_payment_method]).toEqual([
+        "done",
+        79,
+        "cash",
+      ]);
+      expect(r.outcome_by_name).toBe("Анна Админ");
+      await done(a, "self", 60.5, "card");
+      expect(Number((await row(tx, a)).client_paid_amount)).toBe(60.5);
+
+      // Выплатили массажисту — итог не снять; сняли выплату — можно, оплата уходит с отметкой.
+      expect(
+        (await tx`select massage_bookings_payout(${tx.array([a], "text")}, true) as n`)[0].n,
+      ).toBe(1);
+      expect(await failure(tx, () => tx`select massage_booking_complete(${a}, null)`)).toContain(
+        "уже выплачено",
+      );
+      await tx`select massage_bookings_payout(${tx.array([a], "text")}, false)`;
+      await tx`select massage_booking_complete(${a}, null)`;
+      r = await row(tx, a);
+      expect([r.outcome, r.client_paid_at, r.client_paid_amount]).toEqual([null, null, null]);
+
+      // Неотмеченный сеанс массажисту не выплачивается; не пришёл — без просьбы об отзыве.
+      expect(
+        (await tx`select massage_bookings_payout(${tx.array([a], "text")}, true) as n`)[0].n,
+      ).toBe(0);
+      await tx`select massage_booking_complete(${a}, 'no_show')`;
+      r = await row(tx, a);
+      expect([r.outcome, r.client_paid_at, r.review_request_sent_at !== null]).toEqual([
+        "no_show",
+        null,
+        true,
+      ]);
+      await tx`select massage_booking_complete(${a}, null)`;
+      expect((await row(tx, a)).review_request_sent_at).toBeNull();
+
+      // Пробный: бесплатно по умолчанию, сумма — руками; абонемент его не спишет.
+      const t = await past("11:00", { trial: true, client_phone: "+995 555 77 77 77" });
+      await tx`select massage_membership_save(${{ client_phone: "+995555777777", total: 5, sold_on: yesterday }}::jsonb)`;
+      await done(t, null, null, null);
+      r = await row(tx, t);
+      expect([r.trial, r.membership, Number(r.client_paid_amount)]).toEqual([true, false, 0]);
+      await done(t, "trial", 30, "transfer");
+      expect(Number((await row(tx, t)).client_paid_amount)).toBe(30);
+
+      // Предоплата остаётся, если клиент не пришёл.
+      const pre = await past("12:00");
+      await tx`select massage_booking_client_paid(${pre}, 'card', 79)`;
+      await asServer(tx);
+      await tx`update massage_bookings set client_paid_at = now() - interval '2 days' where id = ${pre}`;
+      await as(tx, desk);
+      await tx`select massage_booking_complete(${pre}, 'no_show')`;
+      expect(Number((await row(tx, pre)).client_paid_amount)).toBe(79);
+    }));
+
+  test("подарочный состоялся: массаж списан, доплату можно вписать; перенос снимает итог", () =>
+    scenario(async (tx) => {
+      const { studio, desk, d1, d2 } = await setup(tx);
+      const { client, cm } = await gifted(tx, studio);
+      await as(tx, desk);
+      const id = await book(tx, { date: d1, client_id: client });
+      await asServer(tx);
+      await tx`update massage_bookings set date = massage_today() - 1 where id = ${id}`;
+      await as(tx, desk);
+      await tx`select massage_booking_complete(${id}, 'done', 'gift')`;
+      let r = await row(tx, id);
+      expect([r.gift, r.outcome, r.client_paid_at]).toEqual([true, "done", null]);
+      expect(await left(tx, cm.id)).toBe(1);
+      await tx`select massage_booking_complete(${id}, 'done', 'gift', 20, 'cash')`;
+      expect(Number((await row(tx, id)).client_paid_amount)).toBe(20);
+      await tx`select massage_booking_move(${id}, 'sp1', 'svc1', ${d2}, '11:00')`;
+      r = await row(tx, id);
+      expect(r.outcome).toBeNull();
+    }));
+
+  test("массажист: видит и отмечает только своё, после выплаты не правит", () =>
+    scenario(async (tx) => {
+      const { studio, desk, other, d1 } = await setup(tx);
+      const master = await staff(tx, studio, "Анна Массажист", ["massage.own"]);
+      await asServer(tx);
+      await tx`update massage_specialists set email = (select upper(email) from auth.users where id = ${master}) where id = 'sp1'`;
+      await as(tx, desk);
+      const mine = await book(tx, { date: d1, start: "10:00" });
+      const alien = await book(tx, { date: d1, start: "12:00", specialist_id: "sp2" });
+      await asServer(tx);
+      await tx`update massage_bookings set date = massage_today() - 1 where id in (${mine}, ${alien})`;
+      await tx`insert into massage_reviews (id, specialist_id, author_name, rating) values
+        ('own', 'sp1', 'Мария', 5), ('alien', 'sp2', 'Олег', 5)`;
+
+      await as(tx, master);
+      const seen = await tx`select distinct specialist_id as s from massage_bookings`;
+      expect(seen.map((x: { s: string }) => x.s)).toEqual(["sp1"]);
+      expect(
+        (await tx`select id from massage_reviews where id in ('own', 'alien')`).map(
+          (x: { id: string }) => x.id,
+        ),
+      ).toEqual(["own"]);
+      expect(
+        (await tx`select id from massage_specialists`).map((x: { id: string }) => x.id),
+      ).toEqual(["sp1"]);
+      expect((await tx`select distinct specialist_id from massage_days`).length).toBe(1);
+      expect((await tx`select * from massage_services`).length).toBe(2);
+      for (const t of ["massage_settings", "massage_memberships", "massage_invites"])
+        expect((await tx.unsafe(`select * from ${t}`)).length).toBe(0);
+      expect((await tx`select massage_status() as s`)[0].s).toMatchObject({
+        ready: true,
+        own: true,
+        linked: true,
+      });
+      expect((await tx`select * from massage_gifts()`).length).toBe(0);
+
+      await tx`select massage_booking_complete(${mine}, 'done', 'self', 79, 'cash')`;
+      expect((await row(tx, mine)).outcome_by_name).toBe("Анна Массажист");
+      expect(
+        await failure(
+          tx,
+          () => tx`select massage_booking_complete(${alien}, 'done', 'self', 79, 'cash')`,
+        ),
+      ).toContain("Нет доступа");
+      expect(await failure(tx, () => tx`select massage_booking_cancel(${mine})`)).toContain(
+        "Нет доступа",
+      );
+      expect(
+        await failure(
+          tx,
+          () => tx`select massage_bookings_payout(${tx.array([mine], "text")}, true)`,
+        ),
+      ).toContain("Нет доступа");
+      expect(await failure(tx, () => tx`select massage_set_kind(${mine}, 'trial')`)).toContain(
+        "permission denied",
+      );
+
+      await as(tx, desk);
+      await tx`select massage_bookings_payout(${tx.array([mine], "text")}, true)`;
+      await as(tx, master);
+      expect(
+        await failure(
+          tx,
+          () => tx`select massage_booking_complete(${mine}, 'done', 'self', 1, 'cash')`,
+        ),
+      ).toContain("администратор");
+      await as(tx, other);
+      expect(
+        await failure(tx, () => tx`select massage_booking_complete(${mine}, 'done')`),
+      ).toContain("Нет доступа");
+    }));
+
+  test("выплату отметили в прежней админке — сеанс состоялся", () =>
+    scenario(async (tx) => {
+      const { desk, d1 } = await setup(tx);
+      await as(tx, desk);
+      const id = await book(tx, { date: d1 });
+      await asServer(tx);
+      await tx`update massage_bookings set date = massage_today() - 1 where id = ${id}`;
+      const [{ doc }] = await tx`select massage_doc() as doc`;
+      doc.bookings.find((b: { id: string }) => b.id === id).paidAt = Date.now();
+      await tx`select massage_put_bookings(${doc.bookings}::jsonb, false)`;
+      const r = await row(tx, id);
+      expect([r.outcome, r.paid_at !== null, r.outcome_at !== null]).toEqual(["done", true, true]);
+    }));
+
+  test("массажист в приложении: связь ставит управляющий; свои записи и выплаты", () =>
+    scenario(async (tx) => {
+      const { studio, boss, desk, d1, d2 } = await setup(tx);
+      const [{ id: card }] =
+        await tx`insert into clients (studio_id, full_name, email) values (${studio}, 'Анна', 'app@example.com') returning id`;
+      // Учётную запись к карточке привязывает handle_new_user.
+      const [{ id: user }] =
+        await tx`insert into auth.users (email) values ('app@example.com') returning id`;
+      await tx`update clients set user_id = ${user} where id = ${card}`;
+      const link = () =>
+        tx`insert into app_masseur_links (client_id, specialist_id) values (${card}, 'sp1')`;
+      await tx`update massage_bookings set date = date - 400`;
+
+      await as(tx, user);
+      for (const q of [
+        tx`select masseur_app_me() as r`,
+        tx`select masseur_schedule() as r`,
+        tx`select masseur_payouts() as r`,
+      ])
+        expect((await q)[0].r).toBeNull();
+      // Клиент сам себя массажистом не сделает, сотрудник без права управления — тоже.
+      expect(await failure(tx, link)).toContain("row-level security");
+      await as(tx, desk);
+      expect(await failure(tx, link)).toContain("row-level security");
+      await as(tx, boss);
+      await link();
+      const future = await book(tx, { date: d1, name: "Ольга", phone: "+995 555 11 22 33" });
+      await book(tx, { date: d2, specialist_id: "sp2", name: "Чужой" });
+      const ids: string[] = [];
+      for (const start of ["11:00", "12:00", "13:00"])
+        ids.push(await book(tx, { date: d2, start, name: "Мария" }));
+      const [done, missed, waiting] = ids;
+      await asServer(tx);
+      // Прошедшие — в прошлом месяце: тест не зависит от сегодняшнего числа.
+      await tx`update massage_bookings set date = (date_trunc('month', massage_today()) - interval '3 days')::date
+                where id = any (${tx.array(ids, "text")})`;
+      await as(tx, boss);
+      await tx`select massage_booking_complete(${done}, 'done', 'self', 79, 'cash')`;
+      await tx`select massage_booking_complete(${missed}, 'no_show')`;
+
+      await as(tx, user);
+      expect((await tx`select masseur_app_me() as r`)[0].r.specialist_id).toBe("sp1");
+      const [{ r: plan }] = await tx`select masseur_schedule(30) as r`;
+      expect(plan.days.map((d: { date: string }) => d.date)).toEqual([d1, d2]);
+      expect(plan.days[0].windows).toEqual([{ start: "10:00", end: "18:00" }]);
+      expect(plan.days[0].bookings.map((b: { id: string }) => b.id)).toEqual([future]);
+      expect(plan.days[0].bookings[0].kind).toBe("self");
+      expect(plan.days[1].bookings).toEqual([]);
+
+      const [{ r: pay }] = await tx`select masseur_payouts(-1) as r`;
+      const byId = Object.fromEntries(pay.sessions.map((x: { id: string }) => [x.id, x]));
+      expect(Object.keys(byId).sort()).toEqual([...ids].sort());
+      expect([byId[done].outcome, byId[missed].outcome, byId[waiting].outcome]).toEqual([
+        "done",
+        "no_show",
+        null,
+      ]);
+      const payout = Number(byId[done].payout);
+      expect([pay.done_count, pay.waiting_count, Number(pay.total), Number(pay.paid)]).toEqual([
+        1,
+        1,
+        payout,
+        0,
+      ]);
+      expect(Number(pay.due_all)).toBeGreaterThanOrEqual(payout);
+      // Напрямую таблицы закрыты, итог и связь клиент не меняет.
+      expect((await tx`select * from massage_bookings`).length).toBe(0);
+      expect((await tx`select * from app_masseur_links`).length).toBe(0);
+      expect(
+        await failure(tx, () => tx`select masseur_booking_json(null::massage_bookings)`),
+      ).toContain("permission denied");
+
+      await as(tx, desk);
+      await tx`select massage_bookings_payout(${tx.array([done], "text")}, true)`;
+      await as(tx, user);
+      expect(Number((await tx`select masseur_payouts(-1) as r`)[0].r.paid)).toBe(payout);
+    }));
+
+  test("массажист вносит оплату в приложении: только свой сеанс, наличные или QR", () =>
+    scenario(async (tx) => {
+      const { studio, boss, desk, d1, d2 } = await setup(tx);
+      const [{ id: card }] =
+        await tx`insert into clients (studio_id, full_name, email) values (${studio}, 'Анна', 'app@example.com') returning id`;
+      const [{ id: user }] =
+        await tx`insert into auth.users (email) values ('app@example.com') returning id`;
+      await tx`update clients set user_id = ${user} where id = ${card}`;
+      await as(tx, boss);
+      const mine = await book(tx, { date: d2, name: "Мария" });
+      const missed = await book(tx, { date: d2, start: "13:00", name: "Олег" });
+      const alien = await book(tx, { date: d1, specialist_id: "sp2", name: "Чужой" });
+      const save = (id: string, outcome: string, amount: number | null, method: string | null) =>
+        tx`select masseur_session_complete(${id}, ${outcome}, ${amount}, ${method})`;
+
+      // Не массажисту закрыто.
+      await as(tx, user);
+      expect(await failure(tx, () => save(mine, "done", 79, "qr"))).toContain("Нет доступа");
+      await as(tx, boss);
+      await tx`insert into app_masseur_links (client_id, specialist_id) values (${card}, 'sp1')`;
+      await as(tx, user);
+      expect(await failure(tx, () => save(mine, "done", 79, "qr"))).toContain("ещё не начался");
+      expect((await tx`select masseur_schedule() as r`)[0].r.pending).toEqual([]);
+
+      await asServer(tx);
+      await tx`update massage_bookings set date = massage_today() - 3 where id in (${mine}, ${missed}, ${alien})`;
+      await as(tx, user);
+      const pending = async () =>
+        (await tx`select masseur_schedule() as r`)[0].r.pending.map((b: { id: string }) => b.id);
+      expect(await pending()).toEqual([mine, missed]);
+      expect(await failure(tx, () => save(alien, "done", 79, "qr"))).toContain("Нет доступа");
+      expect(await failure(tx, () => save(mine, "done", 79, null))).toContain("как клиент");
+      expect(await failure(tx, () => save(mine, "done", 79, "bitcoin"))).toContain("как клиент");
+      await save(mine, "done", 60, "qr");
+      await save(missed, "no_show", null, null);
+      expect(await pending()).toEqual([]);
+      await asServer(tx);
+      const read = async (id: string) =>
+        (
+          await tx`select outcome, client_paid_amount::float8 as amount, client_payment_method as method, client_paid_at is not null as paid
+                     from massage_bookings where id = ${id}`
+        )[0];
+      expect({ ...(await read(mine)) }).toEqual({
+        outcome: "done",
+        amount: 60,
+        method: "qr",
+        paid: true,
+      });
+      expect((await read(missed)).outcome).toBe("no_show");
+      // Ошибся — исправил; после выплаты массажисту — уже нет.
+      await as(tx, user);
+      await save(mine, "done", 79, "cash");
+      await as(tx, desk);
+      await tx`select massage_bookings_payout(${tx.array([mine], "text")}, true)`;
+      await as(tx, user);
+      expect(await failure(tx, () => save(mine, "done", 10, "cash"))).toContain("администратор");
+      expect(
+        await failure(
+          tx,
+          () => tx`select massage_session_save(${mine}, 'done', null, 1, 'cash', true)`,
+        ),
+      ).toContain("permission denied");
+      await asServer(tx);
+      expect({ ...(await read(mine)) }).toMatchObject({ amount: 79, method: "cash" });
+    }));
+
+  test("отзывы о массаже — в рейтинге и карточке сотрудника", () =>
+    scenario(async (tx) => {
+      const { studio, boss } = await setup(tx);
+      const [{ id: trainer }] =
+        await tx`insert into trainers (full_name, role) values ('Анна', 'masseur') returning id`;
+      await tx`insert into trainer_studios (trainer_id, studio_id) values (${trainer}, ${studio})`;
+      const [{ id: card }] =
+        await tx`insert into clients (studio_id, full_name, email) values (${studio}, 'Клиент', 'rev@example.com') returning id`;
+      const [{ id: user }] =
+        await tx`insert into auth.users (email) values ('rev@example.com') returning id`;
+      await tx`update clients set user_id = ${user} where id = ${card}`;
+      const rating = async () => {
+        await asServer(tx);
+        const [t] =
+          await tx`select rating_avg::float8 as avg, rating_count as n from trainers where id = ${trainer}`;
+        return [t.avg, t.n];
+      };
+      const published = async () => {
+        await as(tx, user);
+        return (
+          await tx`select author, message, rating from client_trainer_comments_published(${trainer})`
+        ).map((x: Record<string, unknown>) => ({ ...x }));
+      };
+      await tx`delete from massage_reviews`;
+      await tx`insert into massage_reviews (id, specialist_id, author_name, rating, text, date) values
+        ('r1', 'sp1', 'Мария Котова', 5, 'Супер', '2026-12-01'),
+        ('r2', 'sp1', 'Client', 4, 'Хорошо', '2026-12-02'),
+        ('r3', 'sp1', 'Олег', 3, '', '2026-12-03'),
+        ('r4', 'sp2', 'Чужой', 1, 'Не сюда', '2026-12-04')`;
+      expect(await rating()).toEqual([null, 0]);
+      expect(await published()).toEqual([]);
+
+      await asServer(tx);
+      await tx`update massage_specialists set trainer_id = ${trainer} where id = 'sp1'`;
+      expect(await rating()).toEqual([4, 3]);
+      expect(await published()).toEqual([
+        { author: null, message: "Хорошо", rating: 4 },
+        { author: "Мария К.", message: "Супер", rating: 5 },
+      ]);
+      expect(
+        (
+          await tx`select comments_count as n from client_trainer_comment_counts(array[${trainer}]::uuid[])`
+        )[0].n,
+      ).toBe(2);
+
+      // Новый отзыв, правка и удаление — сразу в рейтинге.
+      await asServer(tx);
+      await tx`insert into massage_reviews (id, specialist_id, author_name, rating) values ('r5', 'sp1', 'Ия', 5)`;
+      expect(await rating()).toEqual([4.25, 4]);
+      await tx`update massage_reviews set rating = 5 where id = 'r3'`;
+      expect(await rating()).toEqual([4.75, 4]);
+      await as(tx, boss);
+      await tx`select massage_review_delete('r2')`;
+      expect(await rating()).toEqual([5, 3]);
+      await tx`update massage_specialists set trainer_id = null where id = 'sp1'`;
+      expect(await rating()).toEqual([null, 0]);
+
+      // Массажист в портале читает только свои.
+      const [{ id: masseur }] = await tx`select id from auth.users where email = 'rev@example.com'`;
+      await as(tx, masseur);
+      expect((await tx`select id from massage_reviews`).length).toBe(0);
+    }));
+
   test("приглашение — не чаще раза в 14 дней", () =>
     scenario(async (tx) => {
       const { boss } = await setup(tx);

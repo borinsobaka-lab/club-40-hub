@@ -41,7 +41,11 @@ import { SaleKindPickerDialog } from "@/components/sale-kind-picker";
 import { ClientDialog, type SavedClient } from "@/components/client-form-dialog";
 import { ClientAppTab } from "@/components/client-app-tab";
 import { ClientDiagnosticsTab } from "@/components/client-diagnostics-tab";
-import { ClientAdminField, ClientTrainerField } from "@/components/client-trainer-field";
+import {
+  ClientAdminField,
+  ClientMasseurField,
+  ClientTrainerField,
+} from "@/components/client-trainer-field";
 import { TrainerCommentsBlock } from "@/components/trainer-comments-block";
 import { ClientCommentsCard } from "@/components/client-comments";
 import { useActiveStudioId } from "@/hooks/use-active-studio";
@@ -684,6 +688,8 @@ function ClientCard({ client: initial, onClose }: { client: ClientLike; onClose:
               <ClientTrainerField clientId={client.id} cardStudioId={cardStudioId} />
               {/* …и администратор (2026-11-26): «Мои смены» и «Выплаты». */}
               <ClientAdminField clientId={client.id} cardStudioId={cardStudioId} />
+              {/* …и массажист (2026-12-28): «Мои записи» и «Выплаты». */}
+              <ClientMasseurField clientId={client.id} />
               <ClientAppTab clientId={client.id} hasUser={!!userId} />
             </TabsContent>
 

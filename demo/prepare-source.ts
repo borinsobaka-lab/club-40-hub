@@ -48,8 +48,6 @@ if (app === "admin") {
   patch("src/integrations/supabase/env.ts", [
     [`import.meta.env.VITE_SUPABASE_URL ?? ""`, ORIGIN],
   ]);
-  // Скриншоты нужны круглый год — без новогодней полосы.
-  patch("src/lib/winter-season.ts", [[/return month === 11 [^;]+;/, "return month > 99;"]]);
   // Языки: русский и английский, без грузинского; банки — российские.
   patch("src/lib/content-i18n.ts", [
     [`TranslatedLang[] = ["en", "ka"]`, `TranslatedLang[] = ["en"]`],

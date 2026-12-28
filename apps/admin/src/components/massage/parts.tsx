@@ -12,17 +12,17 @@ import { Button } from "@/components/ui/button";
 import { FormField, InfoNote } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { StatusChip, type StatusTone } from "@/components/ui/status-chip";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContentLang } from "@/lib/content-i18n";
 import { formatPhone, initials } from "@/lib/format";
-import { massageStatusQuery, withText } from "@/lib/massage/data";
+import { massageStatusQuery, useMassageOwn, withText } from "@/lib/massage/data";
 import {
-  KIND_LABEL,
+  bookingPay,
   masterName,
   PAY_LABEL,
   PAY_METHODS,
-  type BookingKind,
+  tbilisiNow,
   type LText,
   type MassageBooking,
   type MassagePayMethod,
@@ -35,6 +35,13 @@ export const MASSAGE_SETTINGS_URL = "/massage/settings";
 export function MassageGate({ children }: { children: ReactNode }) {
   const { data: status, isLoading } = useQuery(massageStatusQuery);
   if (isLoading) return <CardSkeleton rows={6} />;
+  if (status?.own && !status.linked)
+    return (
+      <InfoNote variant="warning" className="max-w-2xl">
+        Почта, с которой вы вошли, не указана ни в одной карточке массажиста. Попросите
+        администратора вписать её в «Массаж» → «Массажисты».
+      </InfoNote>
+    );
   if (status?.ready) return children;
   return (
     <InfoNote variant="info" className="max-w-2xl space-y-2 text-sm">
@@ -53,26 +60,10 @@ export function MassageGate({ children }: { children: ReactNode }) {
   );
 }
 
-const KIND_TONE: Record<BookingKind, StatusTone> = {
-  self: "neutral",
-  membership: "info",
-  gift: "strong",
-};
-export function KindChip({ kind }: { kind: BookingKind }) {
-  return <StatusChip tone={KIND_TONE[kind]}>{KIND_LABEL[kind]}</StatusChip>;
-}
-
-/** Оплата клиента одним чипом. */
+/** Итог сеанса и оплата одним чипом. */
 export function ClientPayChip({ b }: { b: MassageBooking }) {
-  if (b.gift) return <KindChip kind="gift" />;
-  if (b.membership) return <KindChip kind="membership" />;
-  if (b.client_paid_at)
-    return (
-      <StatusChip tone="positive">
-        {b.client_payment_method ? PAY_LABEL[b.client_payment_method] : "Оплачено"}
-      </StatusChip>
-    );
-  return <StatusChip tone="warning">Не отмечена</StatusChip>;
+  const pay = bookingPay(b, tbilisiNow());
+  return <StatusChip tone={pay.tone}>{pay.text}</StatusChip>;
 }
 
 export function MasterAvatar({
@@ -109,7 +100,9 @@ export function MassageClientName({
   clientId: string | null;
 }) {
   const text = name || "Без имени";
-  return clientId ? (
+  // Карточки клиентов клуба массажисту закрыты.
+  const own = useMassageOwn();
+  return clientId && !own ? (
     <ClientNameLink clientId={clientId} crmLink={null}>
       {text}
     </ClientNameLink>

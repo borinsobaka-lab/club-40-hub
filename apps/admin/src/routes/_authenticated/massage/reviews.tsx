@@ -33,7 +33,12 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/lib/format";
-import { massageReviewsQuery, useMassageAction, useMassageCatalog } from "@/lib/massage/data";
+import {
+  massageReviewsQuery,
+  useMassageAction,
+  useMassageCatalog,
+  useMassageOwn,
+} from "@/lib/massage/data";
 import { averageRating, masterName, tbilisiNow, type MassageReview } from "@/lib/massage/logic";
 
 export const Route = createFileRoute("/_authenticated/massage/reviews")({
@@ -46,15 +51,19 @@ const ALL = "all";
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
 function MassageReviewsPage() {
+  // Массажист свои отзывы только читает.
+  const own = useMassageOwn();
   const [edit, setEdit] = useState<MassageReview | "new" | null>(null);
   return (
     <AdminShell
       title="Отзывы о массаже"
       actions={
-        <Button onClick={() => setEdit("new")}>
-          <Plus />
-          Добавить
-        </Button>
+        own ? undefined : (
+          <Button onClick={() => setEdit("new")}>
+            <Plus />
+            Добавить
+          </Button>
+        )
       }
     >
       <MassageGate>
@@ -76,6 +85,7 @@ function MassageReviewsPage() {
 }
 
 function List({ onEdit }: { onEdit: (r: MassageReview) => void }) {
+  const own = useMassageOwn();
   const { data = [], isLoading } = useQuery(massageReviewsQuery);
   const { specialists, specialist } = useMassageCatalog();
   const { run, busy } = useMassageAction();
@@ -91,7 +101,7 @@ function List({ onEdit }: { onEdit: (r: MassageReview) => void }) {
   const remove = async (r: MassageReview) => {
     const ok = await confirm({
       title: "Удалить отзыв?",
-      description: `${r.author_name}, ${stars(r.rating)} — исчезнет с сайта записи и из рейтинга.`,
+      description: `${r.author_name}, ${stars(r.rating)} — исчезнет с сайта записи, из приложения и из рейтинга.`,
     });
     if (ok) await run("massage_review_delete", { p_id: r.id }, "Отзыв удалён");
   };
@@ -99,19 +109,21 @@ function List({ onEdit }: { onEdit: (r: MassageReview) => void }) {
     <div className="max-w-4xl space-y-3">
       <TableToolbar>
         <ToolbarSearch value={search} onChange={setSearch} placeholder="Автор или текст" />
-        <Select value={master} onValueChange={setMaster}>
-          <SelectTrigger className="w-48" aria-label="Массажист">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Все массажисты</SelectItem>
-            {specialists.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {masterName(s)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {!own && (
+          <Select value={master} onValueChange={setMaster}>
+            <SelectTrigger className="w-48" aria-label="Массажист">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Все массажисты</SelectItem>
+              {specialists.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {masterName(s)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <ToolbarReset
           active={!!search || master !== ALL}
           onReset={() => {
@@ -150,20 +162,27 @@ function List({ onEdit }: { onEdit: (r: MassageReview) => void }) {
                 </p>
                 {r.text && <p className="whitespace-pre-line">{r.text}</p>}
               </div>
-              <div className="flex shrink-0">
-                <Button variant="ghost" size="icon" aria-label="Изменить" onClick={() => onEdit(r)}>
-                  <Pencil />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Удалить"
-                  disabled={busy}
-                  onClick={() => void remove(r)}
-                >
-                  <Trash2 className="text-destructive" />
-                </Button>
-              </div>
+              {!own && (
+                <div className="flex shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Изменить"
+                    onClick={() => onEdit(r)}
+                  >
+                    <Pencil />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Удалить"
+                    disabled={busy}
+                    onClick={() => void remove(r)}
+                  >
+                    <Trash2 className="text-destructive" />
+                  </Button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -205,7 +224,8 @@ function ReviewForm({ row, onClose }: { row: MassageReview | null; onClose: () =
       <DialogHeader>
         <DialogTitle>{row ? "Отзыв" : "Новый отзыв"}</DialogTitle>
         <DialogDescription>
-          Показывается на сайте записи. Отзывы клиентов после сеанса приходят сюда сами.
+          Показывается на сайте записи и в карточке массажиста в приложении. Отзывы клиентов после
+          сеанса приходят сюда сами.
         </DialogDescription>
       </DialogHeader>
       <DialogBody className="space-y-4">

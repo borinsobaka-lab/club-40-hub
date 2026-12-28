@@ -4,11 +4,12 @@
  * запросов: их делает lib/massage/data.ts, расчёты проверяет logic.test.ts.
  */
 import type { ContentLang } from "@/lib/content-i18n";
+import { formatMoney, formatMoneyPrecise } from "@/lib/format";
 
 /** Текст на языках сайта записи. */
 export type LText = Partial<Record<ContentLang, string>>;
 export type TimeRange = { start: string; end: string };
-export type MassagePayMethod = "cash" | "card" | "transfer";
+export type MassagePayMethod = "cash" | "qr" | "card" | "transfer";
 
 export type MassageService = {
   id: string;
@@ -62,6 +63,13 @@ export type MassageBooking = {
   reminder_sent_at: string | null;
   membership: boolean;
   membership_id: string | null;
+  /** Пробный сеанс: по умолчанию бесплатно. */
+  trial: boolean;
+  /** Итог: состоялся, клиент не пришёл, null — не отмечен. */
+  outcome: "done" | "no_show" | null;
+  /** Пусто у «состоялся» — сеанс прошёл до появления отметок. */
+  outcome_at: string | null;
+  outcome_by_name: string | null;
   gift: boolean;
   gift_membership_id: string | null;
   client_id: string | null;
@@ -113,19 +121,21 @@ export type MassageSettings = {
 };
 
 export type MassageCatalog = {
-  settings: MassageSettings;
+  settings: MassageSettings | null;
   services: MassageService[];
   specialists: MassageSpecialist[];
 };
 
 /** Чем оплачен сеанс. */
-export type BookingKind = "self" | "membership" | "gift";
+export type BookingKind = "self" | "membership" | "gift" | "trial";
 
 export const KIND_LABEL: Record<BookingKind, string> = {
   self: "Клиент платит",
   membership: "По абонементу",
   gift: "Подарочный",
+  trial: "Пробный",
 };
+export const BOOKING_KINDS = Object.keys(KIND_LABEL) as BookingKind[];
 export const SOURCE_LABEL: Record<MassageBooking["source"], string> = {
   site: "Сайт записи",
   admin: "Прежняя админка",
@@ -134,6 +144,7 @@ export const SOURCE_LABEL: Record<MassageBooking["source"], string> = {
 };
 export const PAY_LABEL: Record<MassagePayMethod, string> = {
   cash: "Наличные",
+  qr: "QR",
   card: "Карта",
   transfer: "Перевод",
 };
@@ -160,8 +171,16 @@ export function masterName(s: MassageSpecialist | undefined): string {
   return s ? `${lt(s.first_name)} ${lt(s.last_name)}`.trim() || "Без имени" : "Удалён";
 }
 
-export const bookingKind = (b: Pick<MassageBooking, "gift" | "membership">): BookingKind =>
-  b.gift ? "gift" : b.membership ? "membership" : "self";
+export const bookingKind = (
+  b: Pick<MassageBooking, "gift" | "membership" | "trial">,
+): BookingKind => (b.gift ? "gift" : b.membership ? "membership" : b.trial ? "trial" : "self");
+
+/** Сколько клиент должен заплатить за сеанс. */
+export const expectedAmount = (kind: BookingKind, price: number) => (kind === "self" ? price : 0);
+
+/** Прошёл до появления отметок: сколько внёс клиент, тогда не записывали. */
+export const isLegacy = (b: Pick<MassageBooking, "outcome" | "outcome_at">) =>
+  b.outcome === "done" && !b.outcome_at;
 
 export const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 export const toHHMM = (min: number) =>
@@ -211,6 +230,52 @@ export function isPast(
   now: { date: string; minutes: number },
 ): boolean {
   return b.date < now.date || (b.date === now.date && toMin(b.end_time) <= now.minutes);
+}
+
+/** Сеанс начался — его уже можно отметить. */
+export function isStarted(
+  b: Pick<MassageBooking, "date" | "start_time">,
+  now: { date: string; minutes: number },
+): boolean {
+  return b.date < now.date || (b.date === now.date && toMin(b.start_time) <= now.minutes);
+}
+
+/** Сеанс закончился, а состоялся ли он, не отмечено. */
+export const awaitsMark = (b: MassageBooking, now: { date: string; minutes: number }) =>
+  b.status === "confirmed" && !b.outcome && isPast(b, now);
+
+/** «79», «60,50» — без пустых копеек. */
+export const formatPay = (n: number) =>
+  Number.isInteger(n) ? formatMoney(n) : formatMoneyPrecise(n);
+
+export type BookingPay = {
+  text: string;
+  tone: "neutral" | "positive" | "warning" | "negative" | "info" | "strong";
+};
+
+/** Чем кончилась запись и сколько за неё внесли — одной строкой. */
+export function bookingPay(b: MassageBooking, now: { date: string; minutes: number }): BookingPay {
+  if (b.status === "cancelled") return { text: "Отменена", tone: "negative" };
+  const kind = bookingKind(b);
+  const amount = b.client_paid_at ? (b.client_paid_amount ?? 0) : null;
+  const method = b.client_payment_method ? ` · ${PAY_LABEL[b.client_payment_method]}` : "";
+  const paid = amount ? `${formatPay(amount)}${method}` : "";
+  if (b.outcome === "no_show")
+    return { text: paid ? `Не пришёл · ${paid}` : "Не пришёл", tone: "negative" };
+  if (awaitsMark(b, now))
+    return {
+      text: `Не отмечен · ${paid || (kind === "self" ? formatPay(b.price) : KIND_LABEL[kind].toLowerCase())}`,
+      tone: "warning",
+    };
+  if (kind !== "self")
+    return {
+      text: paid ? `${KIND_LABEL[kind]} · ${paid}` : KIND_LABEL[kind],
+      tone: kind === "gift" ? "strong" : "info",
+    };
+  if (amount !== null) return { text: paid || formatPay(0), tone: "positive" };
+  if (isLegacy(b)) return { text: `${formatPay(b.price)} по прайсу`, tone: "neutral" };
+  if (b.outcome === "done") return { text: "Сумма не указана", tone: "warning" };
+  return { text: `${formatPay(b.price)} на месте`, tone: "neutral" };
 }
 
 export function byTime(a: MassageBooking, b: MassageBooking): number {
@@ -331,7 +396,7 @@ export function massageClients(
     const pick = <K extends keyof MassageBooking>(f: K) =>
       [...sorted].reverse().find((b) => b[f])?.[f] ?? null;
     const ok = sorted.filter((b) => b.status === "confirmed");
-    const done = ok.filter((b) => isPast(b, now));
+    const done = ok.filter((b) => isPast(b, now) && b.outcome !== "no_show");
     return {
       key,
       name: pick("client_name") ?? "Без имени",
@@ -349,29 +414,36 @@ export function massageClients(
   });
 }
 
+/** Сумма и число сеансов. */
+type Tally = { count: number; total: number };
+
 export type MassageFinance = {
+  /** Состоявшиеся сеансы. */
   sessions: number;
   cancelled: number;
-  /** Сеансы, за которые клиент платит сам: сумма по ценам записей. */
-  selfTotal: number;
-  selfCount: number;
-  /** Из них отмечено оплаченным. */
-  paidTotal: number;
-  paidCount: number;
+  /** Не пришли; total — оставшаяся предоплата. */
+  noShow: Tally;
+  /** Прошли, но не отмечены: в доход не входят; total — сколько ждём с клиентов. */
+  waiting: Tally;
+  byKind: Record<BookingKind, Tally>;
+  /** Прошли до появления отметок — считаются по цене записи (часть «Клиент платит»). */
+  legacy: Tally;
+  /** Состоялись, но сколько внёс клиент, не указано. */
+  noAmount: number;
+  /** Насколько клиенты заплатили меньше цены. */
+  discount: number;
   byMethod: Record<MassagePayMethod, number>;
   /** Продажи абонементов на массаж. */
   membershipsTotal: number;
   membershipsCount: number;
   /** Проданы, но сумма не указана (заведены в прежней админке). */
   membershipsNoPrice: number;
-  membershipSessions: number;
-  giftSessions: number;
   /** Подарочные по цене прайса — во что подарок обошёлся студии массажа. */
-  giftTotal: number;
+  giftValue: number;
   payout: number;
   payoutPaid: number;
   payoutDue: number;
-  /** Доход: сеансы клиентов и абонементы. */
+  /** Доход: внесённое за сеансы и абонементы. */
   income: number;
   profit: number;
   masters: {
@@ -387,10 +459,9 @@ export type MassageFinance = {
 };
 
 /**
- * Деньги за период: проведённые сеансы (закончились) по дате сеанса и продажи
- * абонементов по дате продажи. Доход считается по ценам записей: пометка
- * оплаты появилась только в портале, и у прежних записей её нет — сколько
- * не отмечено, показывается отдельно.
+ * Деньги за период: сеансы по дате сеанса и продажи абонементов по дате
+ * продажи. Доход — внесённое клиентами: сумму вписывают при отметке «сеанс
+ * состоялся». У сеансов, прошедших до появления отметок, её нет — они по цене.
  */
 export function massageFinance(
   bookings: MassageBooking[],
@@ -401,22 +472,24 @@ export function massageFinance(
 ): MassageFinance {
   const inPeriod = (d: string | null) => !!d && d >= from && d <= to;
   const all = bookings.filter((b) => inPeriod(b.date));
-  const done = all.filter((b) => b.status === "confirmed" && isPast(b, now));
+  const active = all.filter((b) => b.status === "confirmed");
+  const done = active.filter((b) => b.outcome === "done");
+  const noShow = active.filter((b) => b.outcome === "no_show");
   const sold = memberships.filter((m) => inPeriod(m.sold_on ?? m.start_date));
-  const sum = <T>(list: T[], f: (x: T) => number) =>
-    Math.round(list.reduce((s, x) => s + f(x), 0) * 100) / 100;
-  // Отмеченная сумма точнее цены: клиенту могли сделать скидку.
+  const round = (v: number) => Math.round(v * 100) / 100;
+  const sum = <T>(list: T[], f: (x: T) => number) => round(list.reduce((s, x) => s + f(x), 0));
+  const byPrice = (b: MassageBooking) =>
+    isLegacy(b) && !b.client_paid_at && bookingKind(b) === "self";
   const earned = (b: MassageBooking) =>
-    bookingKind(b) === "self"
-      ? b.client_paid_at
-        ? (b.client_paid_amount ?? b.price)
-        : b.price
-      : 0;
-  const self = done.filter((b) => bookingKind(b) === "self");
-  const paid = self.filter((b) => b.client_paid_at);
-  const gifts = done.filter((b) => b.gift);
+    b.client_paid_at ? (b.client_paid_amount ?? 0) : byPrice(b) ? b.price : 0;
+  const tally = (list: MassageBooking[], f = earned): Tally => ({
+    count: list.length,
+    total: sum(list, f),
+  });
+  const ofKind = (k: BookingKind) => done.filter((b) => bookingKind(b) === k);
+  const paidSelf = ofKind("self").filter((b) => b.client_paid_at);
   const membershipsTotal = sum(sold, (m) => m.price ?? 0);
-  const selfTotal = sum(self, earned);
+  const income = round(sum([...done, ...noShow], earned) + membershipsTotal);
   const payout = sum(done, (b) => b.payout);
   const payoutPaid = sum(
     done.filter((b) => b.paid_at),
@@ -434,16 +507,26 @@ export function massageFinance(
     );
   return {
     sessions: done.length,
-    cancelled: all.filter((b) => b.status === "cancelled").length,
-    selfTotal,
-    selfCount: self.length,
-    paidTotal: sum(paid, earned),
-    paidCount: paid.length,
+    cancelled: all.length - active.length,
+    noShow: tally(noShow),
+    waiting: tally(
+      active.filter((b) => awaitsMark(b, now)),
+      (b) => expectedAmount(bookingKind(b), b.price),
+    ),
+    byKind: {
+      self: tally(ofKind("self")),
+      trial: tally(ofKind("trial")),
+      membership: tally(ofKind("membership")),
+      gift: tally(ofKind("gift")),
+    },
+    legacy: tally(done.filter(byPrice)),
+    noAmount: ofKind("self").filter((b) => !b.client_paid_at && !isLegacy(b)).length,
+    discount: sum(paidSelf, (b) => Math.max(0, b.price - earned(b))),
     byMethod: Object.fromEntries(
       PAY_METHODS.map((m) => [
         m,
         sum(
-          paid.filter((b) => b.client_payment_method === m),
+          [...done, ...noShow].filter((b) => b.client_payment_method === m),
           earned,
         ),
       ]),
@@ -451,14 +534,12 @@ export function massageFinance(
     membershipsTotal,
     membershipsCount: sold.length,
     membershipsNoPrice: sold.filter((m) => m.price == null).length,
-    membershipSessions: done.filter((b) => bookingKind(b) === "membership").length,
-    giftSessions: gifts.length,
-    giftTotal: sum(gifts, (b) => b.price),
+    giftValue: sum(ofKind("gift"), (b) => b.price),
     payout,
     payoutPaid,
-    payoutDue: Math.round((payout - payoutPaid) * 100) / 100,
-    income: Math.round((selfTotal + membershipsTotal) * 100) / 100,
-    profit: Math.round((selfTotal + membershipsTotal - payout) * 100) / 100,
+    payoutDue: round(payout - payoutPaid),
+    income,
+    profit: round(income - payout),
     masters: group(
       (b) => b.specialist_id,
       (id, l) => {

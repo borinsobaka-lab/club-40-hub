@@ -167,6 +167,26 @@ describe("права в админке", () => {
   });
 });
 
+describe("«Руководитель клуба»", () => {
+  test("страница — только с правом manager.*, остальной дашборд — как был", () => {
+    const staff: AdminAccess = {
+      ...NETWORK,
+      rail: ["club"],
+      studios: { [A]: { owner: false, sections: ["dashboard"] } },
+    };
+    expect(canOpenPath(staff, A, "/dashboard/control")).toBe(true);
+    expect(canOpenPath(staff, A, "/dashboard/manager")).toBe(false);
+    expect(canOpenPath({ ...staff, rights: ["manager.edit"] }, A, "/dashboard/manager")).toBe(true);
+    expect(canOpenPath({ ...staff, rights: ["manager.admin"] }, A, "/dashboard/manager")).toBe(
+      true,
+    );
+    // Право без дашборда ни в одном клубе страницу не открывает: считать не по чему.
+    expect(
+      canOpenPath({ ...staff, studios: {}, rights: ["manager.edit"] }, A, "/dashboard/manager"),
+    ).toBe(false);
+  });
+});
+
 describe("клубы раздела", () => {
   test("только клубы, где раздел открыт", () => {
     expect(sectionStudioIds(limited, "cash")).toEqual([B]);

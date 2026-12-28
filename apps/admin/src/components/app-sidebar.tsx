@@ -19,6 +19,7 @@ import {
   MASSAGE_WORK_ITEMS,
   CLUB_GROUPS,
   DASHBOARD_ITEMS,
+  DASHBOARD_MANAGER_URL,
   MANAGE_GROUPS,
   MOBILE_APP_ITEMS,
   REQUESTS_URL,
@@ -82,10 +83,6 @@ const QUIET_BADGES = new Set(["/nps", AUDIO_AGREEMENTS_URL]);
  * раздела — в шапке, группе хватит нейтральной подписи.
  */
 const SECTION_MENUS: Partial<Record<RailSectionKey, { title: string; groups: NavGroup[] }>> = {
-  dashboard: {
-    title: "Дашборд",
-    groups: [{ key: "dashboard", label: "Разделы", items: DASHBOARD_ITEMS }],
-  },
   app: {
     title: "Мобильное приложение",
     groups: [{ key: "mobile", label: "Разделы", items: MOBILE_APP_ITEMS }],
@@ -303,98 +300,121 @@ export function AppSidebar() {
                   ]
                 : [],
             }
-          : key === "analytics"
+          : key === "dashboard"
             ? {
-                // «Данные» (загрузка и справочники) — по праву analytics.manage.
-                title: "Аналитика сети",
-                groups: access
-                  ? [
-                      { key: "analytics", label: "Отчёты", items: ANALYTICS_ITEMS },
-                      {
-                        key: "analytics-data",
-                        label: "Данные",
-                        items: ANALYTICS_DATA_ITEMS.filter((i) =>
-                          canOpenPath(access, studioId, i.url),
-                        ),
-                      },
-                    ].filter((g) => g.items.length > 0)
-                  : [],
+                // «Руководитель клуба» — по праву manager.edit / manager.admin.
+                title: "Дашборд",
+                groups: [
+                  {
+                    key: "dashboard",
+                    label: "Разделы",
+                    items: DASHBOARD_ITEMS.filter(
+                      (i) =>
+                        i.url !== DASHBOARD_MANAGER_URL ||
+                        (!!access && canOpenPath(access, studioId, i.url)),
+                    ),
+                  },
+                ],
               }
-            : key === "crm"
+            : key === "analytics"
               ? {
-                  // «Настройки» — по праву «CRM: настройка».
-                  title: "CRM",
+                  // «Данные» (загрузка и справочники) — по праву analytics.manage.
+                  title: "Аналитика сети",
                   groups: access
                     ? [
+                        { key: "analytics", label: "Отчёты", items: ANALYTICS_ITEMS },
                         {
-                          key: "crm",
-                          label: "Разделы",
-                          items: CRM_ITEMS.filter((i) => canOpenPath(access, studioId, i.url)).map(
-                            (i) =>
+                          key: "analytics-data",
+                          label: "Данные",
+                          items: ANALYTICS_DATA_ITEMS.filter((i) =>
+                            canOpenPath(access, studioId, i.url),
+                          ),
+                        },
+                      ].filter((g) => g.items.length > 0)
+                    : [],
+                }
+              : key === "crm"
+                ? {
+                    // «Настройки» — по праву «CRM: настройка».
+                    title: "CRM",
+                    groups: access
+                      ? [
+                          {
+                            key: "crm",
+                            label: "Разделы",
+                            items: CRM_ITEMS.filter((i) =>
+                              canOpenPath(access, studioId, i.url),
+                            ).map((i) =>
                               i.url === CRM_TASKS_URL
                                 ? { ...i, badge: crmDueTasks }
                                 : i.url === CRM_INBOX_URL
                                   ? { ...i, badge: crmUnread }
                                   : i,
-                          ),
-                        },
-                      ]
-                    : [],
-                }
-              : key === "massage"
-                ? {
-                    title: "Массаж",
-                    groups: access
-                      ? [
-                          { key: "massage", label: "Работа", items: MASSAGE_WORK_ITEMS },
-                          {
-                            key: "massage-setup",
-                            label: "Управление",
-                            items: MASSAGE_SETUP_ITEMS.filter((i) =>
-                              canOpenPath(access, studioId, i.url),
                             ),
                           },
-                        ].filter((g) => g.items.length > 0)
+                        ]
                       : [],
                   }
-                : key === "audio"
+                : key === "massage"
                   ? {
-                      title: "Аудиоаналитика",
+                      title: "Массаж",
                       groups: access
                         ? [
                             {
-                              key: "audio",
-                              label: "Разговоры",
-                              items: AUDIO_WORK_ITEMS.map((i) =>
-                                i.url === AUDIO_AGREEMENTS_URL ? { ...i, badge: audioOpen } : i,
+                              key: "massage",
+                              label: "Работа",
+                              items: MASSAGE_WORK_ITEMS.filter((i) =>
+                                canOpenPath(access, studioId, i.url),
                               ),
                             },
                             {
-                              key: "audio-setup",
+                              key: "massage-setup",
                               label: "Управление",
-                              items: AUDIO_SETUP_ITEMS.filter((i) =>
+                              items: MASSAGE_SETUP_ITEMS.filter((i) =>
                                 canOpenPath(access, studioId, i.url),
                               ),
                             },
                           ].filter((g) => g.items.length > 0)
                         : [],
                     }
-                  : key === "manage"
+                  : key === "audio"
                     ? {
-                        // Блоки «Знания», «Доступы», «Клубы»; закрытые сотруднику пункты не показываем.
-                        title: "Управление",
+                        title: "Аудиоаналитика",
                         groups: access
-                          ? MANAGE_GROUPS.map((g) => ({
-                              ...g,
-                              items: g.items.filter(
-                                (i) =>
-                                  canOpenPath(access, studioId, i.url) &&
-                                  (i.url !== WORKDAY_SETTINGS_URL || workdayStudios.length > 0),
-                              ),
-                            })).filter((g) => g.items.length > 0)
+                          ? [
+                              {
+                                key: "audio",
+                                label: "Разговоры",
+                                items: AUDIO_WORK_ITEMS.map((i) =>
+                                  i.url === AUDIO_AGREEMENTS_URL ? { ...i, badge: audioOpen } : i,
+                                ),
+                              },
+                              {
+                                key: "audio-setup",
+                                label: "Управление",
+                                items: AUDIO_SETUP_ITEMS.filter((i) =>
+                                  canOpenPath(access, studioId, i.url),
+                                ),
+                              },
+                            ].filter((g) => g.items.length > 0)
                           : [],
                       }
-                    : SECTION_MENUS[key];
+                    : key === "manage"
+                      ? {
+                          // Блоки «Знания», «Доступы», «Клубы»; закрытые сотруднику пункты не показываем.
+                          title: "Управление",
+                          groups: access
+                            ? MANAGE_GROUPS.map((g) => ({
+                                ...g,
+                                items: g.items.filter(
+                                  (i) =>
+                                    canOpenPath(access, studioId, i.url) &&
+                                    (i.url !== WORKDAY_SETTINGS_URL || workdayStudios.length > 0),
+                                ),
+                              })).filter((g) => g.items.length > 0)
+                            : [],
+                        }
+                      : SECTION_MENUS[key];
   const sectionMenu = menuFor(railKey);
   const clubShown = !sectionMenu || allSections;
   const feedbackStudios = useSectionStudios("feedback");

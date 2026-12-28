@@ -1,5 +1,7 @@
-import type { Translator } from "@/i18n";
+import { msg, type Translator } from "@/i18n";
+import type { Locale } from "@/i18n/locales";
 import { GOAL_LABEL } from "./profile-labels";
+import type { MassageText, MasseurBooking, MasseurDay } from "./queries";
 
 /** Подписи экранов тренера без запросов к базе — их проверяют тесты. */
 
@@ -139,4 +141,78 @@ export function payoutDays<
     d.total = Math.round(d.total * 100) / 100;
   }
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/* ── Массажист ── */
+
+/** Текст «Массажа»: язык клиента → английский → русский → любой. */
+export function massageText(text: MassageText, locale: Locale) {
+  return [text?.[locale], text?.en, text?.ru, text?.ka].map((x) => x?.trim()).find(Boolean) ?? null;
+}
+
+const KIND: Record<Exclude<MasseurBooking["kind"], "self">, string> = {
+  membership: msg("По абонементу"),
+  gift: msg("Подарочный"),
+  trial: msg("Пробный"),
+};
+const METHOD: Record<NonNullable<MasseurBooking["client_method"]>, string> = {
+  cash: msg("наличные"),
+  qr: msg("QR"),
+  card: msg("карта"),
+  transfer: msg("перевод"),
+};
+
+type PayFields = Pick<
+  MasseurBooking,
+  "kind" | "price" | "outcome" | "legacy" | "client_paid" | "client_method"
+>;
+
+/** Чем оплачен сеанс: «79 ₾ на месте», «По абонементу», «79 ₾ · наличные». */
+export function massagePay(b: PayFields, t: Translator) {
+  const method = b.client_method ? ` · ${t(METHOD[b.client_method])}` : "";
+  const paid = b.client_paid ? `${payoutMoney(b.client_paid, t)}${method}` : null;
+  if (b.kind !== "self") return paid ? `${t(KIND[b.kind])} + ${paid}` : t(KIND[b.kind]);
+  if (paid) return b.outcome === "done" ? paid : `${t("Предоплата")} ${paid}`;
+  if (b.outcome === "done")
+    return b.legacy ? payoutMoney(b.price, t) : t("Клиент ничего не заплатил");
+  if (b.outcome === "no_show") return null;
+  return t("{amount} на месте", { amount: payoutMoney(b.price, t) });
+}
+
+/** «10:00–14:00, 15:00–19:00» — часы работы без перерывов. */
+export function workHours(day: Pick<MasseurDay, "windows" | "breaks">) {
+  let parts = day.windows.map((w) => ({ ...w }));
+  for (const b of day.breaks)
+    parts = parts.flatMap((w) =>
+      b.end <= w.start || b.start >= w.end
+        ? [w]
+        : [
+            { start: w.start, end: b.start },
+            { start: b.end, end: w.end },
+          ].filter((x) => x.start < x.end),
+    );
+  return parts.map((w) => `${w.start}–${w.end}`).join(", ");
+}
+
+/** Сеансы по дням (порядок — как пришли) с начисленным за день. */
+export function massagePayoutDays(sessions: MasseurBooking[]) {
+  const days = new Map<string, MasseurBooking[]>();
+  for (const s of sessions) days.set(s.date, [...(days.get(s.date) ?? []), s]);
+  return [...days].map(([date, list]) => ({
+    date,
+    sessions: list,
+    total: list.reduce((sum, s) => sum + (s.outcome === "done" ? s.payout : 0), 0),
+  }));
+}
+
+/** Сеанс начался, а отметки нет — пора внести платёж (выплаченный правит администратор). */
+export const needsPayment = (b: Pick<MasseurBooking, "started" | "outcome" | "paid">) =>
+  b.started && !b.outcome && !b.paid;
+
+/** Сумма из поля: «79», «79,50»; не число или больше предела базы — null. */
+export function parseAmount(text: string) {
+  const s = text.replace(/\s/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  const n = Number(s);
+  return n <= 100_000 ? n : null;
 }

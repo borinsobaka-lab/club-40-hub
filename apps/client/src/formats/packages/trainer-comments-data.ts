@@ -19,6 +19,8 @@ export type PublishedTrainerComment = {
   /** «Анна К.»; null — анонимно. */
   author: string | null;
   created_at: string;
+  /** Оценка сеанса — у отзывов о массаже из письма (сайт записи); иначе пусто. */
+  rating?: number | null;
 };
 
 export type MyTrainerComment = {

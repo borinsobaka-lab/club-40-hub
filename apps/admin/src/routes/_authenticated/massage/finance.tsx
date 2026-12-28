@@ -100,21 +100,46 @@ function Finance() {
       await run("massage_bookings_payout", { p_ids: row.dueIds, p_paid: true }, "Выплата отмечена");
   };
 
+  const k = f.byKind;
+  const extra = k.membership.total + k.gift.total;
   const incomeRows: { label: string; hint?: string; value: number; strong?: boolean }[] = [
     {
-      label: "Сеансы — платят клиенты",
-      hint: `${f.selfCount} сеансов, оплата отмечена у ${f.paidCount}`,
-      value: f.selfTotal,
+      label: "Клиент платит",
+      hint: [
+        `сеансов: ${k.self.count}`,
+        f.discount > 0 && `дешевле прайса на ${formatMoney(f.discount)}`,
+        f.legacy.count > 0 &&
+          `${f.legacy.count} прошли до появления отметок — по прайсу ${formatMoney(f.legacy.total)}`,
+      ]
+        .filter(Boolean)
+        .join(", "),
+      value: k.self.total,
       strong: true,
     },
-    ...PAY_METHODS.map((m) => ({ label: PAY_LABEL[m], value: f.byMethod[m] })),
-    { label: "Оплата не отмечена", value: f.selfTotal - f.paidTotal },
+    { label: "Пробные", hint: `сеансов: ${k.trial.count}`, value: k.trial.total, strong: true },
+    {
+      label: "По абонементам и подарочные — доплаты",
+      hint: `по абонементам на массаж: ${k.membership.count}, подарочных от клуба: ${k.gift.count} (по прайсу ${formatMoney(f.giftValue)})`,
+      value: extra,
+      strong: true,
+    },
+    ...(f.noShow.count > 0
+      ? [
+          {
+            label: "Не пришли — осталась предоплата",
+            hint: `записей: ${f.noShow.count}`,
+            value: f.noShow.total,
+            strong: true,
+          },
+        ]
+      : []),
     {
       label: "Продажи абонементов на массаж",
       hint: `${f.membershipsCount} шт.${f.membershipsNoPrice ? `, без суммы — ${f.membershipsNoPrice}` : ""}`,
       value: f.membershipsTotal,
       strong: true,
     },
+    ...PAY_METHODS.map((m) => ({ label: `За сеансы: ${PAY_LABEL[m]}`, value: f.byMethod[m] })),
   ];
 
   return (
@@ -144,13 +169,25 @@ function Finance() {
           tone={f.profit < 0 ? "negative" : "default"}
           loading={loading}
         />
-        <StatTile label="Проведено сеансов" value={f.sessions} loading={loading} />
+        <StatTile label="Состоялось сеансов" value={f.sessions} loading={loading} />
       </div>
       <InfoNote>
-        Считаются проведённые сеансы — по дате сеанса и цене записи — и абонементы на массаж по дате
-        продажи. Прибыль — доход минус оплата массажистов; аренда и расходники не учтены. С
+        Считаются состоявшиеся сеансы — сколько внёс клиент, по дате сеанса — и абонементы на массаж
+        по дате продажи. Прибыль — доход минус оплата массажистов; аренда и расходники не учтены. С
         продажами и кассой клуба не смешивается.
       </InfoNote>
+      {f.waiting.count > 0 && (
+        <InfoNote variant="warning">
+          Прошли, но не отмечены: {f.waiting.count}, ожидаемая сумма {formatMoney(f.waiting.total)}.
+          В доход и выплаты они попадут после отметки — «Записи» → «Ждут отметки».
+        </InfoNote>
+      )}
+      {f.noAmount > 0 && (
+        <InfoNote variant="warning">
+          Состоялись, но не указано, сколько заплатил клиент: {f.noAmount}. Откройте запись и
+          впишите сумму.
+        </InfoNote>
+      )}
       {f.membershipsNoPrice > 0 && (
         <InfoNote variant="warning">
           У проданных в этом месяце абонементов без суммы: {f.membershipsNoPrice}. Укажите её в
@@ -181,18 +218,6 @@ function Finance() {
                 </dd>
               </div>
             ))}
-            <div className="flex items-baseline justify-between gap-3 px-4 py-2">
-              <dt className="font-medium">
-                Без оплаты клиентом
-                <span className="block text-xs font-normal text-muted-foreground">
-                  По абонементам на массаж: {f.membershipSessions}, подарочных от клуба:{" "}
-                  {f.giftSessions} (по прайсу {formatMoney(f.giftTotal)})
-                </span>
-              </dt>
-              <dd className="font-semibold tabular-nums">
-                {f.membershipSessions + f.giftSessions}
-              </dd>
-            </div>
           </dl>
         </section>
         <section className="rounded-lg border bg-background">
@@ -281,7 +306,7 @@ function Finance() {
                 <TableHead className={RIGHT}>Сеансов</TableHead>
                 <TableHead
                   className={RIGHT}
-                  tip="Только сеансы, за которые платит клиент: по абонементам и подарочные — 0"
+                  tip="Сколько внесли клиенты: сеансы по абонементам и подарочные — только доплаты"
                 >
                   Доход
                 </TableHead>
@@ -314,7 +339,7 @@ function Empty({ columns }: { columns: number }) {
   return (
     <TableRow>
       <TableCell colSpan={columns} className="py-6 text-center text-sm text-muted-foreground">
-        Проведённых сеансов нет
+        Состоявшихся сеансов нет
       </TableCell>
     </TableRow>
   );
