@@ -201,7 +201,7 @@ function Wizard({
   // Пройденные экраны: «Назад» возвращает выбор, каким он был на прошлом шаге.
   const [stack, setStack] = useState<Screen[]>(() => {
     const m = master
-      ? cat.specialists.find((x) => !x.inactive && (x.trainerId === master || x.id === master))
+      ? cat.specialists.find((x) => x.trainerId === master || x.id === master)
       : undefined;
     if (!m) return [{ kind: "start" }];
     const sel = { specialistId: m.id };
@@ -425,7 +425,7 @@ function MasterStep({
                   )}
                   {!free && (
                     <span className="mt-1 block text-sm font-medium text-muted-foreground">
-                      {m.inactive ? t("не принимает записи") : t("занят(а) в это время")}
+                      {t("занят(а) в это время")}
                     </span>
                   )}
                 </span>

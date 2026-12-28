@@ -32,7 +32,6 @@ const dict: Dictionary = {
   "Запись на массаж": "Massage booking",
   "Онлайн-запись за минуту. С чего начнём?": "Book online in a minute. Where do we start?",
   "Пока нет массажистов для этой услуги.": "No therapists for this service yet.",
-  "не принимает записи": "not taking bookings",
   "занят(а) в это время": "busy at this time",
   "О массажисте и отзывы": "About the therapist and reviews",
   "Ближайшее время: {date}": "Nearest time: {date}",

@@ -18,14 +18,13 @@ import {
   type SlotMap,
 } from "./logic";
 
-const master = (id: string, serviceIds: string[], inactive = false): MassageMaster => ({
+const master = (id: string, serviceIds: string[]): MassageMaster => ({
   id,
   firstName: id,
   lastName: null,
   role: null,
   avatar: null,
   serviceIds,
-  inactive,
   trainerId: null,
   ratingAvg: null,
   ratingCount: 0,
@@ -41,11 +40,7 @@ const service = (id: string, durationMin: number) => ({
 const cat: MassageCatalog = {
   address: null,
   services: [service("short", 60), service("long", 90), service("nobody", 60)],
-  specialists: [
-    master("off", ["short"], true),
-    master("a", ["short", "long"]),
-    master("b", ["short"]),
-  ],
+  specialists: [master("a", ["short", "long"]), master("b", ["short"])],
 };
 const slots: SlotMap = {
   a: {
@@ -69,13 +64,12 @@ describe("запись на массаж", () => {
     expect(stepNumber("date", "confirm")).toBe(4);
   });
 
-  test("массажисты: по услуге, не принимающие — последними", () => {
-    expect(mastersFor(cat, {}).map((m) => m.id)).toEqual(["a", "b", "off"]);
+  test("массажисты: по услуге и времени", () => {
+    expect(mastersFor(cat, {}).map((m) => m.id)).toEqual(["a", "b"]);
     expect(mastersFor(cat, { serviceId: "long" }).map((m) => m.id)).toEqual(["a"]);
     const at = { serviceId: "short", date: "2026-10-16", start: "10:00" };
-    expect(masterFree(slots, cat.specialists[1], at)).toBe(true);
-    expect(masterFree(slots, cat.specialists[2], at)).toBe(false);
-    expect(masterFree(slots, cat.specialists[0], {})).toBe(false);
+    expect(masterFree(slots, cat.specialists[0], at)).toBe(true);
+    expect(masterFree(slots, cat.specialists[1], at)).toBe(false);
   });
 
   test("услуги — только доступные под выбор", () => {
@@ -91,11 +85,10 @@ describe("запись на массаж", () => {
     expect(startsFor(cat, slots, "2026-10-16", {})).toEqual(["10:00", "17:00"]);
     expect(startsFor(cat, slots, "2026-10-16", { specialistId: "b" })).toEqual(["17:00"]);
     // Без услуги — по самой длинной, чтобы время подошло под любую.
-    expect(nearestSlots(cat, slots, cat.specialists[1])).toEqual({
+    expect(nearestSlots(cat, slots, cat.specialists[0])).toEqual({
       date: "2026-10-16",
       starts: ["10:00"],
     });
-    expect(nearestSlots(cat, slots, cat.specialists[0])).toBeNull();
   });
 
   test("календарь и время", () => {

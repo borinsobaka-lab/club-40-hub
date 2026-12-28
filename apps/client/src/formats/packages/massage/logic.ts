@@ -22,8 +22,6 @@ export type MassageMaster = {
   role: MassageText;
   avatar: string | null;
   serviceIds: string[];
-  /** Не принимает записи: виден последним, выбрать нельзя. */
-  inactive: boolean;
   /** Сотрудник клуба — открывает карточку с биографией и отзывами. */
   trainerId: string | null;
   ratingAvg: number | null;
@@ -97,17 +95,15 @@ export function stepNumber(flow: Flow, step: Step | "confirm") {
 const startsOf = (slots: SlotMap, master: string, service: string, date: string) =>
   slots[master]?.[service]?.[date] ?? [];
 
-/** Массажисты для шага: делают выбранную услугу; не принимающие — в конце. */
+/** Массажисты для шага: делают выбранную услугу. */
 export function mastersFor(cat: MassageCatalog, sel: Selection) {
-  const list = cat.specialists.filter((m) =>
+  return cat.specialists.filter((m) =>
     sel.serviceId ? m.serviceIds.includes(sel.serviceId) : m.serviceIds.length > 0,
   );
-  return [...list.filter((m) => !m.inactive), ...list.filter((m) => m.inactive)];
 }
 
 /** Свободен ли массажист в уже выбранное время (время не выбрано — да). */
 export function masterFree(slots: SlotMap, master: MassageMaster, sel: Selection) {
-  if (master.inactive) return false;
   if (!sel.date || !sel.start) return true;
   const services = sel.serviceId ? [sel.serviceId] : master.serviceIds;
   return services.some((s) => startsOf(slots, master.id, s, sel.date!).includes(sel.start!));
@@ -129,7 +125,7 @@ export function servicesFor(cat: MassageCatalog, slots: SlotMap, sel: Selection)
 export function startsFor(cat: MassageCatalog, slots: SlotMap, date: string, sel: Selection) {
   const set = new Set<string>();
   for (const m of cat.specialists) {
-    if (m.inactive || (sel.specialistId && m.id !== sel.specialistId)) continue;
+    if (sel.specialistId && m.id !== sel.specialistId) continue;
     for (const s of m.serviceIds)
       if (!sel.serviceId || s === sel.serviceId)
         for (const time of startsOf(slots, m.id, s, date)) set.add(time);
@@ -141,7 +137,7 @@ export function startsFor(cat: MassageCatalog, slots: SlotMap, date: string, sel
 export function freeDates(cat: MassageCatalog, slots: SlotMap, sel: Selection) {
   const set = new Set<string>();
   for (const m of cat.specialists) {
-    if (m.inactive || (sel.specialistId && m.id !== sel.specialistId)) continue;
+    if (sel.specialistId && m.id !== sel.specialistId) continue;
     for (const s of m.serviceIds)
       if (!sel.serviceId || s === sel.serviceId)
         for (const [date, starts] of Object.entries(slots[m.id]?.[s] ?? {}))
@@ -166,7 +162,7 @@ export function nearestSlots(
     serviceId ??
     own.reduce<MassageService | null>((a, b) => (a && a.durationMin >= b.durationMin ? a : b), null)
       ?.id;
-  if (!service || master.inactive) return null;
+  if (!service) return null;
   const byDate = slots[master.id]?.[service] ?? {};
   const date = Object.keys(byDate)
     .filter((d) => byDate[d].length > 0)

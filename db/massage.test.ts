@@ -1006,6 +1006,33 @@ describe.skipIf(!url)("Массаж (база)", () => {
       expect((await tx`select id from massage_reviews`).length).toBe(0);
     }));
 
+  test("отключённый массажист спрятан из «Студии» приложения, включённый — виден", () =>
+    scenario(async (tx) => {
+      const { desk } = await setup(tx);
+      const [{ id: linked }] =
+        await tx`insert into trainers (full_name, role) values ('Анна', 'masseur') returning id`;
+      const [{ id: free }] =
+        await tx`insert into trainers (full_name, role) values ('Без связи', 'masseur') returning id`;
+      const hidden = async () => {
+        await as(tx, desk);
+        const [{ r }] = await tx`select massage_hidden_masseurs() as r`;
+        await asServer(tx);
+        return r;
+      };
+      await asServer(tx);
+      await tx`update massage_specialists set trainer_id = ${linked}, inactive = false where id = 'sp1'`;
+      expect(await hidden()).toEqual([]);
+      await tx`update massage_specialists set inactive = true where id = 'sp1'`;
+      expect(await hidden()).toEqual([linked]);
+      expect(await hidden()).not.toContain(free);
+      // Стал тренером — массаж ни при чём.
+      await tx`update trainers set role = 'trainer' where id = ${linked}`;
+      expect(await hidden()).toEqual([]);
+      await tx`update trainers set role = 'masseur' where id = ${linked}`;
+      await tx`update massage_specialists set inactive = false where id = 'sp1'`;
+      expect(await hidden()).toEqual([]);
+    }));
+
   test("приложение: каталог, свободное время, запись, подарочный, отмена и пуши", () =>
     scenario(async (tx) => {
       const { studio, desk, boss, d1, d2 } = await setup(tx);
