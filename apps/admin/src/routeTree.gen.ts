@@ -74,6 +74,7 @@ import { Route as AuthenticatedMassageFinanceRouteImport } from './routes/_authe
 import { Route as AuthenticatedMassageClientsRouteImport } from './routes/_authenticated/massage/clients'
 import { Route as AuthenticatedDashboardSalesRouteImport } from './routes/_authenticated/dashboard/sales'
 import { Route as AuthenticatedDashboardMarketingRouteImport } from './routes/_authenticated/dashboard/marketing'
+import { Route as AuthenticatedDashboardManagerRouteImport } from './routes/_authenticated/dashboard/manager'
 import { Route as AuthenticatedDashboardControlRouteImport } from './routes/_authenticated/dashboard/control'
 import { Route as AuthenticatedDashboardClientsRouteImport } from './routes/_authenticated/dashboard/clients'
 import { Route as AuthenticatedDashboardClassesRouteImport } from './routes/_authenticated/dashboard/classes'
@@ -471,6 +472,12 @@ const AuthenticatedDashboardMarketingRoute =
     path: '/dashboard/marketing',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDashboardManagerRoute =
+  AuthenticatedDashboardManagerRouteImport.update({
+    id: '/dashboard/manager',
+    path: '/dashboard/manager',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDashboardControlRoute =
   AuthenticatedDashboardControlRouteImport.update({
     id: '/dashboard/control',
@@ -806,6 +813,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/classes': typeof AuthenticatedDashboardClassesRoute
   '/dashboard/clients': typeof AuthenticatedDashboardClientsRoute
   '/dashboard/control': typeof AuthenticatedDashboardControlRoute
+  '/dashboard/manager': typeof AuthenticatedDashboardManagerRoute
   '/dashboard/marketing': typeof AuthenticatedDashboardMarketingRoute
   '/dashboard/sales': typeof AuthenticatedDashboardSalesRoute
   '/massage/clients': typeof AuthenticatedMassageClientsRoute
@@ -918,6 +926,7 @@ export interface FileRoutesByTo {
   '/dashboard/classes': typeof AuthenticatedDashboardClassesRoute
   '/dashboard/clients': typeof AuthenticatedDashboardClientsRoute
   '/dashboard/control': typeof AuthenticatedDashboardControlRoute
+  '/dashboard/manager': typeof AuthenticatedDashboardManagerRoute
   '/dashboard/marketing': typeof AuthenticatedDashboardMarketingRoute
   '/dashboard/sales': typeof AuthenticatedDashboardSalesRoute
   '/massage/clients': typeof AuthenticatedMassageClientsRoute
@@ -1032,6 +1041,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/classes': typeof AuthenticatedDashboardClassesRoute
   '/_authenticated/dashboard/clients': typeof AuthenticatedDashboardClientsRoute
   '/_authenticated/dashboard/control': typeof AuthenticatedDashboardControlRoute
+  '/_authenticated/dashboard/manager': typeof AuthenticatedDashboardManagerRoute
   '/_authenticated/dashboard/marketing': typeof AuthenticatedDashboardMarketingRoute
   '/_authenticated/dashboard/sales': typeof AuthenticatedDashboardSalesRoute
   '/_authenticated/massage/clients': typeof AuthenticatedMassageClientsRoute
@@ -1146,6 +1156,7 @@ export interface FileRouteTypes {
     | '/dashboard/classes'
     | '/dashboard/clients'
     | '/dashboard/control'
+    | '/dashboard/manager'
     | '/dashboard/marketing'
     | '/dashboard/sales'
     | '/massage/clients'
@@ -1258,6 +1269,7 @@ export interface FileRouteTypes {
     | '/dashboard/classes'
     | '/dashboard/clients'
     | '/dashboard/control'
+    | '/dashboard/manager'
     | '/dashboard/marketing'
     | '/dashboard/sales'
     | '/massage/clients'
@@ -1371,6 +1383,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/classes'
     | '/_authenticated/dashboard/clients'
     | '/_authenticated/dashboard/control'
+    | '/_authenticated/dashboard/manager'
     | '/_authenticated/dashboard/marketing'
     | '/_authenticated/dashboard/sales'
     | '/_authenticated/massage/clients'
@@ -1893,6 +1906,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardMarketingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard/manager': {
+      id: '/_authenticated/dashboard/manager'
+      path: '/dashboard/manager'
+      fullPath: '/dashboard/manager'
+      preLoaderRoute: typeof AuthenticatedDashboardManagerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/dashboard/control': {
       id: '/_authenticated/dashboard/control'
       path: '/dashboard/control'
@@ -2277,6 +2297,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardClassesRoute: typeof AuthenticatedDashboardClassesRoute
   AuthenticatedDashboardClientsRoute: typeof AuthenticatedDashboardClientsRoute
   AuthenticatedDashboardControlRoute: typeof AuthenticatedDashboardControlRoute
+  AuthenticatedDashboardManagerRoute: typeof AuthenticatedDashboardManagerRoute
   AuthenticatedDashboardMarketingRoute: typeof AuthenticatedDashboardMarketingRoute
   AuthenticatedDashboardSalesRoute: typeof AuthenticatedDashboardSalesRoute
   AuthenticatedMassageClientsRoute: typeof AuthenticatedMassageClientsRoute
@@ -2378,6 +2399,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardClassesRoute: AuthenticatedDashboardClassesRoute,
   AuthenticatedDashboardClientsRoute: AuthenticatedDashboardClientsRoute,
   AuthenticatedDashboardControlRoute: AuthenticatedDashboardControlRoute,
+  AuthenticatedDashboardManagerRoute: AuthenticatedDashboardManagerRoute,
   AuthenticatedDashboardMarketingRoute: AuthenticatedDashboardMarketingRoute,
   AuthenticatedDashboardSalesRoute: AuthenticatedDashboardSalesRoute,
   AuthenticatedMassageClientsRoute: AuthenticatedMassageClientsRoute,
