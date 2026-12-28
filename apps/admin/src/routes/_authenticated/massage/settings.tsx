@@ -56,7 +56,7 @@ function MassageSettingsPage() {
         {isLoading || (status?.ready && !catalog) ? (
           <CardSkeleton rows={8} />
         ) : (
-          status?.ready && catalog && <SettingsForm s={catalog.settings} />
+          status?.ready && catalog?.settings && <SettingsForm s={catalog.settings} />
         )}
       </div>
     </AdminShell>

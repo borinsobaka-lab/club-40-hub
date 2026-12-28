@@ -19,10 +19,12 @@ import {
   massageDaysQuery,
   useMassageAction,
   useMassageCatalog,
+  useMassageOwn,
 } from "@/lib/massage/data";
 import {
   addDays,
   bookingKind,
+  bookingPay,
   byTime,
   dayLabel,
   isPast,
@@ -32,6 +34,7 @@ import {
   weekDays,
   weekLabel,
   weekStart,
+  type BookingPay,
   type MassageSpecialist,
 } from "@/lib/massage/logic";
 import { cn } from "@/lib/utils";
@@ -42,16 +45,28 @@ export const Route = createFileRoute("/_authenticated/massage/schedule")({
   component: MassageSchedulePage,
 });
 
+const PAY_TEXT: Record<BookingPay["tone"], string> = {
+  neutral: "text-muted-foreground",
+  positive: "text-emerald-700",
+  warning: "text-amber-800",
+  negative: "text-destructive",
+  info: "text-blue-700",
+  strong: "text-foreground",
+};
+
 function MassageSchedulePage() {
   const [target, setTarget] = useState<BookingTarget | null>(null);
+  const own = useMassageOwn();
   return (
     <AdminShell
       title="Расписание массажа"
       actions={
-        <Button onClick={() => setTarget({ mode: "new" })}>
-          <Plus />
-          Записать
-        </Button>
+        own ? undefined : (
+          <Button onClick={() => setTarget({ mode: "new" })}>
+            <Plus />
+            Записать
+          </Button>
+        )
       }
     >
       <MassageGate>
@@ -63,6 +78,7 @@ function MassageSchedulePage() {
 }
 
 function Week({ onBooking }: { onBooking: (t: BookingTarget) => void }) {
+  const own = useMassageOwn();
   const now = tbilisiNow();
   const thisWeek = weekStart(now.date);
   const [monday, setMonday] = useState(thisWeek);
@@ -130,15 +146,17 @@ function Week({ onBooking }: { onBooking: (t: BookingTarget) => void }) {
           onNext={() => setMonday(addDays(monday, 7))}
           onCurrent={() => setMonday(thisWeek)}
         />
-        <Button
-          variant="outline"
-          className="sm:ml-auto"
-          disabled={busy || loading}
-          onClick={() => void copyWeek()}
-        >
-          {busy ? <Loader2 className="animate-spin" /> : <Copy />}
-          Скопировать на следующую
-        </Button>
+        {!own && (
+          <Button
+            variant="outline"
+            className="sm:ml-auto"
+            disabled={busy || loading}
+            onClick={() => void copyWeek()}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : <Copy />}
+            Скопировать на следующую
+          </Button>
+        )}
       </TableToolbar>
       {loading ? (
         <CardSkeleton rows={8} />
@@ -182,7 +200,8 @@ function Week({ onBooking }: { onBooking: (t: BookingTarget) => void }) {
                         <button
                           type="button"
                           className="w-full rounded-md px-1.5 py-1 text-left text-xs text-muted-foreground tabular-nums hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                          title="Изменить часы работы"
+                          title={own ? undefined : "Изменить часы работы"}
+                          disabled={own}
                           onClick={() => setHours({ master: m, date: d })}
                         >
                           {day ? (
@@ -203,33 +222,42 @@ function Week({ onBooking }: { onBooking: (t: BookingTarget) => void }) {
                           )}
                         </button>
                         <div className="mt-1 space-y-1">
-                          {list.map((b) => (
-                            <button
-                              key={b.id}
-                              type="button"
-                              onClick={() => onBooking({ mode: "view", id: b.id })}
-                              className={cn(
-                                "block w-full rounded-md border-l-4 bg-blue-50 px-1.5 py-1 text-left text-xs hover:bg-blue-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                                bookingKind(b) === "gift"
-                                  ? "border-l-primary"
-                                  : "border-l-blue-400",
-                                isPast(b, now) && "bg-muted hover:bg-accent",
-                                out.includes(b) && "border-l-amber-500 bg-amber-50",
-                              )}
-                            >
-                              <span className="block font-semibold tabular-nums">
-                                {b.start_time}–{b.end_time}
-                              </span>
-                              <span className="block truncate">{b.client_name || "Без имени"}</span>
-                              <span className="block truncate text-muted-foreground">
-                                {lt(service(b.service_id)?.name)}
-                              </span>
-                              {out.includes(b) && (
-                                <span className="block text-amber-800">вне часов работы</span>
-                              )}
-                            </button>
-                          ))}
-                          {day && d >= now.date && !m.inactive && (
+                          {list.map((b) => {
+                            const pay = bookingPay(b, now);
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => onBooking({ mode: "view", id: b.id })}
+                                className={cn(
+                                  "block w-full rounded-md border-l-4 bg-blue-50 px-1.5 py-1 text-left text-xs hover:bg-blue-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                                  bookingKind(b) === "gift"
+                                    ? "border-l-primary"
+                                    : "border-l-blue-400",
+                                  isPast(b, now) && "bg-muted hover:bg-accent",
+                                  out.includes(b) && "border-l-amber-500 bg-amber-50",
+                                )}
+                              >
+                                <span className="block font-semibold tabular-nums">
+                                  {b.start_time}–{b.end_time}
+                                </span>
+                                <span className="block truncate">
+                                  {b.client_name || "Без имени"}
+                                </span>
+                                <span className="block truncate text-muted-foreground">
+                                  {lt(service(b.service_id)?.name)}
+                                </span>
+                                <span className={cn("block font-medium", PAY_TEXT[pay.tone])}>
+                                  {b.outcome === "done" && "✓ "}
+                                  {pay.text}
+                                </span>
+                                {out.includes(b) && (
+                                  <span className="block text-amber-800">вне часов работы</span>
+                                )}
+                              </button>
+                            );
+                          })}
+                          {!own && day && d >= now.date && !m.inactive && (
                             <Button
                               variant="ghost"
                               size="xs"

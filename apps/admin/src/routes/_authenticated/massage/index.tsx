@@ -18,6 +18,7 @@ import { TableSkeletonRows } from "@/components/skeletons";
 import { TableToolbar, ToolbarReset, ToolbarSearch } from "@/components/table-toolbar";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { InfoNote } from "@/components/ui/form-field";
 import {
   Select,
   SelectContent,
@@ -26,7 +27,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatTile } from "@/components/ui/stat-tile";
-import { StatusChip } from "@/components/ui/status-chip";
 import {
   Table,
   TableBody,
@@ -35,13 +35,21 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { massageBookingsQuery, MASSAGE_SITE, useMassageCatalog } from "@/lib/massage/data";
+import {
+  massageBookingsQuery,
+  MASSAGE_SITE,
+  useMassageCatalog,
+  useMassageOwn,
+} from "@/lib/massage/data";
 import {
   addDays,
+  awaitsMark,
+  BOOKING_KINDS,
   bookingKind,
   byTime,
   dayLabel,
   isPast,
+  KIND_LABEL,
   lt,
   masterName,
   SOURCE_LABEL,
@@ -58,6 +66,7 @@ export const Route = createFileRoute("/_authenticated/massage/")({
 const ALL = "all";
 const TABS = [
   { value: "next", label: "Предстоящие" },
+  { value: "waiting", label: "Ждут отметки" },
   { value: "past", label: "Прошедшие" },
   { value: "cancelled", label: "Отменённые" },
 ] as const;
@@ -65,22 +74,25 @@ type Tab = (typeof TABS)[number]["value"];
 
 function MassageBookingsPage() {
   const [target, setTarget] = useState<BookingTarget | null>(null);
+  const own = useMassageOwn();
   return (
     <AdminShell
       title="Записи на массаж"
       actions={
-        <>
-          <Button variant="outline" asChild className="max-sm:hidden">
-            <a href={MASSAGE_SITE} target="_blank" rel="noreferrer">
-              <ExternalLink />
-              Сайт записи
-            </a>
-          </Button>
-          <Button onClick={() => setTarget({ mode: "new" })}>
-            <Plus />
-            Записать
-          </Button>
-        </>
+        own ? undefined : (
+          <>
+            <Button variant="outline" asChild className="max-sm:hidden">
+              <a href={MASSAGE_SITE} target="_blank" rel="noreferrer">
+                <ExternalLink />
+                Сайт записи
+              </a>
+            </Button>
+            <Button onClick={() => setTarget({ mode: "new" })}>
+              <Plus />
+              Записать
+            </Button>
+          </>
+        )
       }
     >
       <MassageGate>
@@ -94,6 +106,7 @@ function MassageBookingsPage() {
 function Bookings({ onOpen }: { onOpen: (id: string) => void }) {
   const { data: bookings = [], isLoading } = useQuery(massageBookingsQuery);
   const { specialist, service, specialists } = useMassageCatalog();
+  const own = useMassageOwn();
   const [tab, setTab] = useState<Tab>("next");
   const [search, setSearch] = useState("");
   const [master, setMaster] = useState(ALL);
@@ -110,8 +123,7 @@ function Bookings({ onOpen }: { onOpen: (id: string) => void }) {
       today: ok.filter((b) => b.date === today).length,
       week: ok.filter((b) => b.date >= monday && b.date <= sunday).length,
       ahead: ok.filter((b) => !isPast(b, at)).length,
-      unpaid: ok.filter((b) => isPast(b, at) && bookingKind(b) === "self" && !b.client_paid_at)
-        .length,
+      waiting: ok.filter((b) => awaitsMark(b, at)).length,
     };
   }, [bookings, today, minutes]);
 
@@ -121,11 +133,11 @@ function Bookings({ onOpen }: { onOpen: (id: string) => void }) {
     const digits = term.replace(/\D/g, "");
     const list = bookings.filter((b) => {
       const where: Tab = b.status === "cancelled" ? "cancelled" : isPast(b, at) ? "past" : "next";
-      if (where !== tab) return false;
+      if (tab === "waiting" ? !awaitsMark(b, at) : where !== tab) return false;
       if (master !== ALL && b.specialist_id !== master) return false;
-      if (pay === "unpaid" && (bookingKind(b) !== "self" || b.client_paid_at)) return false;
-      if (pay === "paid" && !b.client_paid_at) return false;
-      if ((pay === "membership" || pay === "gift") && bookingKind(b) !== pay) return false;
+      if (pay === "no_show" && b.outcome !== "no_show") return false;
+      if (pay === "paid" && !b.client_paid_amount) return false;
+      if (BOOKING_KINDS.some((k) => k === pay) && bookingKind(b) !== pay) return false;
       if (!term) return true;
       return (
         `${b.client_name ?? ""} ${b.client_email ?? ""}`.toLowerCase().includes(term) ||
@@ -145,8 +157,23 @@ function Bookings({ onOpen }: { onOpen: (id: string) => void }) {
         <StatTile label="Сегодня" value={stats.today} loading={isLoading} />
         <StatTile label="На этой неделе" value={stats.week} loading={isLoading} />
         <StatTile label="Впереди" value={stats.ahead} loading={isLoading} />
-        <StatTile label="Прошли без отметки оплаты" value={stats.unpaid} loading={isLoading} />
+        <StatTile
+          label="Ждут отметки"
+          value={stats.waiting}
+          tone={stats.waiting > 0 ? "warning" : "default"}
+          loading={isLoading}
+        />
       </div>
+      {stats.waiting > 0 && tab !== "waiting" && (
+        <InfoNote variant="warning">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>Есть прошедшие сеансы без отметки: состоялся ли и сколько заплатил клиент.</span>
+            <Button size="sm" onClick={() => setTab("waiting")}>
+              Отметить сеансы
+            </Button>
+          </div>
+        </InfoNote>
+      )}
       <TableToolbar>
         <ToolbarSearch value={search} onChange={setSearch} placeholder="Имя, телефон или почта" />
         <SegmentedControl
@@ -155,29 +182,34 @@ function Bookings({ onOpen }: { onOpen: (id: string) => void }) {
           onChange={setTab}
           options={TABS.map((t) => ({ ...t }))}
         />
-        <Select value={master} onValueChange={setMaster}>
-          <SelectTrigger className="w-48" aria-label="Массажист">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Все массажисты</SelectItem>
-            {specialists.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {masterName(s)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {!own && (
+          <Select value={master} onValueChange={setMaster}>
+            <SelectTrigger className="w-48" aria-label="Массажист">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Все массажисты</SelectItem>
+              {specialists.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {masterName(s)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <Select value={pay} onValueChange={setPay}>
           <SelectTrigger className="w-48" aria-label="Оплата">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>Любая оплата</SelectItem>
-            <SelectItem value="unpaid">Не отмечена</SelectItem>
-            <SelectItem value="paid">Оплачено клиентом</SelectItem>
-            <SelectItem value="membership">По абонементу</SelectItem>
-            <SelectItem value="gift">Подарочный</SelectItem>
+            {BOOKING_KINDS.map((k) => (
+              <SelectItem key={k} value={k}>
+                {KIND_LABEL[k]}
+              </SelectItem>
+            ))}
+            <SelectItem value="paid">Внесена сумма</SelectItem>
+            <SelectItem value="no_show">Не пришёл</SelectItem>
           </SelectContent>
         </Select>
         <ToolbarReset
@@ -239,20 +271,18 @@ function Bookings({ onOpen }: { onOpen: (id: string) => void }) {
                     <MasterName master={specialist(b.specialist_id)} />
                   </TableCell>
                   <TableCell>
-                    {b.status === "cancelled" ? (
-                      <StatusChip tone="negative">Отменена</StatusChip>
-                    ) : tab === "next" && bookingKind(b) === "self" && !b.client_paid_at ? (
-                      <StatusChip>На месте</StatusChip>
-                    ) : (
-                      <ClientPayChip b={b} />
-                    )}
+                    <ClientPayChip b={b} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">
                     {SOURCE_LABEL[b.source]}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="outline" size="sm" onClick={() => onOpen(b.id)}>
-                      Открыть
+                    <Button
+                      variant={awaitsMark(b, now) ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => onOpen(b.id)}
+                    >
+                      {awaitsMark(b, now) ? "Отметить" : "Открыть"}
                     </Button>
                   </TableCell>
                 </TableRow>

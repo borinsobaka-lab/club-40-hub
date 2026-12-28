@@ -271,7 +271,7 @@ function SpecialistForm({ row, onClose }: { row: MassageSpecialist | null; onClo
           <FormField
             label="Почта"
             optional
-            tip="Сюда приходят письма о новых записях, переносах и отменах"
+            tip="Сюда приходят письма о новых записях, переносах и отменах. С этой же почтой массажист входит в портал и видит свои сеансы (роль «Массажист» в «Пользователях и ролях»)."
           >
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </FormField>

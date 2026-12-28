@@ -1577,6 +1577,16 @@ AUTH_SETUP.md.
   клиента по индексам (перенос не укладывался в 3 с роли anon) —
   `massage_match_client`, актуальное определение —
   `db/migrations/2026-12-28_zzzz_massage_import_speed.sql`. Тесты — `db/massage.test.ts`.
+  Итог сеанса, пробные и вход массажиста (решение владельца 2026-12-28):
+  `db/migrations/2026-12-28_zzzzz_massage_sessions.sql` —
+  `massage_bookings.outcome` (`done` / `no_show`, null — не отмечен; `done` без
+  `outcome_at` — прошёл до отметок, доход по цене), `trial`; отметка вместе с
+  видом оплаты, суммой и способом — RPC `massage_booking_complete`; выплата —
+  только за `done`. Право `massage.own` (роль «Массажист»): политики «massage
+  own» — только строки своей карточки (`auth_massage_own_ids`, почта входа =
+  `massage_specialists.email`). Актуальные определения `massage_status`,
+  `massage_gifts`, `massage_booking_set_kind`, `massage_bookings_payout`,
+  `massage_booking_create` — здесь.
   **Аудиоаналитика** (решение владельца 2026-12-28; устройство, что дальше —
   AUDIO_ANALYTICS.md): `db/migrations/2026-12-28_zzzz_audio_analytics.sql` —
   таблицы `audio_*` закрыты всем, кроме роли `audio_worker` (сервис

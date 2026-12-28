@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  bookingPay,
   freeSlots,
   isPast,
+  isStarted,
   massageClients,
   massageFinance,
   outsideHours,
@@ -33,6 +35,10 @@ const bk = (p: Partial<MassageBooking>): MassageBooking => ({
   reminder_sent_at: null,
   membership: false,
   membership_id: null,
+  trial: false,
+  outcome: null,
+  outcome_at: null,
+  outcome_by_name: null,
   gift: false,
   gift_membership_id: null,
   client_id: null,
@@ -134,7 +140,30 @@ test("клиент — один человек по телефону или по
   expect(list[1]).toMatchObject({ visits: 0, cancelled: 1 });
 });
 
-test("финансы: только проведённые сеансы периода, подарочные и абонементы — отдельно", () => {
+const marked = { outcome: "done", outcome_at: "x", client_paid_at: "x" } as const;
+
+test("оплата и итог записи одной строкой", () => {
+  const next = { date: "2027-01-20" };
+  const text = (p: Partial<MassageBooking>) =>
+    bookingPay(bk(p), now).text.replace(/\s/g, " ").replaceAll("GEL", "₾");
+  expect(text(next)).toBe("79 ₾ на месте");
+  expect(text({ ...next, trial: true })).toBe("Пробный");
+  expect(text({})).toBe("Не отмечен · 79 ₾");
+  expect(text({ gift: true })).toBe("Не отмечен · подарочный");
+  expect(text({ ...marked, client_paid_amount: 60, client_payment_method: "cash" })).toBe(
+    "60 ₾ · Наличные",
+  );
+  expect(
+    text({ ...marked, membership: true, client_paid_amount: 10, client_payment_method: "card" }),
+  ).toBe("По абонементу · 10 ₾ · Карта");
+  expect(text({ outcome: "done" })).toBe("79 ₾ по прайсу");
+  expect(text({ outcome: "done", outcome_at: "x" })).toBe("Сумма не указана");
+  expect(text({ outcome: "no_show", outcome_at: "x" })).toBe("Не пришёл");
+  expect(isStarted(bk({ date: now.date, start_time: "12:00" }), now)).toBe(true);
+  expect(isStarted(bk({ date: now.date, start_time: "12:30" }), now)).toBe(false);
+});
+
+test("финансы: внесённые суммы состоявшихся, прежние — по прайсу, неотмеченные — отдельно", () => {
   const m = {
     id: "m",
     total: 5,
@@ -145,18 +174,18 @@ test("финансы: только проведённые сеансы пери�
   } as MassageMembership;
   const f = massageFinance(
     [
-      bk({
-        client_paid_at: "x",
-        client_paid_amount: 70,
-        client_payment_method: "cash",
-        paid_at: "x",
-      }),
+      bk({ ...marked, client_paid_amount: 70, client_payment_method: "cash", paid_at: "x" }),
+      bk({ outcome: "done" }),
+      bk({ outcome: "done", outcome_at: "x" }),
+      bk({ ...marked, trial: true, client_paid_amount: 30, client_payment_method: "card" }),
+      bk({ outcome: "done", outcome_at: "x", gift: true, specialist_id: "b", payout: 50 }),
+      bk({ ...marked, membership: true, client_paid_amount: 10, client_payment_method: "cash" }),
+      bk({ outcome: "no_show", outcome_at: "x" }),
       bk({}),
-      bk({ gift: true, specialist_id: "b", payout: 50 }),
-      bk({ membership: true }),
+      bk({ gift: true }),
       bk({ status: "cancelled" }),
       bk({ date: "2027-01-20" }),
-      bk({ date: "2026-12-31" }),
+      bk({ outcome: "done", date: "2026-12-31" }),
     ],
     [m, { ...m, price: null }, { ...m, sold_on: "2026-12-01" }],
     "2027-01-01",
@@ -164,25 +193,30 @@ test("финансы: только проведённые сеансы пери�
     now,
   );
   expect(f).toMatchObject({
-    sessions: 4,
+    sessions: 6,
     cancelled: 1,
-    selfTotal: 149,
-    selfCount: 2,
-    paidTotal: 70,
-    paidCount: 1,
+    noShow: { count: 1, total: 0 },
+    waiting: { count: 2, total: 79 },
+    byKind: {
+      self: { count: 3, total: 149 },
+      trial: { count: 1, total: 30 },
+      membership: { count: 1, total: 10 },
+      gift: { count: 1, total: 0 },
+    },
+    legacy: { count: 1, total: 79 },
+    noAmount: 1,
+    discount: 9,
+    byMethod: { cash: 80, card: 30, transfer: 0 },
     membershipsTotal: 300,
     membershipsCount: 2,
     membershipsNoPrice: 1,
-    membershipSessions: 1,
-    giftSessions: 1,
-    giftTotal: 79,
-    payout: 170,
+    giftValue: 79,
+    payout: 250,
     payoutPaid: 40,
-    payoutDue: 130,
-    income: 449,
-    profit: 279,
+    payoutDue: 210,
+    income: 489,
+    profit: 239,
   });
-  expect(f.byMethod).toEqual({ cash: 70, card: 0, transfer: 0 });
-  expect(f.masters[0]).toMatchObject({ id: "a", sessions: 3, payout: 120, due: 80 });
-  expect(f.masters[0].dueIds).toHaveLength(2);
+  expect(f.masters[0]).toMatchObject({ id: "a", sessions: 5, payout: 200, due: 160 });
+  expect(f.masters[0].dueIds).toHaveLength(4);
 });
