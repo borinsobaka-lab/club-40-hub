@@ -14,9 +14,11 @@ import {
   massagePay,
   massagePayoutDays,
   massageText,
+  needsPayment,
   payoutMoney,
   workHours,
 } from "./format";
+import { PaymentForm } from "./masseur-payment";
 import {
   MASSEUR_DAYS,
   masseurMeQuery,
@@ -37,8 +39,9 @@ const PAYOUT_DAYS_SHOWN = 3;
  * записи» — ближайшие рабочие дни из «Расписания массажа» с часами и
  * клиентами (по нажатию — телефон, комментарий, чем оплачен сеанс);
  * «Выплаты» — проведённые сеансы месяца: за что, сколько и выплачено ли.
- * Суммы считает база по тем же правилам, что «Финансы» массажа. Отмечают
- * сеансы в портале, здесь — только просмотр. Не массажист — блока нет.
+ * Начавшийся сеанс без отметки горит жёлтым «Внести платёж» — массажист
+ * вписывает, сколько и как заплатил клиент (masseur-payment.tsx); из этих
+ * отметок складываются «Выплаты» и «Финансы» массажа. Не массажист — блока нет.
  */
 export function MasseurHome() {
   const { user } = useAuth();
@@ -118,13 +121,29 @@ function Schedule({
   if (isError)
     return <LoadError text={t("Не удалось загрузить ваши записи. Обновите страницу.")} />;
   if (isLoading || !data) return <Loading />;
-  if (data.days.length === 0)
+  // Сегодняшние горят в карточке дня, прошлые дни — отдельным списком сверху.
+  const overdue = data.pending.filter((b) => b.date < data.today);
+  if (data.days.length === 0 && overdue.length === 0)
     return (
       <Empty text={t("На ближайшие {n} дней рабочих дней и записей нет", { n: MASSEUR_DAYS })} />
     );
 
   return (
     <div className="px-4 space-y-3">
+      {overdue.length > 0 && (
+        <section className="overflow-hidden rounded-2xl border border-amber-300 bg-card dark:border-amber-800">
+          <header className="bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+            {t("Внесите платежи за прошедшие сеансы")}
+          </header>
+          <ul className="divide-y divide-border">
+            {overdue.map((b) => (
+              <li key={b.id}>
+                <BookingRow booking={b} withDate onOpen={() => onOpen(b)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {data.days.slice(0, limit).map((d) => (
         <DayCard key={d.date} day={d} today={data.today} onOpen={onOpen} />
       ))}
@@ -188,18 +207,31 @@ function BookingRow({
   booking: b,
   onOpen,
   payout = false,
+  withDate = false,
 }: {
   booking: MasseurBooking;
   onOpen: () => void;
   payout?: boolean;
+  withDate?: boolean;
 }) {
   const { t, locale } = useI18n();
-  const note = [massageText(b.service, locale), massagePay(b, t)].filter(Boolean).join(" · ");
+  const due = needsPayment(b);
+  const note = [
+    withDate && t.date(localDay(b.date), { day: "numeric", month: "long" }),
+    massageText(b.service, locale),
+    massagePay(b, t),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition active:bg-muted"
+      className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition ${
+        due
+          ? "bg-amber-50 active:bg-amber-100 dark:bg-amber-950/30 dark:active:bg-amber-950/60"
+          : "active:bg-muted"
+      }`}
     >
       <div className="w-11 shrink-0 tabular-nums">
         <div className="text-sm font-semibold">{b.start_time}</div>
@@ -210,9 +242,15 @@ function BookingRow({
           {b.client_name ?? t("Клиент не указан")}
         </div>
         <div className="text-xs text-muted-foreground">{note}</div>
-        <Status booking={b} />
+        {due ? (
+          <span className="mt-1.5 inline-flex h-8 items-center rounded-full bg-amber-400 px-3 text-sm font-semibold text-amber-950">
+            {t("Внести платёж")}
+          </span>
+        ) : (
+          <NoShow booking={b} />
+        )}
       </div>
-      {payout && (
+      {payout && !due && (
         <div className="shrink-0 text-right">
           <div className="font-semibold tabular-nums">
             {b.outcome === "done" ? payoutMoney(b.payout, t) : "—"}
@@ -231,18 +269,10 @@ function BookingRow({
   );
 }
 
-/** Итог начавшегося сеанса, если он требует внимания. */
-function Status({ booking: b }: { booking: MasseurBooking }) {
+function NoShow({ booking: b }: { booking: MasseurBooking }) {
   const t = useT();
-  if (b.outcome === "no_show")
-    return <div className="text-xs text-red-600 dark:text-red-400">{t("Клиент не пришёл")}</div>;
-  if (!b.outcome && b.started)
-    return (
-      <div className="text-xs text-amber-700 dark:text-amber-400">
-        {t("Сеанс не отмечен в портале")}
-      </div>
-    );
-  return null;
+  if (b.outcome !== "no_show") return null;
+  return <div className="text-xs text-red-600 dark:text-red-400">{t("Клиент не пришёл")}</div>;
 }
 
 /** Сеансы месяца: за что, сколько начислено и выплачено ли. */
@@ -342,7 +372,7 @@ function Payouts({
         <div className="rounded-2xl bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
           {t.plural(
             data.waiting_count,
-            "{n} сеанс не отмечен: пока в портале не указано, что он состоялся, начисления за него нет|{n} сеанса не отмечены: пока в портале не указано, что они состоялись, начисления за них нет|{n} сеансов не отмечены: пока в портале не указано, что они состоялись, начисления за них нет",
+            "{n} сеанс ждёт платежа: внесите, сколько заплатил клиент, — и сеанс попадёт в выплаты|{n} сеанса ждут платежа: внесите, сколько заплатил клиент, — и сеансы попадут в выплаты|{n} сеансов ждут платежа: внесите, сколько заплатил клиент, — и сеансы попадут в выплаты",
           )}
         </div>
       )}
@@ -390,7 +420,11 @@ function Payouts({
   );
 }
 
-/** Запись целиком: клиент и как с ним связаться, услуга, оплата, сколько за сеанс. */
+/**
+ * Запись целиком: клиент и как с ним связаться, услуга, оплата, сколько за
+ * сеанс. Ждёт платежа — форма сразу сверху; внесённое можно исправить, пока
+ * сеанс не выплачен массажисту (проверяет база).
+ */
 function BookingDrawer({
   booking,
   onClose,
@@ -401,7 +435,11 @@ function BookingDrawer({
   const { t, locale } = useI18n();
   // При закрытии шторка уезжает с прежним содержимым.
   const [last, setLast] = useState(booking);
-  if (booking && booking !== last) setLast(booking);
+  const [editing, setEditing] = useState(false);
+  if (booking && booking !== last) {
+    setLast(booking);
+    setEditing(false);
+  }
   const b = booking ?? last;
   if (!b) return null;
   const rows: { label: string; value: string | null; href?: string }[] = [
@@ -427,7 +465,11 @@ function BookingDrawer({
       )}, ${b.start_time}–${b.end_time}`}
     >
       <div className="space-y-2">
-        <Status booking={b} />
+        {needsPayment(b) || editing ? (
+          <PaymentForm key={b.id} booking={b} onDone={onClose} />
+        ) : (
+          <NoShow booking={b} />
+        )}
         <dl className="divide-y divide-border rounded-2xl border border-border bg-card text-sm">
           {rows
             .filter((r) => r.value)
@@ -446,6 +488,14 @@ function BookingDrawer({
               </div>
             ))}
         </dl>
+        {b.outcome && !b.legacy && !b.paid && !editing && (
+          <Button
+            className="w-full bg-muted text-foreground hover:bg-muted/80"
+            onClick={() => setEditing(true)}
+          >
+            {t("Исправить платёж")}
+          </Button>
+        )}
       </div>
     </BottomDrawer>
   );

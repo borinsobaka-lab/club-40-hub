@@ -514,6 +514,9 @@ export type MassageText = Partial<Record<Locale, string>> | null;
 
 export type MasseurMe = { specialist_id: string; rate: number };
 
+/** Как клиент заплатил; из приложения вносят наличные и QR, прочее — из портала. */
+export type MassageMethod = "cash" | "qr" | "card" | "transfer";
+
 export type MasseurBooking = {
   id: string;
   /** Дата и время — по Тбилиси, «YYYY-MM-DD» и «HH:MM». */
@@ -535,7 +538,7 @@ export type MasseurBooking = {
   /** Прошёл до появления отметок — сколько внёс клиент, неизвестно. */
   legacy: boolean;
   client_paid: number | null;
-  client_method: "cash" | "card" | "transfer" | null;
+  client_method: MassageMethod | null;
   /** Выплачено массажисту. */
   paid: boolean;
 };
@@ -545,6 +548,13 @@ export type MasseurDay = {
   windows: { start: string; end: string }[];
   breaks: { start: string; end: string }[];
   bookings: MasseurBooking[];
+};
+
+export type MasseurSchedule = {
+  today: string;
+  /** Начавшиеся сеансы без отметки — за все дни, старые первыми. */
+  pending: MasseurBooking[];
+  days: MasseurDay[];
 };
 
 export type MasseurPayouts = {
@@ -590,18 +600,21 @@ export function masseurMeQuery(userId: string | null) {
 export function masseurScheduleQuery(specialistId: string | null) {
   return queryOptions({
     queryKey: ["masseur-schedule", specialistId],
-    queryFn: async (): Promise<{ today: string; days: MasseurDay[] }> => {
+    queryFn: async (): Promise<MasseurSchedule> => {
       const { data, error } = await untypedDb.rpc("masseur_schedule", { p_days: MASSEUR_DAYS });
       if (error) throw error;
-      const p = data as { today: string; days: MasseurDay[] } | null;
+      const p = data as Partial<MasseurSchedule> | null;
       return {
         today: p?.today ?? "",
+        pending: (p?.pending ?? []).map(normalizeBooking),
         days: (p?.days ?? []).map((d) => ({ ...d, bookings: d.bookings.map(normalizeBooking) })),
       };
     },
     enabled: !!specialistId,
-    // Клиенты записываются с сайта в любой момент.
+    // Клиенты записываются с сайта в любой момент, а начавшийся сеанс должен
+    // сам загореться «Внести платёж».
     staleTime: 60_000,
+    refetchInterval: 60_000,
   });
 }
 
@@ -628,4 +641,20 @@ export function masseurPayoutsQuery(specialistId: string | null, shift: number) 
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   });
+}
+
+/** Итог сеанса: состоялся (сколько и как заплатил клиент) или клиент не пришёл. */
+export async function saveMasseurSession(
+  id: string,
+  outcome: "done" | "no_show",
+  amount: number | null = null,
+  method: MassageMethod | null = null,
+) {
+  const { error } = await untypedDb.rpc("masseur_session_complete", {
+    p_id: id,
+    p_outcome: outcome,
+    p_amount: amount,
+    p_method: method,
+  });
+  if (error) throw error;
 }

@@ -13,6 +13,8 @@ import {
   payoutIn,
   payoutMoney,
   payoutPeriodLabel,
+  needsPayment,
+  parseAmount,
   telegramHref,
   workHours,
 } from "./format";
@@ -154,6 +156,23 @@ describe("массажист: подписи", () => {
     expect(days.map((d) => [d.date, d.sessions.length, d.total])).toEqual([
       ["2026-12-28", 2, 40],
       ["2026-12-27", 1, 0],
+    ]);
+  });
+
+  test("платёж: когда вносить и разбор суммы", () => {
+    expect(needsPayment({ started: true, outcome: null, paid: false })).toBe(true);
+    expect(needsPayment({ started: true, outcome: null, paid: true })).toBe(false);
+    expect(needsPayment({ started: false, outcome: null, paid: false })).toBe(false);
+    expect(needsPayment({ started: true, outcome: "no_show", paid: false })).toBe(false);
+    expect(["79", "79,5", " 1 200 ", "0", "", "-5", "79.555", "100001"].map(parseAmount)).toEqual([
+      79,
+      79.5,
+      1200,
+      0,
+      null,
+      null,
+      null,
+      null,
     ]);
   });
 });

@@ -157,6 +157,7 @@ const KIND: Record<Exclude<MasseurBooking["kind"], "self">, string> = {
 };
 const METHOD: Record<NonNullable<MasseurBooking["client_method"]>, string> = {
   cash: msg("наличные"),
+  qr: msg("QR"),
   card: msg("карта"),
   transfer: msg("перевод"),
 };
@@ -202,4 +203,16 @@ export function massagePayoutDays(sessions: MasseurBooking[]) {
     sessions: list,
     total: list.reduce((sum, s) => sum + (s.outcome === "done" ? s.payout : 0), 0),
   }));
+}
+
+/** Сеанс начался, а отметки нет — пора внести платёж (выплаченный правит администратор). */
+export const needsPayment = (b: Pick<MasseurBooking, "started" | "outcome" | "paid">) =>
+  b.started && !b.outcome && !b.paid;
+
+/** Сумма из поля: «79», «79,50»; не число или больше предела базы — null. */
+export function parseAmount(text: string) {
+  const s = text.replace(/\s/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  const n = Number(s);
+  return n <= 100_000 ? n : null;
 }
