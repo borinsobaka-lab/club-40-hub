@@ -6,10 +6,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { useState, type CSSProperties } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { EdgeWinter } from "@/components/edge-winter";
-import { edgeGutter } from "@/lib/winter-season";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileTabBar } from "@/components/mobile-nav";
 import { AdminShell } from "@/components/admin-shell";
@@ -102,7 +99,6 @@ export const Route = createFileRoute("/_authenticated")({
  */
 function AuthenticatedLayout() {
   usePreloadSections();
-  const [gutter] = useState(() => edgeGutter(new Date()));
   return (
     // Меню всегда развёрнуто: кнопку сворачивания убрали, а сохранённое в
     // cookie «свёрнуто» иначе оставило бы меню свёрнутым без пути назад.
@@ -118,21 +114,12 @@ function AuthenticatedLayout() {
         разделы — в нижней панели (MobileTabBar), рамка только съела бы ширину
         телефона — панель во весь экран.
       */}
-      {/*
-        В новогодний сезон справа отступ шире — там еловые ветки и снег
-        (EdgeWinter). Сезон считается при отрисовке, а не после загрузки:
-        иначе панель прыгала бы вбок на каждом открытии.
-      */}
-      <div
-        className="relative flex h-dvh w-full overflow-hidden bg-canvas md:bg-sidebar md:py-1.5 md:pr-(--edge-gutter)"
-        style={{ "--edge-gutter": gutter } as CSSProperties}
-      >
+      <div className="relative flex h-dvh w-full overflow-hidden bg-canvas md:bg-sidebar md:py-1.5 md:pr-1.5">
         <AppSidebar />
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas md:rounded-xl">
           <AccessGate />
           <MobileTabBar />
         </div>
-        <EdgeWinter />
       </div>
     </SidebarProvider>
   );
