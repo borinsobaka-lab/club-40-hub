@@ -628,7 +628,8 @@ describe.skipIf(!url)("Массаж (база)", () => {
         kind: string | null,
         amount: number | null,
         method: string | null,
-      ) => tx`select massage_booking_complete(${id}, 'done', ${kind}, ${amount}::numeric, ${method})`;
+      ) =>
+        tx`select massage_booking_complete(${id}, 'done', ${kind}, ${amount}::numeric, ${method})`;
 
       await as(tx, desk);
       const future = await book(tx, { date: d2 });
@@ -789,6 +790,84 @@ describe.skipIf(!url)("Массаж (база)", () => {
       await tx`select massage_put_bookings(${doc.bookings}::jsonb, false)`;
       const r = await row(tx, id);
       expect([r.outcome, r.paid_at !== null, r.outcome_at !== null]).toEqual(["done", true, true]);
+    }));
+
+  test("массажист в приложении: связь ставит управляющий; свои записи и выплаты", () =>
+    scenario(async (tx) => {
+      const { studio, boss, desk, d1, d2 } = await setup(tx);
+      const [{ id: card }] =
+        await tx`insert into clients (studio_id, full_name, email) values (${studio}, 'Анна', 'app@example.com') returning id`;
+      // Учётную запись к карточке привязывает handle_new_user.
+      const [{ id: user }] =
+        await tx`insert into auth.users (email) values ('app@example.com') returning id`;
+      await tx`update clients set user_id = ${user} where id = ${card}`;
+      const link = () =>
+        tx`insert into app_masseur_links (client_id, specialist_id) values (${card}, 'sp1')`;
+      await tx`update massage_bookings set date = date - 400`;
+
+      await as(tx, user);
+      for (const q of [
+        tx`select masseur_app_me() as r`,
+        tx`select masseur_schedule() as r`,
+        tx`select masseur_payouts() as r`,
+      ])
+        expect((await q)[0].r).toBeNull();
+      // Клиент сам себя массажистом не сделает, сотрудник без права управления — тоже.
+      expect(await failure(tx, link)).toContain("row-level security");
+      await as(tx, desk);
+      expect(await failure(tx, link)).toContain("row-level security");
+      await as(tx, boss);
+      await link();
+      const future = await book(tx, { date: d1, name: "Ольга", phone: "+995 555 11 22 33" });
+      await book(tx, { date: d2, specialist_id: "sp2", name: "Чужой" });
+      const ids: string[] = [];
+      for (const start of ["11:00", "12:00", "13:00"])
+        ids.push(await book(tx, { date: d2, start, name: "Мария" }));
+      const [done, missed, waiting] = ids;
+      await asServer(tx);
+      // Прошедшие — в прошлом месяце: тест не зависит от сегодняшнего числа.
+      await tx`update massage_bookings set date = (date_trunc('month', massage_today()) - interval '3 days')::date
+                where id = any (${tx.array(ids, "text")})`;
+      await as(tx, boss);
+      await tx`select massage_booking_complete(${done}, 'done', 'self', 79, 'cash')`;
+      await tx`select massage_booking_complete(${missed}, 'no_show')`;
+
+      await as(tx, user);
+      expect((await tx`select masseur_app_me() as r`)[0].r.specialist_id).toBe("sp1");
+      const [{ r: plan }] = await tx`select masseur_schedule(30) as r`;
+      expect(plan.days.map((d: { date: string }) => d.date)).toEqual([d1, d2]);
+      expect(plan.days[0].windows).toEqual([{ start: "10:00", end: "18:00" }]);
+      expect(plan.days[0].bookings.map((b: { id: string }) => b.id)).toEqual([future]);
+      expect(plan.days[0].bookings[0].kind).toBe("self");
+      expect(plan.days[1].bookings).toEqual([]);
+
+      const [{ r: pay }] = await tx`select masseur_payouts(-1) as r`;
+      const byId = Object.fromEntries(pay.sessions.map((x: { id: string }) => [x.id, x]));
+      expect(Object.keys(byId).sort()).toEqual([...ids].sort());
+      expect([byId[done].outcome, byId[missed].outcome, byId[waiting].outcome]).toEqual([
+        "done",
+        "no_show",
+        null,
+      ]);
+      const payout = Number(byId[done].payout);
+      expect([pay.done_count, pay.waiting_count, Number(pay.total), Number(pay.paid)]).toEqual([
+        1,
+        1,
+        payout,
+        0,
+      ]);
+      expect(Number(pay.due_all)).toBeGreaterThanOrEqual(payout);
+      // Напрямую таблицы закрыты, итог и связь клиент не меняет.
+      expect((await tx`select * from massage_bookings`).length).toBe(0);
+      expect((await tx`select * from app_masseur_links`).length).toBe(0);
+      expect(
+        await failure(tx, () => tx`select masseur_booking_json(null::massage_bookings)`),
+      ).toContain("permission denied");
+
+      await as(tx, desk);
+      await tx`select massage_bookings_payout(${tx.array([done], "text")}, true)`;
+      await as(tx, user);
+      expect(Number((await tx`select masseur_payouts(-1) as r`)[0].r.paid)).toBe(payout);
     }));
 
   test("приглашение — не чаще раза в 14 дней", () =>

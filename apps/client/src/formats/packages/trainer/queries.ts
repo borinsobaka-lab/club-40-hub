@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import type { ContentTranslations } from "@/i18n";
+import type { Locale } from "@/i18n/locales";
 import { untypedDb } from "@/lib/untyped-db";
 import { PACK_ENTRY_SELECT, attachSubstitutions, type PackEntry } from "../entries";
 
@@ -497,6 +498,133 @@ export function adminPayoutsQuery(adminId: string | null, shift: number) {
       };
     },
     enabled: !!adminId,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
+
+/* ── Массажист в приложении (решение владельца 2026-12-28) ─────────────────
+ * Пользователь, которому в карточке клиента в админке указан массажист
+ * (app_masseur_links). RPC masseur_* сами проверяют вызывающего
+ * (db/migrations/2026-12-28_zzzzzz_masseur_app.sql).
+ */
+
+/** Текст раздела «Массаж» на языках сайта записи. */
+export type MassageText = Partial<Record<Locale, string>> | null;
+
+export type MasseurMe = { specialist_id: string; rate: number };
+
+export type MasseurBooking = {
+  id: string;
+  /** Дата и время — по Тбилиси, «YYYY-MM-DD» и «HH:MM». */
+  date: string;
+  start_time: string;
+  end_time: string;
+  service: MassageText;
+  client_name: string | null;
+  client_phone: string | null;
+  client_email: string | null;
+  comment: string | null;
+  /** Чем оплачен: клиент платит, абонемент на массаж, подарочный, пробный. */
+  kind: "self" | "membership" | "gift" | "trial";
+  price: number;
+  /** Сколько за сеанс массажисту. */
+  payout: number;
+  started: boolean;
+  outcome: "done" | "no_show" | null;
+  /** Прошёл до появления отметок — сколько внёс клиент, неизвестно. */
+  legacy: boolean;
+  client_paid: number | null;
+  client_method: "cash" | "card" | "transfer" | null;
+  /** Выплачено массажисту. */
+  paid: boolean;
+};
+
+export type MasseurDay = {
+  date: string;
+  windows: { start: string; end: string }[];
+  breaks: { start: string; end: string }[];
+  bookings: MasseurBooking[];
+};
+
+export type MasseurPayouts = {
+  shift: number;
+  period_from: string;
+  period_to: string;
+  rate: number;
+  sessions: MasseurBooking[];
+  done_count: number;
+  total: number;
+  paid: number;
+  waiting_count: number;
+  upcoming_count: number;
+  due_all: number;
+};
+
+/** Сколько дней вперёд показывать рабочие дни массажиста. */
+export const MASSEUR_DAYS = 30;
+
+const normalizeBooking = (b: MasseurBooking): MasseurBooking => ({
+  ...b,
+  price: num(b.price),
+  payout: num(b.payout),
+  client_paid: numOrNull(b.client_paid),
+});
+
+/** Я массажист? null — нет (до миграции RPC нет — тоже null). */
+export function masseurMeQuery(userId: string | null) {
+  return queryOptions({
+    queryKey: ["masseur-me", userId],
+    queryFn: async (): Promise<MasseurMe | null> => {
+      const { data, error } = await untypedDb.rpc("masseur_app_me");
+      if (error || !data) return null;
+      const m = data as MasseurMe;
+      return { ...m, rate: num(m.rate) };
+    },
+    enabled: !!userId,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Рабочие дни с сегодняшнего и записи клиентов. */
+export function masseurScheduleQuery(specialistId: string | null) {
+  return queryOptions({
+    queryKey: ["masseur-schedule", specialistId],
+    queryFn: async (): Promise<{ today: string; days: MasseurDay[] }> => {
+      const { data, error } = await untypedDb.rpc("masseur_schedule", { p_days: MASSEUR_DAYS });
+      if (error) throw error;
+      const p = data as { today: string; days: MasseurDay[] } | null;
+      return {
+        today: p?.today ?? "",
+        days: (p?.days ?? []).map((d) => ({ ...d, bookings: d.bookings.map(normalizeBooking) })),
+      };
+    },
+    enabled: !!specialistId,
+    // Клиенты записываются с сайта в любой момент.
+    staleTime: 60_000,
+  });
+}
+
+/** «Выплаты» массажиста за месяц: shift 0 — текущий, −1 — прошлый… */
+export function masseurPayoutsQuery(specialistId: string | null, shift: number) {
+  return queryOptions({
+    queryKey: ["masseur-payouts", specialistId, shift],
+    queryFn: async (): Promise<MasseurPayouts | null> => {
+      const { data, error } = await untypedDb.rpc("masseur_payouts", { p_shift: shift });
+      if (error) throw error;
+      const p = data as MasseurPayouts | null;
+      return p
+        ? {
+            ...p,
+            rate: num(p.rate),
+            total: num(p.total),
+            paid: num(p.paid),
+            due_all: num(p.due_all),
+            sessions: p.sessions.map(normalizeBooking),
+          }
+        : null;
+    },
+    enabled: !!specialistId,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   });

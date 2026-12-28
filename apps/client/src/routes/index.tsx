@@ -43,7 +43,8 @@ import { PackWorkoutCard } from "@/formats/packages/workout-card";
 import { StudioSwitcher } from "@/formats/packages/studio-switcher";
 import { TrainerMySchedule } from "@/formats/packages/trainer/my-schedule";
 import { AdminHome } from "@/formats/packages/trainer/admin-home";
-import { adminMeQuery, trainerMeQuery } from "@/formats/packages/trainer/queries";
+import { MasseurHome } from "@/formats/packages/trainer/masseur-home";
+import { adminMeQuery, masseurMeQuery, trainerMeQuery } from "@/formats/packages/trainer/queries";
 
 import { ContentDrawer } from "@/components/content-drawer";
 import { StatsSection } from "@/components/stats-section";
@@ -179,7 +180,11 @@ function HomePage() {
     ...adminMeQuery(userId),
     enabled: IS_PACKAGES && !!userId,
   });
-  const isTrainer = IS_PACKAGES && (!!trainerMe || !!adminMe);
+  const { data: masseurMe } = useQuery({
+    ...masseurMeQuery(userId),
+    enabled: IS_PACKAGES && !!userId,
+  });
+  const isTrainer = IS_PACKAGES && (!!trainerMe || !!adminMe || !!masseurMe);
 
   // Салют после входа по коду или после анкеты (флаг ставят они).
   useEffect(() => {
@@ -508,6 +513,8 @@ function HomePage() {
           {IS_PACKAGES && <TrainerMySchedule />}
           {/* Мои смены и выплаты — только администратору (2026-11-26). */}
           {IS_PACKAGES && <AdminHome />}
+          {/* Записи на массаж и выплаты — только массажисту (2026-12-28). */}
+          {IS_PACKAGES && <MasseurHome />}
           {/* Тренировки */}
           <section
             className={`bg-background rounded-b-[14px] pb-5 ${isTrainer ? "rounded-t-[14px] pt-5" : ""}`}

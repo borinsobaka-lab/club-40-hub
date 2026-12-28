@@ -6,12 +6,17 @@ import {
   commentWhen,
   daysBetween,
   goalText,
+  massagePay,
+  massagePayoutDays,
+  massageText,
   payoutDays,
   payoutIn,
   payoutMoney,
   payoutPeriodLabel,
   telegramHref,
+  workHours,
 } from "./format";
+import type { MasseurBooking } from "./queries";
 import { healthRestrictions } from "./profile-labels";
 
 const t = getTranslator("ru");
@@ -97,5 +102,58 @@ describe("тренер: подписи", () => {
       ["2026-11-20", 10],
     ]);
     expect(days[0].lessons.map((l) => l.amount)).toEqual([30, 47]);
+  });
+});
+
+describe("массажист: подписи", () => {
+  const b = {
+    kind: "self",
+    price: 79,
+    payout: 40,
+    outcome: null,
+    legacy: false,
+    client_paid: null,
+    client_method: null,
+  } as MasseurBooking;
+  const pay = (x: Partial<MasseurBooking>) => massagePay({ ...b, ...x }, t)?.replace(/\s/g, " ");
+
+  test("чем оплачен сеанс", () => {
+    expect(pay({})).toBe("79 ₾ на месте");
+    expect(pay({ client_paid: 30, client_method: "card" })).toBe("Предоплата 30 ₾ · карта");
+    expect(pay({ outcome: "done", client_paid: 79, client_method: "cash" })).toBe(
+      "79 ₾ · наличные",
+    );
+    expect(pay({ outcome: "done", client_paid: 0 })).toBe("Клиент ничего не заплатил");
+    expect(pay({ outcome: "done", legacy: true })).toBe("79 ₾");
+    expect(pay({ outcome: "no_show" })).toBeUndefined();
+    expect(pay({ kind: "gift" })).toBe("Подарочный");
+    expect(pay({ kind: "membership", client_paid: 20, client_method: "cash" })).toBe(
+      "По абонементу + 20 ₾ · наличные",
+    );
+  });
+
+  test("часы работы — без перерывов, название услуги — на языке клиента", () => {
+    expect(
+      workHours({
+        windows: [{ start: "10:00", end: "19:00" }],
+        breaks: [{ start: "14:00", end: "15:00" }],
+      }),
+    ).toBe("10:00–14:00, 15:00–19:00");
+    expect(workHours({ windows: [], breaks: [] })).toBe("");
+    expect(massageText({ ru: "Спина", en: "Back" }, "ka")).toBe("Back");
+    expect(massageText({ ru: "Спина", en: " " }, "en")).toBe("Спина");
+    expect(massageText(null, "ru")).toBeNull();
+  });
+
+  test("по дням: начислено только за состоявшиеся", () => {
+    const days = massagePayoutDays([
+      { ...b, id: "1", date: "2026-12-28", outcome: "done" },
+      { ...b, id: "2", date: "2026-12-28", outcome: "no_show" },
+      { ...b, id: "3", date: "2026-12-27", outcome: null },
+    ]);
+    expect(days.map((d) => [d.date, d.sessions.length, d.total])).toEqual([
+      ["2026-12-28", 2, 40],
+      ["2026-12-27", 1, 0],
+    ]);
   });
 });

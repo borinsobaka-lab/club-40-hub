@@ -1587,6 +1587,13 @@ AUTH_SETUP.md.
   `massage_specialists.email`). Актуальные определения `massage_status`,
   `massage_gifts`, `massage_booking_set_kind`, `massage_bookings_payout`,
   `massage_booking_create` — здесь.
+  Массажист в мобильном приложении (решение владельца 2026-12-28):
+  `db/migrations/2026-12-28_zzzzzz_masseur_app.sql` — `app_masseur_links`
+  (карточка клиента ↔ `massage_specialists`; видит `massage.view`, ставит только
+  `massage.manage`), `app_masseur_of`; RPC приложения, только о себе:
+  `masseur_app_me`, `masseur_schedule(p_days)` (рабочие дни и записи с
+  клиентами), `masseur_payouts(p_shift)` (календарный месяц: сеансы, начислено —
+  только за `done`, выплачено, долг за всё время).
   **Аудиоаналитика** (решение владельца 2026-12-28; устройство, что дальше —
   AUDIO_ANALYTICS.md): `db/migrations/2026-12-28_zzzz_audio_analytics.sql` —
   таблицы `audio_*` закрыты всем, кроме роли `audio_worker` (сервис
