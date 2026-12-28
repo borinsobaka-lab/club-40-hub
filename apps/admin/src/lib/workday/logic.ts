@@ -246,3 +246,10 @@ export function workdayErrorText(message: string): string {
     return "Проверьте время: начало не позже конца, без конца начало не ставится";
   return message;
 }
+
+/** Вопрос перед потерей несохранённых правок. */
+export const DISCARD = {
+  title: "Не сохранять правки?",
+  description: "Изменения в открытом пункте пропадут.",
+  confirmLabel: "Не сохранять",
+};

@@ -21,6 +21,7 @@ import {
   SCRIPTS_URL,
   STAFF_CLUB_GROUP,
   STAFF_NAV_ITEM,
+  WORKDAY_SETTINGS_URL,
   canOpenPath,
   hasAcademyRight,
   kbBaseIdOf,
@@ -44,6 +45,7 @@ import { studioIdsKey, useSectionStudios } from "@/hooks/use-section-studios";
 import { canOpenClubSection, canOpenRail, hasRight, type AdminAccess } from "@/lib/admin-access";
 import { StudioSwitcher } from "@/components/studio-switcher";
 import { useActiveStudio, useStudios } from "@/hooks/use-studios";
+import { useWorkdayManagedStudios } from "@/lib/workday/data";
 import { MenuSkeleton } from "@/components/skeletons";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -244,6 +246,7 @@ export function AppSidebar() {
   const currentPath = useRouterState({ select: (router) => router.location.pathname });
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const railKey = railSectionKey(currentPath);
+  const { studios: workdayStudios } = useWorkdayManagedStudios();
   // Меню телефона показывает подразделы всех разделов сразу — их счётчики
   // нужны и тогда, когда открыт другой раздел.
   const allSections = isMobile && openMobile;
@@ -337,7 +340,11 @@ export function AppSidebar() {
                     groups: access
                       ? MANAGE_GROUPS.map((g) => ({
                           ...g,
-                          items: g.items.filter((i) => canOpenPath(access, studioId, i.url)),
+                          items: g.items.filter(
+                            (i) =>
+                              canOpenPath(access, studioId, i.url) &&
+                              (i.url !== WORKDAY_SETTINGS_URL || workdayStudios.length > 0),
+                          ),
                         })).filter((g) => g.items.length > 0)
                       : [],
                   }

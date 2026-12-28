@@ -6,13 +6,6 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/confirm-dialog";
 import { KbTagColorPicker } from "@/components/kb/tags";
 import { Button } from "@/components/ui/button";
-import {
-  DialogBody,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { statusChipBase, statusChipSize } from "@/components/ui/status-chip-styles";
 import { supabase } from "@/integrations/supabase/client";
@@ -140,8 +133,8 @@ export function WorkdayTagsField({
   );
 }
 
-/** Окно «Теги»: название, цвет, удаление. */
-export function WorkdayTagsManager({ onDone }: { onDone: () => void }) {
+/** Список тегов на странице настройки: название, цвет, удаление, новый. */
+export function WorkdayTagsEditor() {
   const queryClient = useQueryClient();
   const { data: tags = [] } = useWorkdayTags();
   const [name, setName] = useState("");
@@ -172,58 +165,49 @@ export function WorkdayTagsManager({ onDone }: { onDone: () => void }) {
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>Теги</DialogTitle>
-        <DialogDescription>К чему относятся пункты. Общие для всех клубов.</DialogDescription>
-      </DialogHeader>
-      <DialogBody>
-        <ul className="divide-y">
-          {tags.map((t) => (
-            <li key={t.id} className="space-y-2 py-3 first:pt-0">
-              <div className="flex items-center gap-2">
-                <Input
-                  key={t.name}
-                  defaultValue={t.name}
-                  maxLength={KB_TAG_MAX_LENGTH}
-                  aria-label={`Название тега «${t.name}»`}
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                  onBlur={(e) => {
-                    const clean = normalizeTagName(e.target.value);
-                    if (!clean) e.target.value = t.name;
-                    else if (clean !== t.name) void save(t, { name: clean });
-                  }}
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Удалить тег «${t.name}»`}
-                  onClick={() => void remove(t)}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-              <KbTagColorPicker value={t.color} onChange={(color) => void save(t, { color })} />
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex gap-2">
-          <Input
-            value={name}
-            maxLength={KB_TAG_MAX_LENGTH}
-            placeholder="Новый тег"
-            aria-label="Новый тег"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void add()}
-          />
-          <Button variant="outline" disabled={!name.trim()} onClick={() => void add()}>
-            <Plus />
-            Тег
-          </Button>
-        </div>
-      </DialogBody>
-      <DialogFooter>
-        <Button onClick={onDone}>Готово</Button>
-      </DialogFooter>
+      <ul className="divide-y">
+        {tags.map((t) => (
+          <li key={t.id} className="space-y-2 py-3 first:pt-0">
+            <div className="flex items-center gap-2">
+              <Input
+                key={t.name}
+                defaultValue={t.name}
+                maxLength={KB_TAG_MAX_LENGTH}
+                aria-label={`Название тега «${t.name}»`}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                onBlur={(e) => {
+                  const clean = normalizeTagName(e.target.value);
+                  if (!clean) e.target.value = t.name;
+                  else if (clean !== t.name) void save(t, { name: clean });
+                }}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Удалить тег «${t.name}»`}
+                onClick={() => void remove(t)}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+            <KbTagColorPicker value={t.color} onChange={(color) => void save(t, { color })} />
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex gap-2">
+        <Input
+          value={name}
+          maxLength={KB_TAG_MAX_LENGTH}
+          placeholder="Новый тег"
+          aria-label="Новый тег"
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void add()}
+        />
+        <Button variant="outline" disabled={!name.trim()} onClick={() => void add()}>
+          <Plus />
+          Тег
+        </Button>
+      </div>
       {confirmDialog}
     </>
   );

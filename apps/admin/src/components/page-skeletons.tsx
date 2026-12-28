@@ -1758,6 +1758,41 @@ export function StudiosPageSkeleton() {
   );
 }
 
+/** Блоки «Рабочего дня» клуба: заголовок и строки пунктов. */
+export function WorkdayEditorSkeleton() {
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="space-y-4">
+        {[5, 4].map((rows, i) => (
+          <div key={i} className="rounded-lg border bg-background p-4">
+            <Skeleton className="mb-3 h-5 w-48 max-w-[60%]" />
+            <div className="space-y-3">
+              {Array.from({ length: rows }, (_, r) => (
+                <Skeleton key={r} className="h-9" />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="space-y-4">
+        <Skeleton className="h-28 rounded-lg" />
+        <Skeleton className="h-64 rounded-lg" />
+      </div>
+    </div>
+  );
+}
+
+export function WorkdaySettingsPageSkeleton() {
+  return (
+    <ShellSkeleton title="Рабочий день">
+      <div className="mx-auto max-w-5xl space-y-4">
+        <ClubPickerSkeleton />
+        <WorkdayEditorSkeleton />
+      </div>
+    </ShellSkeleton>
+  );
+}
+
 export function AssistantPageSkeleton() {
   return (
     <ShellSkeleton title="KATE — AI АССИСТЕНТ">

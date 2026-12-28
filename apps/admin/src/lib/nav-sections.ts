@@ -457,7 +457,16 @@ export const ACCESS_ITEMS: NavItem[] = [
   // Клиенты купленной студии с абонементом переноса (2026-11-10) — владельцу клуба.
   { title: "Импорт переноса", url: "/import-carryover", icon: HandShake },
 ];
-export const STUDIOS_ITEMS: NavItem[] = [{ title: "Настройки", url: "/studios", icon: Widget3 }];
+/**
+ * Настройка «Рабочего дня» по клубам: блоки, пункты, теги, доступ сотрудников
+ * (решение владельца 2026-12-28; раньше — в окне «Рабочий день»). Пункт меню
+ * видят те, кому есть что настраивать (useWorkdayManagedStudios в AppSidebar).
+ */
+export const WORKDAY_SETTINGS_URL = "/workday-settings";
+export const STUDIOS_ITEMS: NavItem[] = [
+  { title: "Настройки", url: "/studios", icon: Widget3 },
+  { title: "Рабочий день", url: WORKDAY_SETTINGS_URL, icon: ClipboardCheck },
+];
 // Выгрузки в Excel (2026-11-15; с 2026-12-10 — и прозвон, почты, телефоны) —
 // владельцу клуба: в файлах личные данные клиентов.
 export const EXPORT_ITEMS: NavItem[] = [
@@ -553,7 +562,8 @@ export function canOpenPath(
 }
 
 /**
- * Страница «Управления»: «Клубы» — всем (список и свои настройки), «Знания» —
+ * Страница «Управления»: «Клубы» — всем (список и свои настройки), «Рабочий день» — суперадминистратору
+ * и владельцу клуба, «Знания» —
  * администратору баз знаний, импорт из 1С, импорт переноса и «Экспорт» — владельцу клуба, «Пользователи и
  * роли» — по правам: люди — управляющим пользователями (и тем, кто ведёт роли
  * или журнал — для просмотра), роли и структура — им же, журнал — audit.view
@@ -561,6 +571,8 @@ export function canOpenPath(
  */
 export function canOpenManagePath(access: AdminAccess, pathname: string): boolean {
   const any = (...rights: AccessRight[]) => rights.some((r) => access.rights.includes(r));
+  if (matches(pathname, WORKDAY_SETTINGS_URL))
+    return any("portal.admin") || Object.values(access.studios).some((s) => s.owner);
   if (STUDIOS_ITEMS.some((i) => matches(pathname, i.url))) return true;
   if (matches(pathname, KB_BASES_URL)) return access.kbAdmin;
   if (
