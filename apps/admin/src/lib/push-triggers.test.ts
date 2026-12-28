@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import {
+  MASSAGE_TRIGGERS,
   PUSH_TRIGGERS,
   cleanParams,
   insertAt,
@@ -20,11 +21,31 @@ const MIGRATION = [
   .map((f) => readFileSync(new URL(`../../../../db/migrations/${f}`, import.meta.url), "utf8"))
   .join("\n");
 
+const MASSAGE_SQL = readFileSync(
+  new URL(
+    "../../../../db/migrations/2026-12-28_zzzzzzzzz_massage_app_booking.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
+/** Массаж — в своей миграции, со своей отправкой: проверяется отдельно. */
+const CLUB_TRIGGERS = PUSH_TRIGGERS.filter((t) => t.group !== "massage");
+
 describe("каталог триггеров", () => {
+  test("массаж: тексты, отправка и переменные — как в миграции", () => {
+    for (const t of MASSAGE_TRIGGERS) {
+      const start = MASSAGE_SQL.indexOf(`('packages', '${t.key}', `);
+      expect(start).toBeGreaterThan(0);
+      const chunk = MASSAGE_SQL.slice(start, MASSAGE_SQL.indexOf(", true)", start));
+      expect(unknownVars([chunk], t.vars)).toEqual([]);
+      expect(MASSAGE_SQL).toContain(`massage_push('${t.key}'`);
+    }
+  });
+
   test("ключи уникальны и все есть в миграции (стартовые тексты и проход)", () => {
     const keys = PUSH_TRIGGERS.map((t) => t.key);
     expect(new Set(keys).size).toBe(keys.length);
-    for (const k of keys) {
+    for (const { key: k } of CLUB_TRIGGERS) {
       expect(MIGRATION).toContain(`('${k}', `);
       // Ветка прохода (when … 'k'), вызов отправки тренеру (trainer_push('k', …))
       // или своя функция события (key = 'k').
@@ -34,7 +55,7 @@ describe("каталог триггеров", () => {
 
   test("стартовые тексты используют только переменные своего триггера", () => {
     // Строка сида: ('key', format, 'title', 'message', '{json}', url, '{params}').
-    for (const t of PUSH_TRIGGERS) {
+    for (const t of CLUB_TRIGGERS) {
       const start = MIGRATION.indexOf(`('${t.key}', `);
       const next = MIGRATION.indexOf("\n    ('", start + 1);
       const last = MIGRATION.indexOf("\n  ) as t(", start);

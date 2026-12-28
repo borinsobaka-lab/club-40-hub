@@ -1006,6 +1006,169 @@ describe.skipIf(!url)("Массаж (база)", () => {
       expect((await tx`select id from massage_reviews`).length).toBe(0);
     }));
 
+  test("приложение: каталог, свободное время, запись, подарочный, отмена и пуши", () =>
+    scenario(async (tx) => {
+      const { studio, desk, boss, d1, d2 } = await setup(tx);
+      const { client: card, cm } = await gifted(tx, studio, 1);
+      const appUser = async (id: string, email: string) => {
+        await tx`update clients set email = ${email} where id = ${id}`;
+        const [{ id: user }] =
+          await tx`insert into auth.users (email) values (${email}) returning id`;
+        await tx`update clients set user_id = ${user} where id = ${id}`;
+        return user as string;
+      };
+      const me = await appUser(card, "olga@example.com");
+      const [{ id: mcard }] =
+        await tx`insert into clients (studio_id, full_name, email) values (${studio}, 'Мастер', 'm@example.com') returning id`;
+      const masseur = await appUser(mcard, "m@example.com");
+      await as(tx, boss);
+      await tx`insert into app_masseur_links (client_id, specialist_id) values (${mcard}, 'sp1')`;
+      const pushes = async (user: string) => {
+        await asServer(tx);
+        return (
+          await tx`select n.trigger_key as k, n.message as m from push_recipients r
+                     join push_notifications n on n.id = r.notification_id
+                    where r.user_id = ${user} and n.trigger_key like 'mass%'`
+        ).map((x) => x.k as string);
+      };
+      const book = async (p: Record<string, unknown>) =>
+        (
+          await tx`select massage_app_book(${{
+            specialistId: "sp1",
+            serviceId: "svc1",
+            date: d1,
+            start: "10:00",
+            name: "Ольга Гостева",
+            phone: "+995 555 12 34 56",
+            email: "Olga@example.com",
+            consent: true,
+            lang: "ka",
+            ...p,
+          }}::jsonb) as r`
+        )[0].r;
+
+      // Не клиенту клуба закрыто; внутреннее наружу не выдано.
+      await as(tx, desk);
+      expect((await tx`select massage_app_catalog() as r`)[0].r).toBeNull();
+      expect((await book({})).reason).toBe("no_client");
+      await as(tx, me);
+      for (const q of [
+        () => tx`select * from massage_free_slots(${d1}::date, ${d1}::date)`,
+        () => tx`select massage_push_reminders()`,
+      ])
+        expect(await failure(tx, q)).toContain("permission denied");
+      expect((await tx`select * from massage_bookings`).length).toBe(0);
+
+      const [{ r: cat }] = await tx`select massage_app_catalog() as r`;
+      expect(cat.services.map((x: { id: string }) => x.id)).toEqual(["svc1", "svc2"]);
+      expect(cat.specialists[0].serviceIds).toEqual(["svc1", "svc2"]);
+      expect(JSON.stringify(cat)).not.toContain("@");
+      const slots = async () => (await tx`select massage_app_slots(30) as r`)[0].r.slots;
+      const before = await slots();
+      // 10:00–18:00, перерыв 14:00–15:00.
+      expect(before.sp1.svc1[d1]).toEqual(
+        "10:00 10:30 11:00 11:30 12:00 12:30 13:00 15:00 15:30 16:00 16:30 17:00".split(" "),
+      );
+      expect(before.sp1.svc2[d1]).toEqual(
+        "10:00 10:30 11:00 11:30 12:00 12:30 15:00 15:30 16:00 16:30".split(" "),
+      );
+
+      expect((await book({ consent: false })).reason).toBe("consent");
+      expect((await book({ email: "нет" })).reason).toBe("data");
+      expect((await book({ phone: "12" })).reason).toBe("data");
+      for (const start of ["10:15", "13:30", "18:00", "09:00"])
+        expect((await book({ start })).reason).toBe("taken");
+      expect((await book({ specialistId: "sp2", serviceId: "svc2" })).reason).toBe("taken");
+
+      const first = await book({});
+      expect(first).toMatchObject({ ok: true, booking: { kind: "self", price: 79, end: "11:00" } });
+      // Кабинет один: время закрылось и у другого мастера.
+      expect((await book({})).reason).toBe("taken");
+      expect((await slots()).sp2.svc1[d1][0]).toBe("11:00");
+      expect(await pushes(me)).toEqual(["massage_booked"]);
+      expect(await pushes(masseur)).toEqual(["masseur_booked"]);
+      const [row] =
+        await tx`select source, client_id, client_email, lang from massage_bookings where id = ${first.booking.id}`;
+      expect(row).toMatchObject({
+        source: "app",
+        client_id: card,
+        client_email: "olga@example.com",
+        lang: "ka",
+      });
+      expect(
+        (await tx`select kind from massage_events where booking_id = ${first.booking.id}`).map(
+          (x) => x.kind,
+        ),
+      ).toEqual(["created"]);
+
+      // Подарочный: списан при записи, второго нет; отмена возвращает.
+      await as(tx, me);
+      const my = async () => (await tx`select massage_app_my() as r`)[0].r;
+      expect((await my()).gifts).toBe(1);
+      const gift = await book({ date: d2, gift: true });
+      expect(gift.booking.kind).toBe("gift");
+      expect((await my()).gifts).toBe(0);
+      expect((await book({ date: d2, start: "12:00", gift: true })).reason).toBe("no_gift");
+      expect((await my()).bookings.map((b: { id: string }) => b.id)).toEqual([
+        first.booking.id,
+        gift.booking.id,
+      ]);
+
+      // Чужую не отменить; свою — да, второй раз — нет.
+      await as(tx, masseur);
+      const cancel = async (id: string) => (await tx`select massage_app_cancel(${id}) as r`)[0].r;
+      expect((await cancel(gift.booking.id)).reason).toBe("not_found");
+      await as(tx, me);
+      expect((await cancel(gift.booking.id)).ok).toBe(true);
+      expect((await cancel(gift.booking.id)).reason).toBe("not_found");
+      expect((await my()).gifts).toBe(1);
+      await asServer(tx);
+      expect(
+        (await tx`select massages_left from client_memberships where id = ${cm.id}`)[0]
+          .massages_left,
+      ).toBe(1);
+      // Отменил сам — пуш только массажисту.
+      expect((await pushes(me)).filter((k) => k === "massage_cancelled")).toEqual([]);
+      expect(await pushes(masseur)).toContain("masseur_cancelled");
+
+      // Перенос и отмена из портала.
+      await as(tx, desk);
+      await tx`select massage_booking_move(${first.booking.id}, 'sp1', 'svc1', ${d1}, '12:00')`;
+      expect(await pushes(me)).toContain("massage_moved");
+      expect(await pushes(masseur)).toContain("masseur_moved");
+      const [{ m }] =
+        await tx`select message as m from push_notifications where trigger_key = 'masseur_moved'`;
+      expect(m).toContain("Ольга Гостева — «Спина», новое время:");
+      expect(m).toContain("12:00");
+
+      // Напоминание — за 3 часа, один раз; раньше — нет.
+      await tx`update massage_bookings set created_at = now() - interval '2 days' where id = ${first.booking.id}`;
+      const remind = async (time: string) =>
+        (
+          await tx`select massage_push_reminders((${d1}::date + ${time}::time) at time zone 'Asia/Tbilisi') as n`
+        )[0].n;
+      expect(await remind("08:50")).toBe(0);
+      expect(await remind("09:05")).toBe(1);
+      expect(await remind("09:06")).toBe(0);
+
+      await as(tx, desk);
+      await tx`select massage_booking_cancel(${first.booking.id})`;
+      expect(await pushes(me)).toContain("massage_cancelled");
+
+      // Не больше пяти предстоящих.
+      await as(tx, me);
+      for (const start of ["10:00", "11:00", "12:00", "15:00", "16:00"])
+        expect((await book({ date: d2, start })).ok).toBe(true);
+      expect((await book({ date: d1 })).reason).toBe("limit");
+      // Выключенный триггер молчит.
+      await asServer(tx);
+      await tx`update push_triggers set enabled = false where key like 'mass%'`;
+      const n = (await pushes(masseur)).length;
+      await as(tx, desk);
+      await tx`select massage_booking_cancel((select id from massage_bookings where date = ${d2} and status = 'confirmed' limit 1))`;
+      expect((await pushes(masseur)).length).toBe(n);
+    }));
+
   test("приглашение — не чаще раза в 14 дней", () =>
     scenario(async (tx) => {
       const { boss } = await setup(tx);
