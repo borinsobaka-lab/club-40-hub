@@ -724,10 +724,17 @@ describe.skipIf(!url)("Массаж (база)", () => {
       const alien = await book(tx, { date: d1, start: "12:00", specialist_id: "sp2" });
       await asServer(tx);
       await tx`update massage_bookings set date = massage_today() - 1 where id in (${mine}, ${alien})`;
+      await tx`insert into massage_reviews (id, specialist_id, author_name, rating) values
+        ('own', 'sp1', 'Мария', 5), ('alien', 'sp2', 'Олег', 5)`;
 
       await as(tx, master);
       const seen = await tx`select distinct specialist_id as s from massage_bookings`;
       expect(seen.map((x: { s: string }) => x.s)).toEqual(["sp1"]);
+      expect(
+        (await tx`select id from massage_reviews where id in ('own', 'alien')`).map(
+          (x: { id: string }) => x.id,
+        ),
+      ).toEqual(["own"]);
       expect(
         (await tx`select id from massage_specialists`).map((x: { id: string }) => x.id),
       ).toEqual(["sp1"]);
@@ -934,6 +941,69 @@ describe.skipIf(!url)("Массаж (база)", () => {
       ).toContain("permission denied");
       await asServer(tx);
       expect({ ...(await read(mine)) }).toMatchObject({ amount: 79, method: "cash" });
+    }));
+
+  test("отзывы о массаже — в рейтинге и карточке сотрудника", () =>
+    scenario(async (tx) => {
+      const { studio, boss } = await setup(tx);
+      const [{ id: trainer }] =
+        await tx`insert into trainers (full_name, role) values ('Анна', 'masseur') returning id`;
+      await tx`insert into trainer_studios (trainer_id, studio_id) values (${trainer}, ${studio})`;
+      const [{ id: card }] =
+        await tx`insert into clients (studio_id, full_name, email) values (${studio}, 'Клиент', 'rev@example.com') returning id`;
+      const [{ id: user }] =
+        await tx`insert into auth.users (email) values ('rev@example.com') returning id`;
+      await tx`update clients set user_id = ${user} where id = ${card}`;
+      const rating = async () => {
+        await asServer(tx);
+        const [t] =
+          await tx`select rating_avg::float8 as avg, rating_count as n from trainers where id = ${trainer}`;
+        return [t.avg, t.n];
+      };
+      const published = async () => {
+        await as(tx, user);
+        return (
+          await tx`select author, message, rating from client_trainer_comments_published(${trainer})`
+        ).map((x: Record<string, unknown>) => ({ ...x }));
+      };
+      await tx`delete from massage_reviews`;
+      await tx`insert into massage_reviews (id, specialist_id, author_name, rating, text, date) values
+        ('r1', 'sp1', 'Мария Котова', 5, 'Супер', '2026-12-01'),
+        ('r2', 'sp1', 'Client', 4, 'Хорошо', '2026-12-02'),
+        ('r3', 'sp1', 'Олег', 3, '', '2026-12-03'),
+        ('r4', 'sp2', 'Чужой', 1, 'Не сюда', '2026-12-04')`;
+      expect(await rating()).toEqual([null, 0]);
+      expect(await published()).toEqual([]);
+
+      await asServer(tx);
+      await tx`update massage_specialists set trainer_id = ${trainer} where id = 'sp1'`;
+      expect(await rating()).toEqual([4, 3]);
+      expect(await published()).toEqual([
+        { author: null, message: "Хорошо", rating: 4 },
+        { author: "Мария К.", message: "Супер", rating: 5 },
+      ]);
+      expect(
+        (
+          await tx`select comments_count as n from client_trainer_comment_counts(array[${trainer}]::uuid[])`
+        )[0].n,
+      ).toBe(2);
+
+      // Новый отзыв, правка и удаление — сразу в рейтинге.
+      await asServer(tx);
+      await tx`insert into massage_reviews (id, specialist_id, author_name, rating) values ('r5', 'sp1', 'Ия', 5)`;
+      expect(await rating()).toEqual([4.25, 4]);
+      await tx`update massage_reviews set rating = 5 where id = 'r3'`;
+      expect(await rating()).toEqual([4.75, 4]);
+      await as(tx, boss);
+      await tx`select massage_review_delete('r2')`;
+      expect(await rating()).toEqual([5, 3]);
+      await tx`update massage_specialists set trainer_id = null where id = 'sp1'`;
+      expect(await rating()).toEqual([null, 0]);
+
+      // Массажист в портале читает только свои.
+      const [{ id: masseur }] = await tx`select id from auth.users where email = 'rev@example.com'`;
+      await as(tx, masseur);
+      expect((await tx`select id from massage_reviews`).length).toBe(0);
     }));
 
   test("приглашение — не чаще раза в 14 дней", () =>

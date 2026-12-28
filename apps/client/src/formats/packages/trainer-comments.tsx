@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { useT } from "@/i18n";
 
+import { RatingStars } from "./trainer-rating";
 import {
   TRAINER_COMMENT_MAX,
   isPendingError,
@@ -65,6 +66,11 @@ export function TrainerComments({ trainerId }: { trainerId: string }) {
                     {t.date(c.created_at, { day: "numeric", month: "long", year: "numeric" })}
                   </time>
                 </div>
+                {!!c.rating && (
+                  <div className="mt-1" role="img" aria-label={t("{n} из 5", { n: c.rating })}>
+                    <RatingStars value={c.rating} className="h-3.5 w-3.5" />
+                  </div>
+                )}
                 <p className="mt-1.5 whitespace-pre-line break-words text-[15px] leading-relaxed text-foreground/90">
                   {c.message}
                 </p>

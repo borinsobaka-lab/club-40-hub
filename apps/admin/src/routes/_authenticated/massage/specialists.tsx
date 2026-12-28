@@ -290,7 +290,7 @@ function SpecialistForm({ row, onClose }: { row: MassageSpecialist | null; onClo
         </div>
         <FormField
           label="Сотрудник клуба"
-          tip="Массажист из справочника «Сотрудники» — по этой связи его узнает мобильное приложение"
+          tip="Массажист из справочника «Сотрудники»: по этой связи отзывы после сеансов попадают в его рейтинг и карточку в приложении."
         >
           <Select value={trainer} onValueChange={setTrainer}>
             <SelectTrigger>

@@ -261,7 +261,7 @@ export const CRM_ITEMS: NavItem[] = [
  * записи, расписание, клиенты и деньги; сайт записи booking.neba.space
  * работает с той же базой. Права — «Массаж: записи и расписание»
  * (massage.view), «Массаж: финансы и настройка» (massage.manage) и «Массаж:
- * свои сеансы» (massage.own — массажисту: «Записи» и «Расписание»).
+ * свои сеансы» (massage.own — массажисту: «Записи», «Расписание», «Отзывы»).
  */
 export const MASSAGE_URL = "/massage";
 export const MASSAGE_WORK_ITEMS: NavItem[] = [
@@ -623,9 +623,11 @@ export function canOpenPath(
       ? access.rights.includes("massage.manage")
       : access.rights.includes("massage.view") ||
           access.rights.includes("massage.manage") ||
-          // Массажист: только свои записи и расписание.
+          // Массажист: только свои записи, расписание и отзывы.
           (access.rights.includes("massage.own") &&
-            [MASSAGE_URL, "/massage/schedule"].includes(pathname.replace(/\/$/, "")));
+            [MASSAGE_URL, "/massage/schedule", "/massage/reviews"].includes(
+              pathname.replace(/\/$/, ""),
+            ));
   if (section === "audio")
     return AUDIO_SETUP_ITEMS.some((i) => matches(pathname, i.url))
       ? access.rights.includes("audio.manage")

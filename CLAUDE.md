@@ -1601,6 +1601,12 @@ AUTH_SETUP.md.
   массажа; правила отметки — внутренняя `massage_session_save`. Актуальные
   определения `massage_booking_complete`, `masseur_schedule` (+ `pending` —
   ждут платежа) — здесь.
+  Отзывы о массаже у сотрудника:
+  `db/migrations/2026-12-28_zzzzzzzz_massage_reviews_staff.sql` — по связи
+  `massage_specialists.trainer_id` отзывы `massage_reviews` входят в рейтинг
+  `trainers` и без модерации — в отзывы карточки (+ `rating`); массажист читает
+  свои («massage own»). Актуальные определения `trainers_rating_calc`,
+  `client_trainer_comments_published`, `client_trainer_comment_counts` — здесь.
   **Аудиоаналитика** (решение владельца 2026-12-28; устройство, что дальше —
   AUDIO_ANALYTICS.md): `db/migrations/2026-12-28_zzzz_audio_analytics.sql` —
   таблицы `audio_*` закрыты всем, кроме роли `audio_worker` (сервис

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Loader2, Pencil, Trash2, MessageCircle } from "lucide-react";
 
 import { AdminShell } from "@/components/admin-shell";
+import { StaffReviews } from "@/components/staff-reviews";
 import { StaffTabs } from "@/components/staff-tabs";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { FormattedTextarea } from "@/components/formatted-textarea";
@@ -79,7 +80,7 @@ const TIPS = {
   rating:
     "Средняя оценка до сотых и число отзывов: отзывы из прежнего сервиса и оценки клиентов в приложении («Студия» → «Тренеры» / «Массажисты»). Администраторов клиенты не оценивают.",
   ratingBase:
-    "Рейтинг из прежнего сервиса — считается как уже оставленные отзывы, к нему добавляются оценки клиентов в приложении.",
+    "Рейтинг из прежнего сервиса — считается как уже оставленные отзывы, к нему добавляются оценки клиентов в приложении. Отзывы с сайта записи на массаж массажисту добавляются сами — сюда их не вписывайте.",
   tip: "Ссылка на сервис чаевых — в карточке сотрудника в приложении появится кнопка «Поблагодарить».",
   bank: "Для выплат сотруднику. Видят только сотрудники, клиентам в приложении они недоступны.",
 };
@@ -679,6 +680,8 @@ function EmployeeForm({
                 </div>
               </FormField>
             )}
+
+            {employee && role === "masseur" && <StaffReviews trainerId={employee.id} />}
 
             <FormField label="Клубы" tip={TIPS.studios} htmlFor={null} required>
               {myStudios.length === 0 && otherStudios.length === 0 ? (
