@@ -1573,7 +1573,10 @@ AUTH_SETUP.md.
   (`isSlotFree`) — менять оба**. Подарочные массажи —
   `memberships.massages_count` и `client_memberships.massages_left`:
   списываются при записи, возвращаются при отмене. Актуальное определение
-  вью `client_packages_list` — здесь. Тесты — `db/massage.test.ts`.
+  вью `client_packages_list` — здесь. Поиск карточки
+  клиента по индексам (перенос не укладывался в 3 с роли anon) —
+  `massage_match_client`, актуальное определение —
+  `db/migrations/2026-12-28_zzzz_massage_import_speed.sql`. Тесты — `db/massage.test.ts`.
   **Аудиоаналитика** (решение владельца 2026-12-28; устройство, что дальше —
   AUDIO_ANALYTICS.md): `db/migrations/2026-12-28_zzzz_audio_analytics.sql` —
   таблицы `audio_*` закрыты всем, кроме роли `audio_worker` (сервис

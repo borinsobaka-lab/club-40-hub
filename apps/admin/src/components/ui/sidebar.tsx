@@ -13,10 +13,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-// Ширина панели вместе с рейкой разделов слева (styles.css): на широком экране
-// рейка свёрнута в полоску --rail-strip, само меню — 12rem. На телефоне меню —
+// Ширина панели вместе с рейкой разделов слева (--rail-width в
+// styles.css): само меню — 12rem. На телефоне меню —
 // шторка снизу во всю ширину (MobileSidebar).
-const SIDEBAR_WIDTH = "calc(var(--rail-strip) + 12rem)";
+const SIDEBAR_WIDTH = "calc(var(--rail-width) + 12rem)";
 const SIDEBAR_WIDTH_ICON = "3rem";
 
 type SidebarContextProps = {

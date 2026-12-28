@@ -12,7 +12,9 @@ import {
 } from "@solar-icons/react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { StudioLabel } from "@/formats/packages/studio-label";
 import { useAuth } from "@/hooks/use-auth";
+import { useStudioNames, useViewedStudios } from "@/hooks/use-viewed-studio";
 import { msg, useLocalize, useT, type Translator } from "@/i18n";
 import { visitHistoryQuery } from "@/lib/home-queries";
 import { IS_PACKAGES } from "@/lib/terms";
@@ -98,6 +100,12 @@ export function VisitHistoryDrawer({
   const t = useT();
   const { user } = useAuth();
   const query = useQuery({ ...visitHistoryQuery(user?.id ?? null), enabled: open && !!user });
+  // Студия посещения (решение владельца 2026-12-28): выбрано несколько студий
+  // или в самой истории их несколько.
+  const { multiple } = useViewedStudios();
+  const { nameOf } = useStudioNames();
+  const showStudio =
+    IS_PACKAGES && (multiple || new Set((query.data ?? []).map((v) => v.studio_id)).size > 1);
   const groups = useMemo(() => {
     if (!query.data) return null;
     return groupVisitsByMonth(query.data.filter((v) => visitStatus(v.status) !== null));
@@ -141,7 +149,11 @@ export function VisitHistoryDrawer({
                       {monthHeading(group.ts, t)}
                     </div>
                     {group.items.map((v) => (
-                      <VisitCard key={v.id} visit={v} />
+                      <VisitCard
+                        key={v.id}
+                        visit={v}
+                        studioName={showStudio ? nameOf(v.studio_id) : null}
+                      />
                     ))}
                   </div>
                 ))}
@@ -154,7 +166,7 @@ export function VisitHistoryDrawer({
   );
 }
 
-function VisitCard({ visit: v }: { visit: VisitRow }) {
+function VisitCard({ visit: v, studioName }: { visit: VisitRow; studioName: string | null }) {
   const t = useT();
   const loc = useLocalize();
   const status = visitStatus(v.status) ?? "unmarked";
@@ -214,6 +226,7 @@ function VisitCard({ visit: v }: { visit: VisitRow }) {
             {trainerNames.join(", ")}
           </div>
         )}
+        {studioName && <StudioLabel name={studioName} className="mt-1" />}
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium tabular-nums text-muted-foreground">
           <span>{t.time(start)}</span>
           {minutes != null && (

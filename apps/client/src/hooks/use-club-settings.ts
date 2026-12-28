@@ -1,6 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useViewedStudioId } from "@/hooks/use-viewed-studio";
+import { useClientStudioId } from "@/hooks/use-client-studio";
+import { useViewedStudios } from "@/hooks/use-viewed-studio";
+import { groupContacts, type StudioContact } from "@/lib/studio-selection";
 import { type Translator, currentT } from "@/i18n";
 
 export type ClubSettings = {
@@ -37,22 +39,34 @@ async function fetchSettings(studioId: string | null): Promise<ClubSettings> {
   return data ? { ...DEFAULTS, ...data } : DEFAULTS;
 }
 
-/**
- * which: "viewed" — смотримая студия (переключатель пакетного приложения:
- * кнопки главной), "home" — своя студия клиента (срок отмены его записей).
- */
-export function useClubSettings(which: "viewed" | "home" = "viewed"): ClubSettings {
-  const viewed = useViewedStudioId();
-  const studioReady = viewed.studioReady;
-  const studioId = which === "home" ? viewed.homeStudioId : viewed.studioId;
-  const { data } = useQuery({
+function settingsQuery(studioId: string | null, enabled: boolean) {
+  return queryOptions({
     queryKey: ["club-settings", studioId],
     queryFn: () => fetchSettings(studioId),
-    enabled: studioReady,
+    enabled,
     staleTime: 5 * 60_000,
   });
+}
+
+/** Настройки своей студии клиента — срок отмены его записей. */
+export function useClubSettings(): ClubSettings {
+  const { studioId, studioReady } = useClientStudioId();
+  const { data } = useQuery(settingsQuery(studioId, studioReady));
   // При ошибке — значения по умолчанию; следующее монтирование попробует снова.
   return data ?? DEFAULTS;
+}
+
+/**
+ * «Написать» и «Позвонить» выбранных студий без повторов: одна ссылка —
+ * переходим сразу, несколько — спрашиваем, куда (components/contact-chooser.tsx).
+ */
+export function useStudioContacts(): { write: StudioContact[]; call: StudioContact[] } {
+  const { studioIds, studioReady } = useViewedStudios();
+  const ids = studioIds.length > 0 ? studioIds : [null];
+  const results = useQueries({ queries: ids.map((id) => settingsQuery(id, studioReady)) });
+  const rows = (field: "write_url" | "call_url") =>
+    ids.map((id, i) => ({ studioId: id ?? "", url: results[i].data?.[field] ?? null }));
+  return { write: groupContacts(rows("write_url")), call: groupContacts(rows("call_url")) };
 }
 
 /** «3ч», «1ч 30мин», «45мин» — срок отмены записи. t — переводчик экрана (useT()). */

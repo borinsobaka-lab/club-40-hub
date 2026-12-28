@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
-import { useViewedStudioId } from "@/hooks/use-viewed-studio";
+import { useViewedStudios } from "@/hooks/use-viewed-studio";
 import { clientCardQuery } from "@/lib/client-card";
 import {
   FEEDBACK_LIMITS,
@@ -36,10 +36,13 @@ type Errors = Partial<Record<"studio" | "topic" | "message", string>>;
 
 /**
  * Студия обращения: из ссылки (?studio=<id>, если она этого приложения) или
- * единственная — подставлена и выбор скрыт; иначе по умолчанию смотримая.
+ * единственная — подставлена и выбор скрыт; иначе по умолчанию выбранная в
+ * приложении (выбрано несколько — без подстановки).
  */
 export function useFeedbackStudio(linkStudioId?: string) {
-  const { studioId: viewedStudioId } = useViewedStudioId();
+  const { studioIds } = useViewedStudios();
+  // Выбрано несколько — не угадываем, о какой студии обращение: клиент отметит сам.
+  const viewedStudioId = studioIds.length === 1 ? studioIds[0] : null;
   const { data: studios = [], isLoading: studiosLoading } = useQuery(feedbackStudiosQuery);
   const linkStudio = studios.find((s) => s.id === linkStudioId) ?? null;
   const onlyStudio = studios.length === 1 ? studios[0] : null;

@@ -3,7 +3,7 @@ import { useRouter, useRouterState } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { RailStrip } from "@/components/rail-strip";
+import { RailVersion } from "@/components/rail-version";
 import { edgeGutter } from "@/lib/winter-season";
 import {
   Table,
@@ -400,7 +400,7 @@ export function RailSkeleton({ items }: { items: number }) {
 /**
  * Весь каркас админки — до того, как известно, что пользователь вошёл и он
  * сотрудник (pendingComponent у `_authenticated`). Повторяет разметку
- * layout-роута: полоска свёрнутой рейки + меню на тёмном фоне, справа скруглённая рабочая
+ * layout-роута: рейка + меню на тёмном фоне, справа скруглённая рабочая
  * область. Хуков с данными здесь нет и быть не должно: запросы до проверки
  * входа закэшировали бы пустые ответы.
  */
@@ -410,8 +410,21 @@ export function AppShellSkeleton() {
       className="flex h-dvh w-full overflow-hidden bg-canvas md:bg-sidebar md:py-1.5 md:pr-(--edge-gutter)"
       style={{ "--edge-gutter": edgeGutter(new Date()) } as CSSProperties}
     >
-      <div className="hidden w-[calc(var(--rail-strip)+12rem)] shrink-0 md:flex">
-        <RailStrip />
+      <div className="hidden w-[calc(var(--rail-width)+12rem)] shrink-0 md:flex">
+        <div className="flex w-(--rail-width) shrink-0 flex-col border-r border-white/10 bg-rail px-1 py-4">
+          <div className="my-auto flex w-full flex-col items-center gap-1">
+            <RailSkeleton items={5} />
+          </div>
+          <div className="flex w-full flex-col items-center gap-1 border-t border-white/10 pt-2">
+            <RailSkeleton items={1} />
+            {/* Аватарка сотрудника и версия (RailAccount). */}
+            <div className="flex w-full flex-col items-center gap-1 py-2">
+              <Skeleton className="size-8 rounded-full bg-white/10" />
+              <Skeleton className="h-2.5 w-10 bg-white/10" />
+            </div>
+            <RailVersion />
+          </div>
+        </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="px-3 py-4">
             <Skeleton className="h-9 w-32 bg-white/10" />
