@@ -153,7 +153,7 @@ function Bookings({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stat-grid lg:grid-cols-4">
         <StatTile label="Сегодня" value={stats.today} loading={isLoading} />
         <StatTile label="На этой неделе" value={stats.week} loading={isLoading} />
         <StatTile label="Впереди" value={stats.ahead} loading={isLoading} />

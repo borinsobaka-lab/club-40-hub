@@ -379,7 +379,7 @@ function ManagerView({
       ) : (
         <>
           {row.note && <p className="text-sm whitespace-pre-line">{row.note}</p>}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="stat-grid lg:grid-cols-4">
             <StatTile label="Оклад" value={formatMoney(row.base_salary)} />
             {/* Месяц не начался — показываем, сколько можно получить, а не ноль. */}
             <StatTile

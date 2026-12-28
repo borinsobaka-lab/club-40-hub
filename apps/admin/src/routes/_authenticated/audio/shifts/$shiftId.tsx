@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/ui/back-link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -84,13 +85,7 @@ function ShiftReport({ report }: { report: Report }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <Link
-            to={AUDIO_SHIFTS_URL}
-            className="inline-flex items-center gap-1 text-sm text-link underline-offset-2 hover:underline"
-          >
-            <ArrowLeft className="size-4" />
-            Все смены
-          </Link>
+          <BackLink to={AUDIO_SHIFTS_URL}>Все смены</BackLink>
           <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
             {formatDate(r.date)}, {weekdayOf(r.date)}
             <StatusChip tone={chip.tone}>{chip.label}</StatusChip>

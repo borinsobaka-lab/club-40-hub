@@ -475,7 +475,7 @@ export function LeadFormsPanel() {
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <span className="truncate">{f.name}</span>
                   {!f.is_active && (
-                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
+                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
                       выключена
                     </span>
                   )}
@@ -766,7 +766,7 @@ export function LinksPanel() {
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <span className="truncate">{l.name}</span>
                   {!l.is_active && (
-                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
+                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
                       выключена
                     </span>
                   )}

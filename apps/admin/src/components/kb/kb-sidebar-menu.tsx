@@ -594,7 +594,7 @@ function TreeRow({
                 <Ellipsis className="size-4" />
               </button>
             </PopoverTrigger>
-            <PopoverContent align="start" side="right" className="w-60 p-1">
+            <PopoverContent mobileSheet align="start" side="right" className="w-60 p-1">
               {menu.map((item) => (
                 <ListItemButton
                   key={item.label}

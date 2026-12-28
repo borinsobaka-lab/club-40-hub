@@ -1,3 +1,4 @@
+import { TableToolbar } from "@/components/table-toolbar";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -118,13 +119,17 @@ export function CourseBuilder({ courseId, tab }: { courseId: string; tab: Builde
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <CourseHead course={course} canEdit={canEdit} />
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="content">Содержание</TabsTrigger>
-          <TabsTrigger value="learners">Ученики</TabsTrigger>
-          <TabsTrigger value="errors">Ошибки</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <TableToolbar
+        tabs={
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList>
+              <TabsTrigger value="content">Содержание</TabsTrigger>
+              <TabsTrigger value="learners">Ученики</TabsTrigger>
+              <TabsTrigger value="errors">Ошибки</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        }
+      />
       {tab === "content" ? (
         <ContentTab course={course} canEdit={canEdit} />
       ) : tab === "learners" ? (
@@ -260,7 +265,7 @@ function CourseHead({ course, canEdit }: { course: AcadCourse; canEdit: boolean 
                     <Ellipsis />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent align="start" className="w-56 p-1">
+                <PopoverContent mobileSheet align="start" className="w-56 p-1">
                   {course.status === "published" && (
                     <ListItemButton onClick={() => void setStatus("draft")}>
                       Снять с публикации

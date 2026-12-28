@@ -15,6 +15,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContentLang } from "@/lib/content-i18n";
+import { avatarStyle } from "@/lib/avatar-color";
 import { formatPhone, initials } from "@/lib/format";
 import { massageStatusQuery, useMassageOwn, withText } from "@/lib/massage/data";
 import {
@@ -77,7 +78,7 @@ export function MasterAvatar({
   return (
     <Avatar className={className}>
       {master?.avatar && <AvatarImage src={master.avatar} alt={name} />}
-      <AvatarFallback>{initials(name)}</AvatarFallback>
+      <AvatarFallback style={avatarStyle(name)}>{initials(name)}</AvatarFallback>
     </Avatar>
   );
 }

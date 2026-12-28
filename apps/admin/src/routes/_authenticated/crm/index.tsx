@@ -114,6 +114,7 @@ function CrmDealsPage() {
   return (
     <AdminShell
       title="Сделки"
+      fill
       actions={
         pipelineId ? (
           <Button onClick={() => setNewStage(stages[0]?.id ?? "")}>

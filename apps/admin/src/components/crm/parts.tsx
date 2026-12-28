@@ -199,7 +199,7 @@ export function WaitBadge({
     <span
       title={`Клиент ждёт ответа. Норматив — ${settings.reply_sla_minutes} мин в рабочее время.`}
       className={cn(
-        "shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap",
+        "shrink-0 rounded-full px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
         tone === "ok" && "bg-muted text-muted-foreground",
         tone === "late" && "bg-amber-100 text-amber-800",
         tone === "critical" && "bg-red-100 text-red-700",

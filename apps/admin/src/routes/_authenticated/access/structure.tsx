@@ -1,3 +1,4 @@
+import { TableToolbar } from "@/components/table-toolbar";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -113,21 +114,25 @@ function StructurePage() {
   return (
     <AdminShell title="Оргструктура">
       <div className="space-y-4">
-        <Tabs
-          value={tab}
-          onValueChange={(v) =>
-            void navigate({ search: { tab: v === "units" ? undefined : (v as Tab) } })
+        <TableToolbar
+          tabs={
+            <Tabs
+              value={tab}
+              onValueChange={(v) =>
+                void navigate({ search: { tab: v === "units" ? undefined : (v as Tab) } })
+              }
+              activationMode="manual"
+            >
+              <TabsList aria-label="Разделы оргструктуры">
+                {TABS.map((t) => (
+                  <TabsTrigger key={t.value} value={t.value}>
+                    {t.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           }
-          activationMode="manual"
-        >
-          <TabsList aria-label="Разделы оргструктуры" className="max-w-full overflow-x-auto">
-            {TABS.map((t) => (
-              <TabsTrigger key={t.value} value={t.value}>
-                {t.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        />
         {!canEdit && (
           <InfoNote>
             Менять структуру может тот, у кого есть право «Оргструктура и сеть». Вам — просмотр.

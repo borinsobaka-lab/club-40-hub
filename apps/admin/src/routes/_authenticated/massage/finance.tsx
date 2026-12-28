@@ -154,7 +154,7 @@ function Finance() {
           onCurrent={() => setMonth(current)}
         />
       </TableToolbar>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="stat-grid lg:grid-cols-5">
         <StatTile label="Доход" value={formatMoney(f.income)} loading={loading} />
         <StatTile label="Массажистам" value={formatMoney(f.payout)} loading={loading} />
         <StatTile

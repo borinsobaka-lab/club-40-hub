@@ -84,6 +84,7 @@ export function SearchableCombobox({
             aria-expanded={open}
             disabled={disabled}
             data-field=""
+            data-placeholder={label ? undefined : ""}
             className={cn(fieldTriggerClass, onClear && value && "pr-16")}
           >
             <span className={cn("truncate", !label && "text-muted-foreground")}>

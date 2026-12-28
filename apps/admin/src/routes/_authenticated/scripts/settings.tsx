@@ -99,6 +99,16 @@ function SettingsTabs({ canEdit }: { canEdit: boolean }) {
     ...(canEdit ? [{ key: "import" as const, label: "Импорт" }] : []),
   ];
 
+  const tabsNode = (
+    <TabsList indicatorMemoryKey="scripts-settings-tabs">
+      {tabs.map((t) => (
+        <TabsTrigger key={t.key} value={t.key} className="gap-1.5">
+          {t.label}
+          {!!t.badge && <CountBadge count={t.badge} />}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  );
   return (
     <Tabs
       value={tab}
@@ -112,20 +122,9 @@ function SettingsTabs({ canEdit }: { canEdit: boolean }) {
           Только просмотр: менять настройки могут те, кому выдано «Скрипты LS: правка».
         </p>
       )}
-      {/* Табы — на белой плашке фильтров, не прямо на канве; на узком экране
-          прокручиваются. */}
-      <TableToolbar>
-        <div className="toolbar-full max-w-full overflow-x-auto">
-          <TabsList>
-            {tabs.map((t) => (
-              <TabsTrigger key={t.key} value={t.key} className="gap-1.5">
-                {t.label}
-                {!!t.badge && <CountBadge count={t.badge} />}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-      </TableToolbar>
+      {/* У «Статистики» и «Звонков» плашку с фильтрами рисует сама вкладка —
+          табы уходят ей первой строкой. */}
+      {tab !== "stats" && tab !== "calls" && <TableToolbar tabs={tabsNode} />}
 
       <TabsContent value="history">
         <HistoryTab />
@@ -133,11 +132,11 @@ function SettingsTabs({ canEdit }: { canEdit: boolean }) {
       <TabsContent value="suggestions">
         <SuggestionsTab canEdit={canEdit} seenBefore={seenBefore} />
       </TabsContent>
-      <TabsContent value="stats">
-        <CopyStatsTab />
+      <TabsContent value="stats" className="mt-0">
+        <CopyStatsTab toolbarTabs={tabsNode} />
       </TabsContent>
-      <TabsContent value="calls">
-        <CallStatsTab />
+      <TabsContent value="calls" className="mt-0">
+        <CallStatsTab toolbarTabs={tabsNode} />
       </TabsContent>
       <TabsContent value="vars">
         <SubstitutionTab canEdit={canEdit} />

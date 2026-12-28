@@ -1,3 +1,4 @@
+import { TableToolbar } from "@/components/table-toolbar";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
@@ -73,20 +74,23 @@ function KbAnalyticsPage() {
           <InfoNote variant="warning">Аналитику видят редакторы базы и владельцы.</InfoNote>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Tabs
-                value={tab}
-                onValueChange={(v) => go({ tab: v as Tab })}
-                activationMode="manual"
-              >
-                <TabsList aria-label="Разделы аналитики" className="max-w-full overflow-x-auto">
-                  {TABS.map((t) => (
-                    <TabsTrigger key={t.value} value={t.value}>
-                      {t.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
+            <TableToolbar
+              tabs={
+                <Tabs
+                  value={tab}
+                  onValueChange={(v) => go({ tab: v as Tab })}
+                  activationMode="manual"
+                >
+                  <TabsList aria-label="Разделы аналитики">
+                    {TABS.map((t) => (
+                      <TabsTrigger key={t.value} value={t.value}>
+                        {t.label}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              }
+            >
               {tab !== "articles" && (
                 <SegmentedControl
                   aria-label="Период"
@@ -95,7 +99,7 @@ function KbAnalyticsPage() {
                   options={KB_PERIODS.map((p) => ({ value: p.value, label: p.label }))}
                 />
               )}
-            </div>
+            </TableToolbar>
             {tab === "overview" && (
               <KbOverviewTab
                 baseId={baseId}

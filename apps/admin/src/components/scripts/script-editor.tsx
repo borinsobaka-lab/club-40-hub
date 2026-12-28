@@ -486,7 +486,7 @@ export function ScriptEditor({
               </Button>
             </>
           )}
-          <Button type="submit" disabled={saving || (asking && !changeNote.trim())}>
+          <Button type="submit" disabled={saving}>
             {saving && <Loader2 className="animate-spin" />}
             {asking ? "Сохранить изменения" : isNew ? "Добавить скрипт" : "Сохранить"}
           </Button>

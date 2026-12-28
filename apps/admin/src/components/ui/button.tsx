@@ -17,10 +17,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        // Тёмные кнопки основных действий — «вдавленные» (btn-pressed в
+        // styles.css, решение владельца 2026-12-18).
+        default: "btn-pressed bg-primary text-primary-foreground hover:bg-primary/90",
+        destructive:
+          "btn-pressed btn-pressed-color bg-destructive text-destructive-foreground hover:bg-destructive/90",
         // Подтверждение денег/успеха («Отметить как выплачено»).
-        success: "bg-emerald-700 text-white hover:bg-emerald-800",
+        success: "btn-pressed btn-pressed-color bg-emerald-700 text-white hover:bg-emerald-800",
         outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
@@ -28,22 +31,21 @@ const buttonVariants = cva(
         // светло-красная заливка, красные текст и крестик (решение владельца
         // 2026-10-15; было оранжевой).
         attention: "bg-destructive/10 text-destructive hover:bg-destructive/15",
-        // Тёмная заливка вне цвета клуба: «Развернуть» в расписании
-        // (решение владельца 2026-10-29).
-        dark: "bg-foreground text-background hover:bg-foreground/85",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        // Мелкие действия внутри карточек и списков, не фильтры и не формы.
-        sm: "h-9 px-3",
+        default: "h-10 px-4 py-2 max-md:h-9",
+        // Мелкие действия внутри карточек, строк свойств и списков, не фильтры
+        // и не формы. Высота — как у поля `fieldSize="sm"` и у `icon-sm`: в
+        // одной строке они вровень.
+        sm: "h-8 gap-1.5 px-3",
         // Отметки в строке списка (посещение в окне занятия): ниже sm, чтобы
         // строка клиента оставалась в одну высоту текста.
-        xs: "h-7 px-2.5 text-xs [&_svg]:size-3.5",
+        xs: "h-7 gap-1.5 px-2.5 text-xs max-md:h-8 [&_svg]:size-3.5",
         // Главное действие во всю ширину карточки; плавающие действия
         // страницы (FloatingActions) — этого же размера.
-        lg: "h-12 px-6 text-[0.9375rem] [&_svg]:size-5",
-        icon: "size-10",
+        lg: "h-12 px-6 text-[0.9375rem] max-md:h-11 max-md:px-5 max-md:text-sm [&_svg]:size-5",
+        icon: "size-10 max-md:size-9",
         // Маленькая иконка-кнопка внутри строк и карточек (удалить пункт,
         // переставить) — вместо разрозненных h-6/h-7/h-8 на месте.
         "icon-sm": "size-8",

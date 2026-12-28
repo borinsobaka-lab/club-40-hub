@@ -18,9 +18,28 @@ export type Indicator = { left: number; top: number; width: number; height: numb
  * `memoryKey` — для групп, которые заводятся заново при смене страницы
  * (вкладки баз знаний в шапке: шапка — часть страницы): последнее
  * положение плашки запоминается, и новая группа сначала рисует её там, а
- * потом переезжает к активному — как у табов внутри одной страницы.
+ * потом переезжает к активному — как у табов внутри одной страницы. Страница
+ * сменилась посреди переезда — он продолжается с того места, где застал.
+ *
+ * Скрытая группа (`display: none` — та же строка в шапке для телефона) плашку
+ * не меряет и не запоминает: её нули затирали место видимой, и плашка
+ * вылетала от левого края.
  */
 const remembered = new Map<string, Indicator>();
+
+/** Где плашка на экране прямо сейчас — и посреди переезда. */
+function shownIndicator(list: HTMLElement): Indicator | null {
+  const el = list.querySelector<HTMLElement>("[data-active-indicator]");
+  if (!el || el.offsetWidth === 0) return null;
+  const style = getComputedStyle(el);
+  const { m41, m42 } = new DOMMatrixReadOnly(style.transform);
+  return {
+    left: m41,
+    top: m42,
+    width: parseFloat(style.width),
+    height: parseFloat(style.height),
+  };
+}
 
 export function useActiveIndicator(
   listRef: React.RefObject<HTMLElement | null>,
@@ -37,7 +56,7 @@ export function useActiveIndicator(
 
     const measure = (): Indicator | null => {
       const el = list.querySelector<HTMLElement>(active);
-      return el
+      return el && el.offsetWidth > 0
         ? { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight }
         : null;
     };
@@ -69,6 +88,22 @@ export function useActiveIndicator(
       update();
     }
 
+    // Строка не поместилась и прокручивается вбок (телефон) — активный элемент
+    // виден целиком. Двигаем только саму строку, не страницу. Группа с
+    // memoryKey прокручивает себя сама и плавно (вкладки баз знаний) — рывок
+    // отсюда сбивал бы её прокрутку.
+    const reveal = () => {
+      if (memoryKey) return;
+      const el = list.querySelector<HTMLElement>(active);
+      if (!el || list.scrollWidth <= list.clientWidth) return;
+      const edge = 16;
+      const left = el.offsetLeft - edge;
+      const right = el.offsetLeft + el.offsetWidth + edge - list.clientWidth;
+      if (list.scrollLeft > left) list.scrollLeft = left;
+      else if (list.scrollLeft < right) list.scrollLeft = right;
+    };
+    reveal();
+
     const resize = new ResizeObserver(update);
     const observeItems = () => list.querySelectorAll(items).forEach((el) => resize.observe(el));
     resize.observe(list);
@@ -77,6 +112,7 @@ export function useActiveIndicator(
     const mutation = new MutationObserver(() => {
       observeItems();
       update();
+      reveal();
     });
     mutation.observe(list, {
       subtree: true,
@@ -87,6 +123,8 @@ export function useActiveIndicator(
 
     return () => {
       cancelAnimationFrame(frame);
+      const shown = memoryKey ? shownIndicator(list) : null;
+      if (memoryKey && shown) remembered.set(memoryKey, shown);
       resize.disconnect();
       mutation.disconnect();
     };

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { ActiveIndicator } from "@/components/ui/active-indicator";
+import { CountBadge } from "@/components/ui/status-chip";
 import { useActiveIndicator } from "@/hooks/use-active-indicator";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,10 @@ export type SegmentedOption<T extends string> = {
    * её смысл для скринридера.
    */
   dot?: string;
+  /** Счётчик после подписи (`CountBadge`): ноль и пусто не показываются. */
+  count?: number;
+  /** Что считает счётчик — подсказкой при наведении и для скринридера. */
+  countTitle?: string;
 };
 
 /**
@@ -77,7 +82,7 @@ export function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
       className={cn(
-        "relative h-10 items-center rounded-full bg-muted p-1 text-muted-foreground",
+        "relative h-10 items-center max-md:h-9 rounded-full bg-muted p-1 text-muted-foreground max-md:max-w-full max-md:overflow-x-auto max-md:[scrollbar-width:none]",
         fullWidth ? "grid auto-cols-fr grid-flow-col" : "inline-flex",
         className,
       )}
@@ -101,12 +106,15 @@ export function SegmentedControl<T extends string>({
             className={cn(
               // relative z-10 — поверх плашки; фон рисует ActiveIndicator.
               "relative z-10 inline-flex h-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&_svg]:size-4 [&_svg]:shrink-0",
-              iconOnly ? "aspect-square" : "px-3.5",
+              iconOnly ? "aspect-square" : "px-3.5 max-md:px-3",
               checked ? "text-selected-foreground" : "hover:text-foreground",
             )}
           >
             {o.icon && <o.icon />}
             {!iconOnly && o.label}
+            {!!o.count && (
+              <CountBadge count={o.count} title={o.countTitle} aria-label={o.countTitle} />
+            )}
             {o.dot && (
               <span className="size-1.5 shrink-0 rounded-full bg-brand">
                 <span className="sr-only">{o.dot}</span>

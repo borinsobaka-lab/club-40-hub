@@ -1,3 +1,4 @@
+import { checkRequired } from "@/lib/required-fields";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -132,7 +133,7 @@ export function WorkdayItemForm({
       className="space-y-4 rounded-md bg-muted/40 p-3 sm:p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        void handleSave();
+        if (checkRequired(e.currentTarget)) void handleSave();
       }}
     >
       <FormField label="Что сделать" required>

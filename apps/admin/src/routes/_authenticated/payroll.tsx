@@ -372,19 +372,22 @@ function PayrollPage() {
     <AdminShell title="Зарплаты">
       <div className="space-y-3">
         <StaffTabs />
-        <TableToolbar>
-          <Tabs value={format} onValueChange={(v) => switchFormat(v as PayFormat)}>
-            <TabsList aria-label="Формат оплаты">
-              {(Object.keys(PAY_FORMATS) as PayFormat[]).map((f) => (
-                <TabsTrigger key={f} value={f} title={PAY_FORMATS[f].tip}>
-                  {PAY_FORMATS[f].label}
-                  {!scopeLoading && !ratesLoading && (
-                    <span className="ml-1.5 text-xs tabular-nums opacity-70">{countOf(f)}</span>
-                  )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+        <TableToolbar
+          tabs={
+            <Tabs value={format} onValueChange={(v) => switchFormat(v as PayFormat)}>
+              <TabsList aria-label="Формат оплаты">
+                {(Object.keys(PAY_FORMATS) as PayFormat[]).map((f) => (
+                  <TabsTrigger key={f} value={f} title={PAY_FORMATS[f].tip}>
+                    {PAY_FORMATS[f].label}
+                    {!scopeLoading && !ratesLoading && (
+                      <span className="ml-1.5 text-xs tabular-nums opacity-70">{countOf(f)}</span>
+                    )}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          }
+        >
           <PeriodStepper
             unit="month"
             label={monthLabel(month)}

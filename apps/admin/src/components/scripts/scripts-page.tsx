@@ -539,7 +539,7 @@ export function ScriptsPage({ sectionId, focusId }: { sectionId?: string; focusI
             Липкость считается от паддинга main: отрицательные top и отступ
             забирают его, чтобы карточки уходили под полосу канвы, а не
             просвечивали над панелью. */}
-        <div className="sticky -top-3 z-20 -mx-1 sm:-top-4 lg:-top-6 -mt-3 bg-canvas px-1 pt-3 pb-2 sm:-mt-4 sm:pt-4 lg:-mt-6 lg:pt-6">
+        <div className="sticky top-0 z-20 -mx-1 md:-top-4 lg:-top-6 -mt-3 bg-canvas max-md:bg-background px-1 pt-3 pb-2 sm:-mt-4 sm:pt-4 lg:-mt-6 lg:pt-6">
           <TableToolbar>
             <SearchInput
               ref={searchRef}
@@ -663,7 +663,7 @@ function SectionMenu({
           <Ellipsis />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-1">
+      <PopoverContent mobileSheet align="end" className="w-56 p-1">
         <ListItemButton
           onClick={() => {
             setOpen(false);
