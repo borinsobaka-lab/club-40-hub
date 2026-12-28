@@ -10,8 +10,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/integrations/supabase/env";
 import { documentFilePaths, replaceDocumentFiles } from "@/lib/kb/document";
-import { cachedSignedUrl } from "@/lib/signed-url-cache";
-import { fitImage } from "@/lib/storage";
+import { shrinkImage } from "@/lib/image-shrink";
+import { cachedSignedUrl, knownSignedUrl } from "@/lib/signed-url-cache";
 
 export const KB_BUCKET = "kb-media";
 export const KB_FILE_PREFIX = "kbfile:";
@@ -48,30 +48,12 @@ function storageName(file: File): string {
 
 export class KbFileTooLarge extends Error {}
 
-/** Картинки, которые уменьшаем перед загрузкой (GIF — нет: анимация пропала бы). */
-const SHRINK_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/bmp"]);
-/** Меньше этого не трогаем: схема или скриншот уже лёгкие. */
-const SHRINK_FROM_BYTES = 300 * 1024;
-/** Длинная сторона картинки в статье — с запасом на широкий экран. */
-const SHRINK_MAX_SIDE = 2000;
-
 /**
  * Фото с телефона весит 3–5 МБ, а статье хватает 2000 px в WebP (~200–400
  * КБ): место на сервере и загрузка у читателей — в разы меньше. Не вышло
  * (формат браузеру незнаком) или копия не легче — уходит оригинал.
  */
-export async function shrinkKbImage(file: File): Promise<File> {
-  if (!SHRINK_TYPES.has(file.type) || file.size < SHRINK_FROM_BYTES) return file;
-  try {
-    const small = await fitImage(file, SHRINK_MAX_SIDE);
-    if (small.size >= file.size) return file;
-    const ext = small.type === "image/webp" ? "webp" : "png";
-    const base = file.name.replace(/\.[^.]+$/, "") || "image";
-    return new File([small], `${base}.${ext}`, { type: small.type });
-  } catch {
-    return file;
-  }
-}
+export const shrinkKbImage = (file: File): Promise<File> => shrinkImage(file);
 
 /**
  * Загрузить файл статьи; вернуть ссылку для документа (`kbfile:…`).
@@ -124,6 +106,15 @@ function storageError(xhr: XMLHttpRequest): string {
   } catch {
     return `ошибка ${xhr.status}`;
   }
+}
+
+/**
+ * Адрес для показа, если он уже известен без запроса: чужой адрес — как есть,
+ * свой файл — запомненная ссылка. Показ статьи рисует картинку сразу с ним.
+ */
+export function cachedKbFileUrl(url: string): string | null {
+  if (!url) return null;
+  return isKbFile(url) ? knownSignedUrl(KB_BUCKET, kbFilePath(url)) : url;
 }
 
 /** Адрес для показа: у своих файлов — подписанная ссылка (запоминается). */

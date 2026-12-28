@@ -497,7 +497,7 @@ export const SECTIONS: RailSection[] = [
     paths: MOBILE_APP_ITEMS.map((i) => i.url),
   },
   // Все базы знаний сотрудника — одним разделом; меню — дерево открытой базы.
-  { key: "kb", title: "База знаний", url: KB_URL, icon: Book, hidden: true },
+  { key: "kb", title: "База знаний", url: KB_URL, icon: Book },
   {
     key: "academy",
     title: "Акаде\u00ADмия",

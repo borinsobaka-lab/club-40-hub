@@ -74,3 +74,12 @@ export async function unwrapPage<T>(
   if (error) throw new Error(error.message);
   return { rows: (data ?? []) as T[], count: count ?? 0 };
 }
+
+/** Сколько строк подходит под `select("id", { count: "exact", head: true })`. */
+export async function countRows(
+  query: PromiseLike<{ error: { message: string } | null; count: number | null }>,
+): Promise<number> {
+  const { error, count } = await query;
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}

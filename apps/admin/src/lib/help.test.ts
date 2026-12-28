@@ -11,11 +11,12 @@ describe("справка по разделам", () => {
     expect(helpSectionOf("/massage/finance")).toBe("massage");
     expect(helpSectionOf("/audio/shifts")).toBe("audio");
     expect(helpSectionOf("/push-triggers")).toBe("app");
+    expect(helpSectionOf("/kb")).toBe("kb");
     expect(helpSectionOf("/access/roles")).toBe("manage");
   });
 
   test("нет — у дашборда и скрытых разделов", () => {
-    for (const path of ["/dashboard", "/dashboard/control", "/kb", "/academy", "/analytics"])
+    for (const path of ["/dashboard", "/dashboard/control", "/academy", "/analytics"])
       expect(helpSectionOf(path)).toBeNull();
   });
 
