@@ -3099,3 +3099,87 @@ export function MassageSettingsPageSkeleton() {
     </ShellSkeleton>
   );
 }
+
+/** «Аудиоаналитика» (routes/_authenticated/audio/*). */
+export function AudioDashboardPageSkeleton() {
+  return (
+    <ShellSkeleton title="Аудиоаналитика" network>
+      <div className="space-y-3">
+        <ToolbarSkeleton search={false} controls={["w-96", "w-48", "w-48", "w-52"]} />
+        <AudioDashboardBodySkeleton />
+      </div>
+    </ShellSkeleton>
+  );
+}
+
+export function AudioDashboardBodySkeleton() {
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-24" />
+        ))}
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 3 }, (_, i) => (
+          <Skeleton key={i} className="h-56" />
+        ))}
+      </div>
+      <CardSkeleton rows={4} />
+    </div>
+  );
+}
+
+export function AudioShiftsPageSkeleton() {
+  return (
+    <ShellSkeleton title="Смены" network>
+      <div className="space-y-3">
+        <ToolbarSkeleton search={false} controls={["w-48", "w-52", "w-48"]} />
+        <CardSkeleton rows={6} />
+      </div>
+    </ShellSkeleton>
+  );
+}
+
+export function AudioShiftPageSkeleton() {
+  return (
+    <ShellSkeleton title="Разбор смены" network>
+      <CardSkeleton rows={7} />
+    </ShellSkeleton>
+  );
+}
+
+export function AudioAgreementsPageSkeleton() {
+  return (
+    <ShellSkeleton title="Договорённости" network>
+      <div className="max-w-4xl space-y-3">
+        <ToolbarSkeleton search={false} controls={["w-60", "w-52"]} />
+        <CardSkeleton rows={5} />
+      </div>
+    </ShellSkeleton>
+  );
+}
+
+export function AudioMetricsPageSkeleton() {
+  return (
+    <ShellSkeleton title="Метрики" network actions={["w-32"]}>
+      <CardSkeleton rows={4} className="max-w-4xl" />
+    </ShellSkeleton>
+  );
+}
+
+export function AudioAppPageSkeleton() {
+  return (
+    <ShellSkeleton title="Приложение записи" network>
+      <CardSkeleton rows={4} className="max-w-4xl" />
+    </ShellSkeleton>
+  );
+}
+
+export function AudioSettingsPageSkeleton() {
+  return (
+    <ShellSkeleton title="Настройки аудиоаналитики" network>
+      <CardSkeleton rows={6} className="max-w-3xl" />
+    </ShellSkeleton>
+  );
+}

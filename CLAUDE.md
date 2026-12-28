@@ -33,6 +33,14 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
   (клиенты OAuth, токены, журнал вызовов). Edge Functions не используются.
   Свой **README.md** (устройство, проверка на своём компьютере); тесты —
   `cd integrations/base40-mcp && bun test`.
+- `integrations/audio-analytics/` — сервис «Аудиоаналитики»
+  (https://audio.base40.fit, решение владельца 2026-12-28): приём записей с
+  ресепшенов, распознавание (ElevenLabs) и разбор (Claude). Python 3.12,
+  FastAPI; база — роль `audio_worker`, файлы — Cloudflare R2, тома нет. Свой
+  **README.md**; тесты — `python -m pytest`. Раздел портала — AUDIO_ANALYTICS.md.
+- `apps/recorder/` — приложение записи смены для компьютера ресепшена
+  (Tauri 2, npm; macOS, Windows — впереди). Собирается на компьютере
+  владельца, в Coolify и общие команды `bun run …` не входит. Свой **README.md**.
 - `demo/` — демо для скриншотов (вымышленная «Nova Studio», рубли, без
   входа): портал и приложение одним контейнером со своей базой, с боевой
   системой не связано (решение владельца 2026-12-25). Свой **README.md**.
@@ -80,7 +88,7 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
   результатов диагностики тела `db/body-diagnostics.test.ts`, схемы
   MCP-сервера `db/mcp.test.ts`, переноса дня выплаты зарплаты
   `db/payroll-pay-dates.test.ts`, массажа и подарочных массажей
-  `db/massage.test.ts`
+  `db/massage.test.ts`, «Аудиоаналитики» `db/audio.test.ts`
   (`TEST_SCHEMA_DATABASE_URL` — база с полной схемой; собирает её
   `bash db/test/build-schema.sh <url>`: заглушки Supabase, старые db/\*.sql,
   все миграции). Без переменных пропускаются; сценарии откатываются.
@@ -180,6 +188,10 @@ https://tg.base40.fit; установка — его README и AGENT_TASKS.md, �
 MCP-сервер для Claude (`integrations/base40-mcp/Dockerfile`, Watch Paths
 `integrations/base40-mcp/**`, том `/data`, один экземпляр) —
 https://mcp.base40.fit; установка — его README и AGENT_TASKS.md, Задача 19.
+
+Сервис «Аудиоаналитики» (`integrations/audio-analytics/Dockerfile`, Watch Paths
+`integrations/audio-analytics/**`, порт 3000, без тома) —
+https://audio.base40.fit; установка — AGENT_TASKS.md, Задача 23.
 
 Демо для скриншотов (`demo/Dockerfile`, Watch Paths `demo/**`) — ресурс
 `nova-demo`, порт 3000, два домена (портал и `demo-app.…`).
@@ -1565,6 +1577,19 @@ AUTH_SETUP.md.
   клиента по индексам (перенос не укладывался в 3 с роли anon) —
   `massage_match_client`, актуальное определение —
   `db/migrations/2026-12-28_zzzz_massage_import_speed.sql`. Тесты — `db/massage.test.ts`.
+  **Аудиоаналитика** (решение владельца 2026-12-28; устройство, что дальше —
+  AUDIO_ANALYTICS.md): `db/migrations/2026-12-28_zzzz_audio_analytics.sql` —
+  таблицы `audio_*` закрыты всем, кроме роли `audio_worker` (сервис
+  `integrations/audio-analytics`, пароль ставит владелец); портал — только RPC
+  `audio_*`, они сами проверяют права. Права — сетевые `audio.own` (свои смены:
+  сотрудник по имени или `audio_people`) / `audio.view` / `audio.manage`, вне
+  модели прав — владелец клуба (`audio_has`). Смена — `audio_recordings`
+  (статус = очередь: `recording` → `uploaded` → `queued` → `processing` → `done`
+  / `error`; разбор платный, запускает только кнопка), разговоры
+  `audio_dialogs`, реплики `audio_turns`, оценки `audio_evaluations` по
+  `audio_metrics`. Звук и загрузка сборок — по пропуску `audio_ticket`, который
+  проверяет сервис. Удалённые файлы стирает из R2 сервис. Тесты —
+  `db/audio.test.ts`.
   Язык клиентов для «Экспорта» (решение владельца 2026-12-10, рассылки и
   прозвон под акцию): `db/migrations/2026-12-10_client_languages.sql` — RPC
   `client_languages(p_studio_ids)` (security definer, клубы сети вызывающего
@@ -1779,6 +1804,8 @@ own"` оставить). Альтернатива — выдача абонем�
 - `KNOWLEDGE_BASE.md` — база знаний: бриф сотрудников, решения владельца
   (всё на своём сервере, маленький лимит видео, перенос из Платрума вручную),
   что вошло в первую версию, архитектура, Этап 2 и бэклог.
+- `AUDIO_ANALYTICS.md` — «Аудиоаналитика» в портале (2026-12-28): разделы,
+  права, устройство, что перенесено из прежнего сервиса и что нет, что дальше.
 - `MASSAGE.md` — «Массаж» в портале (2026-12-28): решения, разделы, устройство,
   связь с сайтом записи NEBA, подарочные массажи, переключение, что дальше.
 - `MASSAGE_BOOKING.md` — запись на массаж NEBA в приложении Lady Stretch:

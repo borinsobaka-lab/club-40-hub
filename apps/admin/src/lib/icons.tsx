@@ -115,6 +115,7 @@ import {
   Music as MusicArt,
   PanelLeft as PanelLeftArt,
   Paperclip as PaperclipArt,
+  Pause as PauseArt,
   Pencil as PencilArt,
   Phone as PhoneArt,
   PhoneCall as PhoneCallArt,
@@ -140,6 +141,8 @@ import {
   Star as StarArt,
   Sun as SunArt,
   Tag as TagArt,
+  ThumbsDown as ThumbsDownArt,
+  ThumbsUp as ThumbsUpArt,
   Ticket as TicketArt,
   Trash2 as Trash2Art,
   TrendingDown as TrendingDownArt,
@@ -271,6 +274,7 @@ export const Moon = icon(MoonArt, "Moon");
 export const Music = icon(MusicArt, "Music");
 export const PanelLeft = icon(PanelLeftArt, "PanelLeft");
 export const Paperclip = icon(PaperclipArt, "Paperclip");
+export const Pause = icon(PauseArt, "Pause");
 export const Pencil = icon(PencilArt, "Pencil");
 export const Phone = icon(PhoneArt, "Phone");
 export const PhoneCall = icon(PhoneCallArt, "PhoneCall");
@@ -296,6 +300,8 @@ export const Square = icon(SquareArt, "Square");
 export const Star = icon(StarArt, "Star");
 export const Sun = icon(SunArt, "Sun");
 export const Tag = icon(TagArt, "Tag");
+export const ThumbsDown = icon(ThumbsDownArt, "ThumbsDown");
+export const ThumbsUp = icon(ThumbsUpArt, "ThumbsUp");
 export const Ticket = icon(TicketArt, "Ticket");
 export const Trash2 = icon(Trash2Art, "Trash2");
 export const TrendingDown = icon(TrendingDownArt, "TrendingDown");

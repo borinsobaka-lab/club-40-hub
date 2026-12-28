@@ -9,6 +9,7 @@
 
 | Задача                                                                   | Статус                                                                                                        |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 23. 🔴 Аудиоаналитика: сервис audio.base40.fit и перенос истории | ⏳ см. Задачу 23 — после merge ветки с миграцией `2026-12-28_zzzz_audio_analytics.sql` |
 | 21. 🟠 CRM: подключить каналы — Facebook и Instagram → личный Telegram → WhatsApp | ⏳ см. Задачу 21 — Часть 1 (Meta: приложение, верификация, страницы и Instagram) сейчас; Часть 2 (личный Telegram) — можно параллельно; Часть 3 (WhatsApp) — только по команде владельца |
 | 20. 🟠 Плановый осмотр сервера и Cloudflare: место, нагрузка, бэкапы (только чтение) | ⏳ см. Задачу 20 — отчёт по шаблону в конце задачи |
 | 19. 🟠 MCP-сервер для Claude: mcp.base40.fit (DNS, пароль роли, Coolify) | ⏳ см. Задачу 19 — после merge ветки с миграцией `2026-12-10_zz_mcp_readonly.sql` |
@@ -43,6 +44,92 @@ Supabase — self-hosted в Coolify (Studio в ресурсе Supabase, API
 переменных `GOTRUE_*` сервиса auth), Coolify
 (https://coolify.base40.fit), Resend, GitHub (`borinsobaka-lab`),
 Hetzner Cloud. **Ничего не удаляй**, ключи и пароли никуда не пересылай.
+
+---
+
+# Задача 23. 🔴 Аудиоаналитика — сервис https://audio.base40.fit и перенос истории (2026-12-28)
+
+Раздел «Аудиоаналитика» в портале уже есть; без сервиса он пустой. Подробно —
+AUDIO_ANALYTICS.md. Делать после деплоя `club40-admin` с этой веткой.
+
+- Пароли и ключи — только в поля ниже, в отчёт — лишь названия.
+- Порт базы 5432 наружу не открывать. Прежний сервис, его базу и бакет R2 **не
+  удалять и не выключать**.
+- Выглядит иначе — остановись и опиши.
+
+## Часть 1. Пароль роли
+
+Supabase → Studio → SQL Editor:
+
+```sql
+select count(*) from pg_roles where rolname = 'audio_worker';
+```
+
+`0` — миграция ещё не выполнена, дождись деплоя админки. Дальше — пароль из
+32 латинских букв и цифр (без знаков), запрос не сохранять, поле очистить:
+
+```sql
+alter role audio_worker password '<ПАРОЛЬ>';
+```
+
+## Часть 2. DNS
+
+Cloudflare → `base40.fit` → DNS → **Add record**: тип `A`, Name `audio`, IPv4 и
+Proxy status — как у записи `admin`.
+
+Если Proxy status — Proxied: загрузка сборки приложения больше 100 МБ не
+пройдёт (сейчас сборка — десятки МБ).
+
+## Часть 3. Хранилище R2
+
+Бакет — тот же, что у прежнего сервиса (`audio-analytics`): в нём звук прошлых
+смен. Ключи взять из переменных прежнего сервиса (`S3_*`).
+
+Бакет → Settings → **Object lifecycle rules**: у правила удаления через 60 дней
+должен быть **Prefix `recordings/`**. Если префикс пустой — вписать: сейчас оно
+стирает и сборки приложения.
+
+## Часть 4. Сервис в Coolify
+
+Проект **club40** → production → **+ New**, источник как у `club40-admin`, ветка
+`main`, Build Pack — **Dockerfile**, Base Directory `/`, Dockerfile Location
+`/integrations/audio-analytics/Dockerfile`.
+
+- **Name** `audio-analytics`, **Domains** `https://audio.base40.fit`,
+  **Ports Exposes** `3000`, **Watch Paths** `integrations/audio-analytics/**`.
+- **Connect To Predefined Network** — включить, как у `base40-mcp`.
+- **Environment Variables** (Build Variable — выключена):
+  - `AUDIO_DATABASE_URL` =
+    `postgres://audio_worker:<ПАРОЛЬ из Части 1>@<КОНТЕЙНЕР>:5432/postgres`,
+    контейнер — хост из `DATABASE_URL` у `club40-admin`;
+  - из прежнего сервиса, те же значения: `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`,
+    `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `ELEVENLABS_API_KEY`,
+    `ANTHROPIC_API_KEY`;
+  - `LEGACY_DATABASE_URL` = `DATABASE_URL` прежнего сервиса (только на Часть 5).
+- **Deploy** → **Running (healthy)**.
+
+Проверка: https://audio.base40.fit/health отвечает; портал → «Аудиоаналитика» →
+«Настройки» — «На связи» и нет списка проблем.
+
+## Часть 5. История
+
+Coolify → `audio-analytics` → **Terminal**:
+
+```bash
+python -m app.import_legacy
+```
+
+Команда только показывает, что перенесётся. Клуб или сотрудник не сопоставился —
+спросить владельца, кто это, и добавить `--studio "Прежняя=Клуб"` или
+`--person "Прежнее=Сотрудник"`. Когда всё сопоставлено — та же команда с `--apply`.
+
+После: портал → «Смены» — прежние смены на месте, у недавней звук играет.
+Затем удалить `LEGACY_DATABASE_URL` и сделать **Redeploy**.
+
+## Отчёт
+
+Сервис на связи? Сколько смен показала команда и сколько в портале, что не
+сопоставилось, играет ли звук, был ли пуст префикс правила R2.
 
 ---
 

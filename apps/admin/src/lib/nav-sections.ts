@@ -36,12 +36,14 @@ import {
   HandStars,
   History,
   HomeSmile,
+  Microphone,
   MoneyBag,
   Notebook,
   PieChart2,
   Settings,
   ShieldUser,
   Smartphone,
+  Soundwave,
   SquareAcademicCap,
   StarsMinimalistic,
   Structure,
@@ -72,6 +74,7 @@ export type RailSectionKey =
   | "analytics"
   | "crm"
   | "massage"
+  | "audio"
   | "club"
   | "app"
   | "scripts"
@@ -275,6 +278,28 @@ export const MASSAGE_SETUP_ITEMS: NavItem[] = [
 ];
 export const MASSAGE_ITEMS: NavItem[] = [...MASSAGE_WORK_ITEMS, ...MASSAGE_SETUP_ITEMS];
 
+/**
+ * «Аудиоаналитика» (решение владельца 2026-12-28, AUDIO_ANALYTICS.md) — записи
+ * смен на ресепшене и их разбор; раньше отдельный сервис. Общая для клубов:
+ * клуб — фильтр. Права: свои смены (audio.own), все смены (audio.view),
+ * управление (audio.manage).
+ */
+export const AUDIO_URL = "/audio";
+export const AUDIO_SHIFTS_URL = "/audio/shifts";
+export const AUDIO_AGREEMENTS_URL = "/audio/agreements";
+export const AUDIO_WORK_ITEMS: NavItem[] = [
+  { title: "Дашборд", url: AUDIO_URL, icon: GraphUp, exact: true },
+  { title: "Смены", url: AUDIO_SHIFTS_URL, icon: Microphone },
+  { title: "Договорённости", url: AUDIO_AGREEMENTS_URL, icon: HandShake },
+];
+export const AUDIO_SETUP_ITEMS: NavItem[] = [
+  { title: "Метрики", url: "/audio/metrics", icon: Target },
+  { title: "Приложение", url: "/audio/app", icon: DownloadMinimalistic },
+  { title: "Настройки", url: "/audio/settings", icon: Settings },
+];
+const AUDIO_RIGHTS = ["audio.own", "audio.view", "audio.manage"] as const;
+export const AUDIO_ITEMS: NavItem[] = [...AUDIO_WORK_ITEMS, ...AUDIO_SETUP_ITEMS];
+
 /** Разделы студии в форме «Доступов»: дашборд и меню клуба. */
 export const STUDIO_SECTION_GROUPS: NavGroup<ClubNavItem>[] = [
   { key: "dashboard", label: "Дашборд", items: [DASHBOARD_ITEM] },
@@ -423,6 +448,15 @@ export const SECTIONS: RailSection[] = [
     url: MASSAGE_URL,
     icon: HandStars,
     paths: MASSAGE_ITEMS.slice(1).map((i) => i.url),
+  },
+  // Записи смен на ресепшене и их разбор (AUDIO_ANALYTICS.md).
+  {
+    key: "audio",
+    title: "Аудио\u00ADаналитика",
+    fullTitle: "Аудиоаналитика — разбор разговоров на ресепшене",
+    url: AUDIO_URL,
+    icon: Soundwave,
+    paths: AUDIO_ITEMS.slice(1).map((i) => i.url),
   },
   {
     key: "app",
@@ -587,6 +621,10 @@ export function canOpenPath(
     return MASSAGE_SETUP_ITEMS.some((i) => matches(pathname, i.url))
       ? access.rights.includes("massage.manage")
       : access.rights.includes("massage.view") || access.rights.includes("massage.manage");
+  if (section === "audio")
+    return AUDIO_SETUP_ITEMS.some((i) => matches(pathname, i.url))
+      ? access.rights.includes("audio.manage")
+      : AUDIO_RIGHTS.some((r) => access.rights.includes(r));
   if (section === "app" || section === "scripts") return canOpenRail(access, section);
   if (section === "club") {
     // «Сотрудники» общие для клубов: право — раздел рейки, не раздел клуба.

@@ -419,6 +419,12 @@ CLAUDE.md, настройка — AGENT_TASKS.md, Задача 17.
     `lib/nav-sections.ts`, права `massage.view` / `massage.manage`, код —
     `lib/massage/`, `components/massage/`; пишет только RPC через
     `lib/massage/data.ts` — после записи он зовёт Worker, чтобы ушли письма.
+    «Аудиоаналитика» (/audio — дашборд, смены и разбор с плеером,
+    договорённости, метрики, приложение, настройки; 2026-12-28, устройство —
+    AUDIO_ANALYTICS.md): пункты — `AUDIO_ITEMS` в `lib/nav-sections.ts`, права
+    `audio.own` / `audio.view` / `audio.manage`, код — `lib/audio/`,
+    `components/audio/`; данные — только RPC (`lib/audio/data.ts`), звук и
+    загрузка сборки — сервис по пропуску (`audioFileUrl`, `uploadRelease`).
     «База знаний» (/kb — в последнюю открытую базу; см. «База знаний»
     ниже). «Академия» (/academy — курсы и тесты, см. «Академия» ниже). Внизу рейки — «Управление» (решение владельца 2026-10-25, вместо
     трёх разделов «Знания», «Доступы», «Клубы»): его меню — блоки «Знания»
