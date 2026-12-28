@@ -1,18 +1,8 @@
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Меню на телефоне.
-document.addEventListener("click", (e) => {
-  const b = e.target.closest(".burger");
-  const hd = b ? b.closest(".hd") : document.querySelector(".hd.open");
-  if (!hd || (!b && !e.target.closest("a"))) return;
-  const open = hd.classList.toggle("open", !!b && !hd.classList.contains("open"));
-  hd.querySelector(".burger").setAttribute("aria-expanded", String(open));
-});
-
-// Сообщение: в WhatsApp уходит ровно тот текст, который видно на экране.
-for (const f of document.querySelectorAll("form.note")) {
+// Пробное и вакансии: выбранное в полях превращается в готовое сообщение WhatsApp.
+for (const f of document.querySelectorAll("form[data-hi]")) {
+  const send = f.querySelector("[data-send]");
   const sync = () => {
-    const text = [...f.querySelector(".msg").childNodes].map((n) => (n.nodeType === 1 ? n.firstElementChild.value + "." : n.textContent)).join("").replace(/\s+/g, " ").trim();
-    const send = f.querySelector("[data-send]");
+    const text = [f.dataset.hi, ...[...f.querySelectorAll("select")].map((x) => `${x.dataset.line} ${x.value}.`)].join(" ");
     send.href = send.href.split("?")[0] + "?text=" + encodeURIComponent(text);
   };
   sync();
@@ -27,74 +17,59 @@ for (const li of document.querySelectorAll(".dirs li")) {
   li.addEventListener("focusin", on);
 }
 
-// Растяжка: для каждой строки подбирается ширина букв, при которой она доходит до края.
-const lines = [...document.querySelectorAll(".fit>span,.dirs .nm")];
-const target = new Map();
-const best = new Map();
-function measure() {
-  for (const el of lines) {
-    const room = el.parentNode.clientWidth;
-    if (!room) continue;
-    const old = el.style.fontStretch;
-    el.style.transition = "none";
-    let lo = 25, hi = 151;
-    for (let i = 0; i < 8; i++) {
-      const mid = (lo + hi) / 2;
-      el.style.fontStretch = mid + "%";
-      if (el.offsetWidth > room) hi = mid; else lo = mid;
-    }
-    el.style.fontStretch = old;
-    target.set(el, lo);
-    if (el.matches(".nm")) el.style.setProperty("--w", lo.toFixed(1) + "%");
-    void el.offsetWidth;
-    el.style.transition = "";
-  }
-}
-function pull() {
-  for (const h of document.querySelectorAll(".fit")) {
-    const r = h.getBoundingClientRect();
-    if (!r.height) continue;
-    const top = h.tagName === "H1";
-    // Заголовок страницы тянется один раз при открытии, остальные следуют за прокруткой.
-    const p = top || still ? 1 : Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * 0.6)));
-    if (p < (best.get(h) ?? 0)) continue;
-    best.set(h, p);
-    if (top && !still) h.classList.add("pulled");
-    for (const s of h.children) {
-      const w = target.get(s);
-      if (w) s.style.setProperty("--w", (25 + (w - 25) * (0.25 + 0.75 * p)).toFixed(1) + "%");
-    }
-  }
-}
+// Розовая пилюля меню и полоска вкладок переезжают к нужному пункту, как в приложении.
+const slide = (mark, to) => {
+  mark.style.opacity = to ? 1 : 0;
+  if (!to || !to.offsetWidth) return;
+  mark.style.setProperty("--x", to.offsetLeft + "px");
+  mark.style.setProperty("--w", to.offsetWidth + "px");
+};
+const menus = [...document.querySelectorAll(".menu")].map((m) => {
+  const mark = m.querySelector(".pill");
+  const go = (a) => { slide(mark, a); for (const x of m.querySelectorAll("a")) x.classList.toggle("at", x === a); };
+  const home = () => go(m.querySelector("[aria-current]"));
+  for (const a of m.querySelectorAll("a")) { a.addEventListener("pointerenter", () => go(a)); a.addEventListener("focus", () => go(a)); }
+  m.addEventListener("pointerleave", home);
+  m.addEventListener("focusout", home);
+  return home;
+});
 
-// Шапка тёмная над тёмными блоками (.dk), светлая над остальными; в списке направлений отмечено текущее.
-function tone() {
-  const dark = [...document.querySelectorAll(".dk")].some((el) => {
-    const r = el.getBoundingClientRect();
-    return r.height && r.top < 50 && r.bottom > 44;
-  });
-  for (const h of document.querySelectorAll(".hd")) h.classList.toggle("day", !dark);
-  for (const j of document.querySelectorAll(".jump")) {
-    if (!j.offsetParent) continue;
+function follow() {
+  for (const n of document.querySelectorAll(".tabs")) {
+    if (!n.offsetParent) continue;
+    n.classList.toggle("stuck", n.getBoundingClientRect().top <= 0);
     let now = null;
-    for (const a of j.parentNode.querySelectorAll("article")) if (a.getBoundingClientRect().top < innerHeight * 0.45) now = a.id;
-    for (const a of j.querySelectorAll("a")) {
-      const on = !!now && a.getAttribute("href").endsWith("#" + now);
-      if (on === a.hasAttribute("aria-current")) continue;
-      if (!on) { a.removeAttribute("aria-current"); continue; }
-      a.setAttribute("aria-current", "true");
-      const box = a.parentNode;
-      box.scrollTo({ left: a.offsetLeft - box.clientWidth / 2 + a.offsetWidth / 2, behavior: still ? "auto" : "smooth" });
-    }
+    for (const a of n.querySelectorAll("a")) if (document.getElementById(a.dataset.to).getBoundingClientRect().top < innerHeight * 0.45) now = a;
+    now ||= n.querySelector("a");
+    if (now.hasAttribute("aria-current")) continue;
+    for (const a of n.querySelectorAll("a")) a.toggleAttribute("aria-current", a === now);
+    now.setAttribute("aria-current", "true");
+    slide(n.querySelector(".bar"), now);
+    now.parentNode.scrollTo({ left: now.offsetLeft - (now.parentNode.clientWidth - now.offsetWidth) / 2, behavior: "smooth" });
+  }
+  // История: линия закрашивается вслед за прокруткой, пройденные точки загораются.
+  for (const s of document.querySelectorAll(".story")) {
+    const r = s.getBoundingClientRect();
+    if (!r.height) continue;
+    const edge = innerHeight * 0.62;
+    s.style.setProperty("--p", Math.min(1, Math.max(0, (edge - r.top - 14) / (r.height - 14))));
+    for (const li of s.children) li.classList.toggle("past", li.getBoundingClientRect().top + 14 < edge);
   }
 }
-let wait = 0;
-const frame = () => { wait = 0; pull(); tone(); };
-const plan = () => { wait ||= requestAnimationFrame(frame); };
-const remeasure = () => { measure(); best.clear(); plan(); };
-addEventListener("scroll", plan, { passive: true });
-addEventListener("hashchange", () => requestAnimationFrame(remeasure));
-let width = innerWidth;
-addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; remeasure(); } else plan(); });
-document.fonts.load("600 20px Stretch", "Aя").then(() => requestAnimationFrame(remeasure), remeasure);
-tone();
+const place = () => {
+  for (const home of menus) home();
+  for (const a of document.querySelectorAll(".tabs [aria-current]")) a.removeAttribute("aria-current");
+  follow();
+};
+let wait = 0, idle = 0;
+addEventListener("scroll", () => {
+  // Пока страницу прокручивают, огоньки замирают: прокрутка остаётся плавной.
+  document.documentElement.dataset.scrolling = "";
+  clearTimeout(idle);
+  idle = setTimeout(() => delete document.documentElement.dataset.scrolling, 160);
+  wait ||= requestAnimationFrame(() => { wait = 0; follow(); });
+}, { passive: true });
+addEventListener("hashchange", () => requestAnimationFrame(place));
+addEventListener("resize", place);
+document.fonts.ready.then(place);
+place();
