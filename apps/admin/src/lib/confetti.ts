@@ -10,7 +10,7 @@ export function celebrateSale() {
   void playSound("success");
   void import("canvas-confetti")
     .then(({ default: confetti }) => {
-      // Брендовый розовый + палитра Kate (ai-gradient) + жёлтый «40».
+      // Брендовый розовый + фиолетово-синяя палитра + жёлтый «40».
       const colors = ["#f763fc", "#ec4899", "#a855f7", "#6366f1", "#06b6d4", "#ffe400"];
       const shared = { particleCount: 90, spread: 70, startVelocity: 55, colors };
       const opts = { disableForReducedMotion: true, zIndex: 1000 };

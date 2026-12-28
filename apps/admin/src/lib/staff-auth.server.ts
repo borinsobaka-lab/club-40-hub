@@ -1,7 +1,6 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 import { createUserClient } from "@/integrations/supabase/client.server";
-import { ACTIVE_STUDIO_HEADER } from "@/hooks/use-active-studio";
 import { STAFF_ROLES, type StaffRole } from "@/lib/roles";
 
 /** Токен из заголовка `Authorization: Bearer …`. */
@@ -68,56 +67,4 @@ export async function getStaffStudio(
     requested && UUID_RE.test(requested) ? requested : await getProfileStudioId(supabase, userId);
   if (!studioId) return null;
   return { studioId, roles: await getStudioStaffRoles(supabase, userId, studioId) };
-}
-
-/** Активная студия из заголовка запроса. */
-export function requestedStudioId(headers: Headers): string | null {
-  return headers.get(ACTIVE_STUDIO_HEADER);
-}
-
-export type StaffContext = {
-  supabase: SupabaseClient;
-  userId: string;
-  studioId: string;
-  /** Роли сотрудника в этой студии (не пустые). */
-  roles: StaffRole[];
-};
-
-export type StaffAuthResult =
-  | { ok: true; staff: StaffContext }
-  | { ok: false; status: 401 | 403; message: string };
-
-/**
- * Проверка для API-роутов админки (AI-ассистент, диктовка): Bearer-токен И
- * роль сотрудника. Они ходят в платные внешние API и в данные студии, поэтому
- * клиентам приложения — тоже авторизованным пользователям этого же Supabase —
- * недоступны. 401 — нет сессии, 403 — сессия есть, но это не сотрудник.
- */
-export async function authenticateStaff(request: Request): Promise<StaffAuthResult> {
-  const token = bearerToken(request.headers.get("authorization"));
-  const auth = token ? await authenticate(token) : null;
-  if (!auth) {
-    return {
-      ok: false,
-      status: 401,
-      message: "Сессия истекла. Войдите заново и повторите запрос.",
-    };
-  }
-  const staff = await getStaffStudio(
-    auth.supabase,
-    auth.user.id,
-    requestedStudioId(request.headers),
-  );
-  if (!staff?.roles.length) {
-    return { ok: false, status: 403, message: "Доступ только для сотрудников клуба." };
-  }
-  return {
-    ok: true,
-    staff: {
-      supabase: auth.supabase,
-      userId: auth.user.id,
-      studioId: staff.studioId,
-      roles: staff.roles,
-    },
-  };
 }

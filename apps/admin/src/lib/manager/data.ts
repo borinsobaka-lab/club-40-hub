@@ -14,7 +14,6 @@ import {
   type ManagerGoal,
   type ManagerLogRow,
   type ManagerMonth,
-  type ManagerTask,
   type MetricKey,
 } from "@/lib/manager/logic";
 import { BOARDS, BOARD_KEYS, firstNameOf } from "@/lib/manager/boards";
@@ -71,23 +70,22 @@ export const managerGoalsQuery = (board: BoardKey, from: string, count: number) 
     meta: { errorMessage: "Не удалось загрузить цели" },
   });
 
-export const managerTasksQuery = (board: BoardKey, month: string) =>
+/** Премия за выполненные задачи месяца: раздела задач больше нет, начисленное осталось. */
+export const managerTaskBonusQuery = (board: BoardKey, month: string) =>
   queryOptions({
     queryKey: ["manager_tasks", board, month],
-    queryFn: async (): Promise<ManagerTask[]> => {
-      const rows = await unwrap<ManagerTask[]>(
+    queryFn: async (): Promise<number> => {
+      const rows = await unwrap<{ bonus: number }[]>(
         supabase
           .from("manager_tasks")
-          .select("*")
+          .select("bonus")
           .eq("board", board)
           .eq("month", month)
-          .order("due_on", { nullsFirst: false })
-          .order("sort_order")
-          .order("title"),
+          .eq("status", "done"),
       );
-      return rows.map((r) => ({ ...r, bonus: Number(r.bonus) }));
+      return rows.reduce((s, r) => s + Number(r.bonus), 0);
     },
-    meta: { errorMessage: "Не удалось загрузить задачи" },
+    meta: { errorMessage: "Не удалось загрузить премию месяца" },
   });
 
 export const managerLogQuery = (board: BoardKey, month: string) =>
@@ -376,13 +374,3 @@ export const orderGoals = (ids: string[]) =>
       ),
     ),
   );
-
-export type TaskPatch = Partial<Omit<ManagerTask, "id" | "board" | "month" | "done_at">>;
-export const saveTask = (id: string | null, slot: Slot, patch: TaskPatch) =>
-  id
-    ? touched(supabase.from("manager_tasks").update(patch).eq("id", id).select("id"))
-    : unwrap(
-        supabase.from("manager_tasks").insert({ ...patch, board: slot.board, month: slot.month }),
-      );
-export const deleteTask = (id: string) =>
-  touched(supabase.from("manager_tasks").delete().eq("id", id).select("id"));
