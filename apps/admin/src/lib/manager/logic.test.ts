@@ -1,0 +1,248 @@
+import { describe, expect, test } from "bun:test";
+
+import type { SaleRecord } from "@/lib/dashboard-analytics";
+import type { ClassEntry } from "@/lib/dashboard-classes";
+import {
+  bonusSummary,
+  goalState,
+  logText,
+  metricFact,
+  monthProgress,
+  monthTitle,
+  moveId,
+  ownersOf,
+  planTable,
+  renewalFact,
+  shiftMonth,
+  targetText,
+  trialFact,
+  type FactInput,
+  type ManagerGoal,
+  type ManagerTask,
+} from "./logic";
+
+let seq = 0;
+function sale(p: Partial<SaleRecord> & { clientId: string; soldAt: string }): SaleRecord {
+  seq++;
+  return {
+    id: `s${seq}`,
+    createdAt: `${p.soldAt}T10:00:${String(seq % 60).padStart(2, "0")}Z`,
+    totalAmount: 100,
+    membershipName: "8 занятий",
+    trial: false,
+    single: false,
+    carryover: false,
+    personal: false,
+    method: "cash",
+    source: "admin",
+    promoCode: null,
+    discount: 0,
+    sellerKey: null,
+    sellerName: null,
+    endsAt: null,
+    cancelled: false,
+    noMembership: false,
+    installments: [],
+    ...p,
+  };
+}
+
+function goal(p: Partial<ManagerGoal> = {}): ManagerGoal {
+  seq++;
+  return {
+    id: `g${seq}`,
+    month: "2027-01-01",
+    title: "Цель",
+    details: null,
+    owners: null,
+    metric: null,
+    studio_id: null,
+    direction: "gte",
+    unit: "num",
+    target: 10,
+    bonus: 100,
+    condition: null,
+    condition_met: false,
+    input_value: null,
+    manual_value: null,
+    manual_note: null,
+    hidden: false,
+    sort_order: seq,
+    closed_value: null,
+    closed_done: null,
+    ...p,
+  };
+}
+
+const JAN = { from: "2027-01-01", to: "2027-01-31" };
+
+describe("месяцы", () => {
+  test("сдвиг и подпись", () => {
+    expect(shiftMonth("2026-12-01", 1)).toBe("2027-01-01");
+    expect(shiftMonth("2027-01-01", -1)).toBe("2026-12-01");
+    expect(monthTitle("2027-01-01")).toBe("Январь 2027");
+  });
+  test("сколько осталось", () => {
+    expect(monthProgress("2027-01-01", "2026-12-28").state).toBe("future");
+    expect(monthProgress("2027-01-01", "2027-01-31")).toEqual({ state: "current", daysLeft: 1 });
+    expect(monthProgress("2027-01-01", "2027-02-01").state).toBe("past");
+  });
+});
+
+describe("показатели", () => {
+  test("продления: в месяц входят те, у кого 14 дней закончились в нём", () => {
+    const sales = [
+      // Закончился 20 декабря, отсрочка до 3 января — итог января; продлён.
+      sale({ clientId: "a", soldAt: "2026-11-20", endsAt: "2026-12-20" }),
+      sale({ clientId: "a", soldAt: "2027-01-03" }),
+      // Купил на 15-й день — не продление.
+      sale({ clientId: "b", soldAt: "2026-11-20", endsAt: "2026-12-20" }),
+      sale({ clientId: "b", soldAt: "2027-01-04" }),
+      // Закончился 17 января: решение — в феврале.
+      sale({ clientId: "c", soldAt: "2026-12-17", endsAt: "2027-01-17" }),
+      // Пробное и возврат — не в счёт.
+      sale({ clientId: "d", soldAt: "2026-12-20", endsAt: "2026-12-25", trial: true }),
+      sale({ clientId: "e", soldAt: "2026-11-25", endsAt: "2026-12-25", cancelled: true }),
+    ];
+    expect(renewalFact(sales, JAN)).toEqual({ value: 50, detail: "1 из 2" });
+    expect(renewalFact(sales, { from: "2027-02-01", to: "2027-02-28" }).detail).toBe("0 из 1");
+  });
+
+  test("пробное → покупка: неделя на решение", () => {
+    const sales = [
+      sale({ clientId: "a", soldAt: "2026-12-26", trial: true }),
+      sale({ clientId: "a", soldAt: "2027-01-02" }),
+      sale({ clientId: "b", soldAt: "2027-01-10", trial: true }),
+      sale({ clientId: "b", soldAt: "2027-01-18" }), // восьмой день
+      sale({ clientId: "c", soldAt: "2027-01-28", trial: true }), // решение в феврале
+    ];
+    expect(trialFact(sales, JAN)).toEqual({ value: 50, detail: "1 из 2" });
+  });
+
+  const entry = (p: Partial<ClassEntry>): ClassEntry => ({
+    id: "e",
+    studioId: "s",
+    kind: "group",
+    startsAt: 1,
+    date: "2027-01-05",
+    weekday: 0,
+    time: "10:00",
+    cancelled: false,
+    workoutId: null,
+    workoutName: "",
+    workoutColor: null,
+    capacity: null,
+    trainers: [],
+    bookings: [],
+    ...p,
+  });
+  const input: FactInput = {
+    sales: [],
+    otherSales: [],
+    refunds: [],
+    overdue: 4500,
+    entries: [
+      entry({
+        bookings: [
+          { status: "attended", client: "a", trial: true },
+          { status: "attended", client: "b" },
+          { status: "no_show", client: "c", trial: true },
+        ],
+      }),
+      entry({ bookings: [{ status: "attended", client: "a", trial: true }] }),
+      entry({ kind: "personal", bookings: [{ status: "attended", client: "d" }] }),
+      entry({ cancelled: true, bookings: [{ status: "attended", client: "z" }] }),
+    ],
+  };
+  const fact = (key: Parameters<typeof metricFact>[0], input_value: number | null = null) =>
+    metricFact(key, input, { input_value }, "2027-01-01", "2027-01-20", 100);
+
+  test("заявка → пробное: без заявок доли нет, но видно, сколько пришло", () => {
+    expect(fact("lead_to_trial")).toEqual({ value: null, detail: "Пришли на пробное: 1" });
+    expect(fact("lead_to_trial", 4)).toEqual({ value: 25, detail: "1 из 4" });
+  });
+  test("человек на занятии, персональные, долг", () => {
+    expect(fact("avg_per_class").value).toBe(1.5);
+    expect(fact("personal").value).toBe(1);
+    expect(fact("overdue").value).toBe(4500);
+  });
+  test("до начала месяца фактов нет", () => {
+    expect(
+      metricFact("overdue", input, { input_value: null }, "2027-01-01", "2026-12-28", 1).value,
+    ).toBeNull();
+  });
+});
+
+describe("цель и премия", () => {
+  test("не меньше / не больше, остаток", () => {
+    expect(goalState(goal(), { value: 10 }, false).done).toBe(true);
+    const short = goalState(goal(), { value: 6 }, false);
+    expect(short.done).toBe(false);
+    expect(short.progress).toBe(60);
+    expect(short.left).toBe("Осталось 4");
+    const debt = goal({ direction: "lte", unit: "gel", target: 5000 });
+    expect(goalState(debt, { value: 5000 }, false).done).toBe(true);
+    expect(goalState(debt, { value: 10000 }, false).progress).toBe(50);
+    expect(targetText(goal({ unit: "pct", target: 45 }))).toBe("не меньше 45%");
+    expect(goalState(goal(), undefined, false).done).toBe(false);
+  });
+  test("условие: без отметки не выполнена", () => {
+    const g = goal({ condition: "Нет скидок" });
+    expect(goalState(g, { value: 12 }, false).done).toBe(false);
+    expect(goalState(g, { value: 12 }, false).left).toContain("Нет скидок");
+    expect(goalState({ ...g, condition_met: true }, { value: 12 }, false).done).toBe(true);
+  });
+  test("ручной факт важнее показателя, закрытый месяц — снимок", () => {
+    const g = goal({ metric: "returned", manual_value: 11, manual_note: "сверили" });
+    expect(goalState(g, { value: 3 }, false)).toMatchObject({ value: 11, corrected: true });
+    const closed = { ...g, closed_value: 9, closed_done: false };
+    expect(goalState(closed, { value: 99 }, true)).toMatchObject({ value: 9, done: false });
+  });
+  test("премия: выполненные цели и задачи, скрытые — мимо", () => {
+    const goals = [goal(), goal(), goal({ hidden: true })];
+    const states = new Map([
+      [goals[0].id, goalState(goals[0], { value: 10 }, false)],
+      [goals[2].id, goalState(goals[2], { value: 10 }, false)],
+    ]);
+    const task = { bonus: 50, status: "done" } as ManagerTask;
+    expect(bonusSummary(goals, states, [task, { ...task, status: "todo" }])).toEqual({
+      earned: 150,
+      possible: 300,
+      goalsDone: 1,
+      goalsTotal: 2,
+    });
+  });
+});
+
+test("план по месяцам: цель узнаётся по названию", () => {
+  const rows = planTable(
+    ["2027-01-01", "2027-02-01"],
+    [
+      goal({ title: "Возврат", target: 5 }),
+      goal({ title: "возврат ", target: 9, month: "2027-02-01" }),
+      goal({ title: "Новая", month: "2027-02-01" }),
+    ],
+  );
+  expect(rows.map((r) => r.cells.map((c) => c?.target ?? null))).toEqual([
+    [5, 9],
+    [null, 10],
+  ]);
+});
+
+test("порядок, ответственные, журнал", () => {
+  expect(moveId(["a", "b", "c"], "a", "c", true)).toEqual(["b", "c", "a"]);
+  expect(moveId(["a", "b", "c"], "c", "a", false)).toEqual(["c", "a", "b"]);
+  expect(ownersOf({ owners: "Анна, Мария" })).toEqual(["Анна", "Мария"]);
+  expect(
+    logText({
+      id: 1,
+      month: "2027-01-01",
+      entity: "goal",
+      title: "Возврат",
+      action: "update",
+      changes: { target: [10, 15], studio_id: [null, "x"] },
+      by_name: null,
+      at: "",
+    }),
+  ).toBe("Цель «Возврат». план: 10 → 15; клуб изменено");
+});

@@ -43,6 +43,8 @@ export const ACCESS_RIGHTS = [
   "audio.view",
   "audio.own",
   "audio.manage",
+  "manager.edit",
+  "manager.admin",
 ] as const;
 export type AccessRight = (typeof ACCESS_RIGHTS)[number];
 
