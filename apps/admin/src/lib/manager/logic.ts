@@ -3,13 +3,12 @@ import { ru } from "date-fns/locale";
 
 import { RENEWAL_GRACE_DAYS, inPeriod, type SaleRecord } from "@/lib/dashboard-analytics";
 import { avgPerClass, tallyAll, type ClassEntry } from "@/lib/dashboard-classes";
-import { trialOutcomes } from "@/lib/dashboard-marketing";
 import { cashIn, soldMemberships, type DayRange } from "@/lib/dashboard-pulse";
 import type { SalesHistory } from "@/lib/dashboard-data";
 import { formatMoney, formatNumber } from "@/lib/format";
 
 /**
- * «Руководитель клуба» (решение владельца 2026-12-28): цели месяца, задачи и
+ * «Настя» — прежде «Руководитель клуба» (решение владельца 2026-12-28): цели месяца, задачи и
  * премия. Здесь — расчёты без React и базы (тест — logic.test.ts); правила
  * правки, закрытие и надбавка в зарплату — в базе
  * (db/migrations/2026-12-28_zzzzzzz_manager_goals.sql).
@@ -44,6 +43,8 @@ export type ManagerGoal = {
   month: string;
   title: string;
   details: string | null;
+  /** Где и как смотреть показатель — подсказка у значка «i». */
+  instruction: string | null;
   owners: string | null;
   metric: string | null;
   studio_id: string | null;
@@ -56,6 +57,9 @@ export type ManagerGoal = {
   input_value: number | null;
   manual_value: number | null;
   manual_note: string | null;
+  /** Прошлый месяц, когда его цели нет: число для показателя или само значение. */
+  prev_input: number | null;
+  prev_value: number | null;
   hidden: boolean;
   sort_order: number;
   closed_value: number | null;
@@ -113,6 +117,11 @@ export type MetricDef = {
   direction: GoalDirection;
   /** Число, которого нет в портале: подпись поля ввода у цели. */
   input?: string;
+  /**
+   * Копится с начала месяца: пока месяц идёт, сравнивать с целым прошлым
+   * рано. У остальных (доли, средние, остаток долга) сравнение честное сразу.
+   */
+  grows?: boolean;
 };
 
 /** Показатели портала, которые можно взять в цель. */
@@ -126,7 +135,7 @@ export const METRICS: Record<MetricKey, MetricDef> = {
   },
   trial_to_sale: {
     label: "После пробного покупает",
-    hint: `Кто купил абонемент в течение ${TRIAL_DECISION_DAYS} дней после пробного. Считаются пробные, у которых эти ${TRIAL_DECISION_DAYS} дней закончились в этом месяце.`,
+    hint: `Из пришедших на пробное — кто купил абонемент в течение ${TRIAL_DECISION_DAYS} дней после визита. Считаются пробные, у которых эти ${TRIAL_DECISION_DAYS} дней закончились в этом месяце.`,
     unit: "pct",
     direction: "gte",
   },
@@ -141,10 +150,11 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     hint: `Абонементы, купленные после перерыва дольше ${RENEWAL_GRACE_DAYS} дней.`,
     unit: "num",
     direction: "gte",
+    grows: true,
   },
   overdue: {
     label: "Просроченные платежи",
-    hint: "Невнесённые платежи рассрочки, срок которых прошёл, — на сегодня. Итог берётся в день закрытия месяца.",
+    hint: "Невнесённые платежи рассрочки, срок которых прошёл, — на сегодня. У прошедшего месяца — сколько было на его последний день.",
     unit: "gel",
     direction: "lte",
   },
@@ -159,24 +169,28 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     hint: "Оплаты абонементов, платежи рассрочки и прочие продажи минус возвраты.",
     unit: "gel",
     direction: "gte",
+    grows: true,
   },
   sold: {
     label: "Продано абонементов",
     hint: "Новые, продления и вернувшиеся. Пробные и разовые не в счёт.",
     unit: "num",
     direction: "gte",
+    grows: true,
   },
   sold_new: {
     label: "Новые клиенты с абонементом",
     hint: "Первые абонементы клиентов за месяц.",
     unit: "num",
     direction: "gte",
+    grows: true,
   },
   personal: {
     label: "Персональные тренировки",
     hint: "Проведённые персональные тренировки за месяц.",
     unit: "num",
     direction: "gte",
+    grows: true,
   },
 };
 
@@ -223,8 +237,9 @@ export type Fact = {
 };
 
 export type FactInput = SalesHistory & {
+  /** Занятия с entriesFrom(месяц) — раньше самого месяца. */
   entries: ClassEntry[];
-  /** Просроченный долг на сегодня. */
+  /** Просроченный долг: на сегодня, у прошедшего месяца — на его последний день. */
   overdue: number;
 };
 
@@ -266,25 +281,40 @@ export function renewalFact(sales: SaleRecord[], range: DayRange): Fact {
   return share(renewed, base);
 }
 
-/** Пробное → покупка: пробные, у которых срок решения закончился в отрезке. */
-export function trialFact(sales: SaleRecord[], range: DayRange): Fact {
-  const wait = TRIAL_DECISION_DAYS + 1;
-  const outcomes = trialOutcomes(sales, plus(range.from, -wait), plus(range.to, -wait));
-  const bought = outcomes.filter(({ trial }) =>
+/**
+ * Пробное → покупка: от визита на пробное («Посетил»), а не от его продажи —
+ * не дошедшие сюда не входят. В отрезок попадают те, у кого срок решения
+ * закончился в нём; занятия нужны и за TRIAL_DECISION_DAYS + 1 день до него.
+ */
+export function trialFact(sales: SaleRecord[], entries: ClassEntry[], range: DayRange): Fact {
+  const visits = new Map<string, string>();
+  for (const e of entries)
+    for (const b of e.bookings) {
+      if (!b.trial || b.status !== "attended" || !b.client) continue;
+      const first = visits.get(b.client);
+      if (!first || e.date < first) visits.set(b.client, e.date);
+    }
+  const decided = [...visits].filter(([, day]) =>
+    inPeriod(plus(day, TRIAL_DECISION_DAYS + 1), range.from, range.to),
+  );
+  const bought = decided.filter(([client, day]) =>
     sales.some(
       (s) =>
-        s.clientId === trial.clientId &&
+        s.clientId === client &&
         !s.trial &&
         !s.single &&
         !s.carryover &&
         !s.cancelled &&
         !s.noMembership &&
-        s.soldAt >= trial.soldAt &&
-        s.soldAt <= plus(trial.soldAt, TRIAL_DECISION_DAYS),
+        s.soldAt >= day &&
+        s.soldAt <= plus(day, TRIAL_DECISION_DAYS),
     ),
   ).length;
-  return share(bought, outcomes.length);
+  return share(bought, decided.length);
 }
+
+/** С какого дня грузить занятия месяца: пробные прошлой недели решаются в нём. */
+export const entriesFrom = (month: string) => plus(month, -(TRIAL_DECISION_DAYS + 1));
 
 /** Клиенты, пришедшие на пробное (посещение списано с пробного). */
 export function trialVisitors(entries: ClassEntry[]) {
@@ -310,14 +340,15 @@ export function metricFact(
   const full = monthRange(month);
   if (today < full.from) return { value: null };
   const range = { from: full.from, to: today < full.to ? today : full.to };
+  const entries = input.entries.filter((e) => e.date >= full.from);
   switch (key) {
     case "lead_to_trial": {
-      const came = trialVisitors(input.entries);
+      const came = trialVisitors(entries);
       if (!goal.input_value) return { value: null, detail: `Пришли на пробное: ${came}` };
       return share(came, goal.input_value);
     }
     case "trial_to_sale":
-      return trialFact(input.sales, range);
+      return trialFact(input.sales, input.entries, range);
     case "renewal":
       return renewalFact(input.sales, range);
     case "returned":
@@ -326,7 +357,7 @@ export function metricFact(
       return { value: round(input.overdue) };
     case "avg_per_class": {
       const tally = tallyAll(
-        input.entries.filter((e) => e.kind === "group"),
+        entries.filter((e) => e.kind === "group"),
         now,
       );
       const avg = avgPerClass(tally);
@@ -340,7 +371,7 @@ export function metricFact(
       return { value: soldMemberships(input.sales, range).new };
     case "personal":
       return {
-        value: input.entries.filter(
+        value: entries.filter(
           (e) =>
             e.kind === "personal" &&
             !e.cancelled &&
@@ -418,6 +449,87 @@ export function goalState(goal: ManagerGoal, fact: Fact | undefined, closed: boo
     progress: Math.max(0, Math.min(100, progress)),
     left,
   };
+}
+
+// Прошлый месяц --------------------------------------------------------------------------
+
+/** Такая же цель прошлого месяца: по названию, иначе — по показателю и клубу. */
+export function prevGoalOf(goal: ManagerGoal, prev: ManagerGoal[]): ManagerGoal | null {
+  const name = (g: ManagerGoal) => g.title.trim().toLowerCase();
+  const same = prev.filter((g) => g.unit === goal.unit);
+  return (
+    same.find((g) => name(g) === name(goal)) ??
+    same.find((g) => g.metric && g.metric === goal.metric && g.studio_id === goal.studio_id) ??
+    null
+  );
+}
+
+export type PrevState = {
+  value: number | null;
+  detail?: string;
+  /** Месяц ещё идёт — значение на сегодня. */
+  running: boolean;
+  /** Прошлый месяц сам ещё не начался: показываем его план. */
+  plan?: string;
+  /** Правят в самом прошлом месяце: у него есть такая же цель. */
+  linked: boolean;
+};
+
+/**
+ * Значение прошлого месяца у цели. Есть такая же цель прошлого месяца —
+ * берём её факт (у закрытого месяца — снимок), нет — внесённое руками или
+ * показатель портала за прошлый месяц.
+ */
+export function prevState(
+  goal: ManagerGoal,
+  prevGoal: ManagerGoal | null,
+  fact: Fact | undefined,
+  month: string,
+  today: string,
+): PrevState {
+  const state = monthProgress(shiftMonth(month, -1), today).state;
+  const running = state === "current";
+  const linked = !!prevGoal;
+  if (state === "future")
+    return { value: null, running, linked, plan: prevGoal ? targetText(prevGoal) : undefined };
+  const manual = prevGoal ? (prevGoal.closed_value ?? prevGoal.manual_value) : goal.prev_value;
+  if (manual !== null) return { value: manual, running, linked };
+  return { value: fact?.value ?? null, detail: fact?.detail, running, linked };
+}
+
+/** Лучше или хуже прошлого месяца; null — сравнивать нечего или рано. */
+export function prevDelta(
+  goal: Pick<ManagerGoal, "metric" | "unit" | "direction">,
+  value: number | null,
+  prev: PrevState,
+  monthRunning: boolean,
+): { text: string; better: boolean | null } | null {
+  if (value === null || prev.value === null) return null;
+  const def = metricOf(goal.metric);
+  const grows = def ? !!def.grows : goal.unit !== "pct";
+  if (monthRunning && grows) return null;
+  const diff = round(value - prev.value);
+  const abs = Math.abs(diff);
+  const amount =
+    goal.unit === "pct"
+      ? `${abs.toLocaleString("ru-RU", { maximumFractionDigits: 1 })} п. п.`
+      : formatValue(abs, goal.unit);
+  if (diff === 0) return { text: "без изменений", better: null };
+  return {
+    text: `${diff > 0 ? "+" : "−"}${amount}`,
+    better: diff > 0 === (goal.direction === "gte"),
+  };
+}
+
+/** Откуда берётся факт — первая строка подсказки у значка «i». */
+export function sourceText(goal: Pick<ManagerGoal, "metric" | "condition">): string {
+  const def = metricOf(goal.metric);
+  const main = !def
+    ? "Вносим вручную."
+    : def.input
+      ? `Часть считает портал, вручную вносим: ${def.input.toLowerCase()}.`
+      : "Считается автоматически с портала.";
+  return goal.condition ? `${main} Условие отмечаем вручную.` : main;
 }
 
 /** Премия месяца: набрано, всего можно, сколько целей выполнено. */
@@ -501,6 +613,7 @@ const FIELD_LABEL: Record<string, string> = {
   title: "название",
   details: "описание",
   owners: "ответственные",
+  instruction: "инструкция",
   metric: "показатель",
   studio_id: "клуб",
   direction: "направление",
@@ -510,6 +623,8 @@ const FIELD_LABEL: Record<string, string> = {
   condition: "условие",
   condition_met: "условие выполнено",
   input_value: "заявок",
+  prev_input: "заявок за прошлый месяц",
+  prev_value: "значение прошлого месяца",
   manual_value: "факт вручную",
   manual_note: "пояснение",
   hidden: "скрыта",
@@ -526,6 +641,9 @@ const FIELD_LABEL: Record<string, string> = {
   note: "пометка",
   closed_bonus: "премия месяца",
 };
+
+/** Длинные тексты: в журнале — что меняли, без самих текстов. */
+const LONG_FIELDS = new Set(["instruction", "details", "result", "note"]);
 
 const VALUE_LABEL: Record<string, string> = {
   ...MONTH_STATUS_LABEL,
@@ -555,6 +673,7 @@ export function logText(row: ManagerLogRow): string {
   const parts = Object.entries(row.changes).map(([field, [from, to]]) => {
     const label = FIELD_LABEL[field] ?? field;
     if (field.endsWith("_id")) return `${label} изменено`;
+    if (LONG_FIELDS.has(field)) return `${label}: текст изменён`;
     return `${label}: ${logValue(field, from)} → ${logValue(field, to)}`;
   });
   return `${what}${name}. ${parts.join("; ")}`;

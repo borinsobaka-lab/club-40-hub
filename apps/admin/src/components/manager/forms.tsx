@@ -40,6 +40,7 @@ import {
   metricOf,
   monthRange,
   monthTitle,
+  sourceText,
   targetText,
   type GoalDirection,
   type GoalUnit,
@@ -49,7 +50,7 @@ import {
   type TaskStatus,
 } from "@/lib/manager/logic";
 
-/** Окна «Руководителя клуба»: месяц, цель, факт цели, задача. */
+/** Окна раздела «Настя»: месяц, цель, факт цели, задача. */
 
 const NONE = "none";
 
@@ -254,6 +255,7 @@ export function GoalDialog({
   const [bonus, setBonus] = useState(show(goal?.bonus));
   const [owners, setOwners] = useState(goal?.owners ?? "");
   const [details, setDetails] = useState(goal?.details ?? "");
+  const [instruction, setInstruction] = useState(goal?.instruction ?? "");
   const [condition, setCondition] = useState(goal?.condition ?? "");
   const [hidden, setHidden] = useState(goal?.hidden ?? false);
   const { saving, run } = useSave(onClose);
@@ -288,6 +290,7 @@ export function GoalDialog({
         owners: text(owners),
         details: text(details),
         condition: text(condition),
+        instruction: text(instruction),
         hidden,
         ...(goal ? {} : { sort_order: nextOrder }),
       }),
@@ -351,7 +354,19 @@ export function GoalDialog({
       >
         <Input value={condition} maxLength={300} onChange={(e) => setCondition(e.target.value)} />
       </FormField>
-      <FormField label="Пояснение">
+      <FormField
+        label="Инструкция"
+        tip="Где и как смотреть показатель, что выгрузить и внести руками. Видна у цели по значку «i» рядом с «?»."
+        hint={`Первой строкой само встанет: «${sourceText({ metric: def ? metric : null, condition: text(condition) })}»`}
+      >
+        <Textarea
+          rows={4}
+          maxLength={3000}
+          value={instruction}
+          onChange={(e) => setInstruction(e.target.value)}
+        />
+      </FormField>
+      <FormField label="Пояснение" tip="Короткая заметка: видна на карточке цели сразу.">
         <Textarea
           rows={3}
           maxLength={2000}
@@ -369,21 +384,44 @@ export function GoalDialog({
   );
 }
 
-/** Факт цели: недостающее число, правка вручную, отметка условия. */
-export function FactDialog({ goal, onClose }: { goal: ManagerGoal; onClose: () => void }) {
+/**
+ * Факт цели: недостающее число, правка вручную, отметка условия — и прошлый
+ * месяц, если у него нет такой же цели (иначе правят в нём).
+ */
+export function FactDialog({
+  goal,
+  future,
+  prevTitle,
+  onClose,
+}: {
+  goal: ManagerGoal;
+  /** Месяц не начался: факта ещё нет, вносим только прошлый. */
+  future: boolean;
+  /** «Декабрь 2026»; null — прошлый месяц правят в нём самом. */
+  prevTitle: string | null;
+  onClose: () => void;
+}) {
   const def = metricOf(goal.metric);
   const [input, setInput] = useState(show(goal.input_value));
   const [value, setValue] = useState(show(goal.manual_value));
   const [note, setNote] = useState(goal.manual_note ?? "");
   const [met, setMet] = useState(goal.condition_met);
+  const [prevInput, setPrevInput] = useState(show(goal.prev_input));
+  const [prevValue, setPrevValue] = useState(show(goal.prev_value));
   const { saving, run } = useSave(onClose);
 
   const submit = () => {
     const base = parse(input);
     const manual = parse(value);
-    if (base === undefined || manual === undefined || (base ?? 0) < 0)
+    const prevBase = parse(prevInput);
+    const prev = parse(prevValue);
+    if (
+      [base, manual, prevBase, prev].includes(undefined) ||
+      (base ?? 0) < 0 ||
+      (prevBase ?? 0) < 0
+    )
       return void toast.error("Введите число");
-    if (def && manual !== null && !note.trim())
+    if (def && manual != null && !note.trim())
       return void toast.error("Напишите, почему факт отличается от портала");
     void run(() =>
       saveGoal(goal.id, goal.month, {
@@ -391,6 +429,8 @@ export function FactDialog({ goal, onClose }: { goal: ManagerGoal; onClose: () =
         manual_value: manual,
         manual_note: text(note),
         condition_met: met,
+        prev_input: prevBase,
+        prev_value: prev,
       }),
     );
   };
@@ -403,21 +443,46 @@ export function FactDialog({ goal, onClose }: { goal: ManagerGoal; onClose: () =
       onSubmit={submit}
       onClose={onClose}
     >
-      {def?.input && (
+      {!future && def?.input && (
         <FormField label={def.input} hint="Этого числа нет в портале — возьмите его из CRM.">
           <Input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} />
         </FormField>
       )}
-      <FormField
-        label={def ? "Поправить факт вручную" : "Факт"}
-        hint={def ? "Пусто — берём расчёт портала." : undefined}
-      >
-        <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
-      </FormField>
-      <FormField label="Пояснение к факту">
-        <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-      </FormField>
-      {goal.condition && (
+      {!future && (
+        <>
+          <FormField
+            label={def ? "Поправить факт вручную" : "Факт"}
+            hint={def ? "Пусто — берём расчёт портала." : undefined}
+          >
+            <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+          </FormField>
+          <FormField label="Пояснение к факту">
+            <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          </FormField>
+        </>
+      )}
+      {prevTitle && def?.input && (
+        <FormField label={`${prevTitle}: новых заявок`} hint="Долю посчитает портал.">
+          <Input
+            inputMode="numeric"
+            value={prevInput}
+            onChange={(e) => setPrevInput(e.target.value)}
+          />
+        </FormField>
+      )}
+      {prevTitle && (
+        <FormField
+          label={`${prevTitle}: значение вручную`}
+          hint={def ? "Пусто — берём расчёт портала." : undefined}
+        >
+          <Input
+            inputMode="decimal"
+            value={prevValue}
+            onChange={(e) => setPrevValue(e.target.value)}
+          />
+        </FormField>
+      )}
+      {!future && goal.condition && (
         <SwitchRow
           title="Условие выполнено"
           hint={goal.condition}

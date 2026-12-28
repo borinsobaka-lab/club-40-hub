@@ -193,7 +193,7 @@ export const DASHBOARD_ITEM: ClubNavItem = {
 
 /** «Руководителю» — первая страница дашборда: на неё ведёт «Дашборд» в рейке. */
 export const DASHBOARD_CONTROL_URL = "/dashboard/control";
-/** «Руководитель клуба»: цели и премия (lib/manager/logic.ts). */
+/** «Настя»: цели и премия руководителя (lib/manager/logic.ts). */
 export const DASHBOARD_MANAGER_URL = "/dashboard/manager";
 
 /**
