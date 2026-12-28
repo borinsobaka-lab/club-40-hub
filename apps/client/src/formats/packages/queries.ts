@@ -382,22 +382,28 @@ export function aboutQuery() {
 /**
  * Сотрудники выбранных студий — все роли одним запросом, вкладки «Студии»
  * делят их по staffRole. Работает в нескольких — одна карточка со всеми
- * studio_ids. Ключ прежний: после оценки его обновляет RateTrainer.
+ * studio_ids. Отключённых в «Массаже» массажистов нет (решение владельца
+ * 2026-12-28, massage_hidden_masseurs); RPC не ответила — список целиком.
+ * Ключ прежний: после оценки его обновляет RateTrainer.
  */
 export function studioStaffQuery(studioIds: string[], enabled = true) {
   return queryOptions({
     queryKey: ["studio-trainers", studioIds.join(",")],
     queryFn: async (): Promise<StudioTrainer[]> => {
-      const { data, error } = await untypedDb
-        .from("trainer_studios")
-        .select(`studio_id, trainer:trainers(${TRAINER_CARD_COLUMNS})`)
-        .in("studio_id", studioIds);
+      const [{ data, error }, off] = await Promise.all([
+        untypedDb
+          .from("trainer_studios")
+          .select(`studio_id, trainer:trainers(${TRAINER_CARD_COLUMNS})`)
+          .in("studio_id", studioIds),
+        untypedDb.rpc("massage_hidden_masseurs"),
+      ]);
       if (error) throw error;
+      const hidden = new Set((off.data as string[] | null) ?? []);
       const byId = new Map<string, StudioTrainer & { studio_ids: string[] }>();
       for (const r of (data as unknown as
         | { studio_id: string; trainer: StudioTrainer | null }[]
         | null) ?? []) {
-        if (!r.trainer) continue;
+        if (!r.trainer || hidden.has(r.trainer.id)) continue;
         const known = byId.get(r.trainer.id);
         if (known) known.studio_ids.push(r.studio_id);
         else byId.set(r.trainer.id, { ...normalizeTrainer(r.trainer), studio_ids: [r.studio_id] });

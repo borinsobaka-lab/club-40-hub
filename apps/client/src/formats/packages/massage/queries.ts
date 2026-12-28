@@ -1,7 +1,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import { untypedDb } from "@/lib/untyped-db";
-import type { MassageBooking, MassageCatalog, MassageSlots } from "./logic";
+import type { MassageBooking, MassageCatalog, MassageMaster, MassageSlots } from "./logic";
 
 /**
  * Массаж в приложении: только RPC базы — они сами проверяют клиента
@@ -22,11 +22,22 @@ async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> 
   return data as T;
 }
 
-/** Услуги и массажисты; null — массаж ещё не подключён или нет карточки. */
+/**
+ * Услуги и массажисты; null — массаж ещё не подключён или нет карточки.
+ * Отключённых массажистов в приложении нет (решение владельца 2026-12-28).
+ */
 export const massageCatalogQuery = (userId: string | null) =>
   queryOptions({
     queryKey: ["massage-catalog", userId],
-    queryFn: () => rpc<MassageCatalog | null>("massage_app_catalog"),
+    queryFn: async (): Promise<MassageCatalog | null> => {
+      const cat = await rpc<
+        | (Omit<MassageCatalog, "specialists"> & {
+            specialists: (MassageMaster & { inactive?: boolean })[];
+          })
+        | null
+      >("massage_app_catalog");
+      return cat && { ...cat, specialists: cat.specialists.filter((m) => !m.inactive) };
+    },
     enabled: !!userId,
     staleTime: 10 * 60_000,
     // Фото — внутри ответа, сотни килобайт: на диск телефона не пишем.
