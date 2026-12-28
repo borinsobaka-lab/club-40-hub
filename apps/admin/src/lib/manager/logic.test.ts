@@ -115,17 +115,6 @@ describe("показатели", () => {
     expect(renewalFact(sales, { from: "2027-02-01", to: "2027-02-28" }).detail).toBe("0 из 1");
   });
 
-  test("пробное → покупка: неделя на решение", () => {
-    const sales = [
-      sale({ clientId: "a", soldAt: "2026-12-26", trial: true }),
-      sale({ clientId: "a", soldAt: "2027-01-02" }),
-      sale({ clientId: "b", soldAt: "2027-01-10", trial: true }),
-      sale({ clientId: "b", soldAt: "2027-01-18" }), // восьмой день
-      sale({ clientId: "c", soldAt: "2027-01-28", trial: true }), // решение в феврале
-    ];
-    expect(trialFact(sales, JAN)).toEqual({ value: 50, detail: "1 из 2" });
-  });
-
   const entry = (p: Partial<ClassEntry>): ClassEntry => ({
     id: "e",
     studioId: "s",
@@ -143,6 +132,25 @@ describe("показатели", () => {
     bookings: [],
     ...p,
   });
+  test("пробное → покупка: неделя от визита, не от продажи пробного", () => {
+    const visit = (client: string, date: string, status = "attended") =>
+      entry({ date, bookings: [{ status, client, trial: true }] });
+    const entries = [
+      visit("a", "2026-12-26"), // срок решения — 3 января
+      visit("b", "2027-01-10"),
+      visit("c", "2027-01-28"), // решение в феврале
+      visit("d", "2027-01-12", "no_show"), // не дошёл — не в счёт
+      visit("e", "2026-12-20"), // решение было в декабре
+    ];
+    const sales = [
+      sale({ clientId: "a", soldAt: "2026-12-10", trial: true }),
+      sale({ clientId: "a", soldAt: "2027-01-02" }),
+      sale({ clientId: "b", soldAt: "2027-01-18" }), // восьмой день
+      sale({ clientId: "e", soldAt: "2026-12-20" }),
+    ];
+    expect(trialFact(sales, entries, JAN)).toEqual({ value: 50, detail: "1 из 2" });
+  });
+
   const input: FactInput = {
     sales: [],
     otherSales: [],
@@ -158,6 +166,8 @@ describe("показатели", () => {
       }),
       entry({ bookings: [{ status: "attended", client: "a", trial: true }] }),
       entry({ kind: "personal", bookings: [{ status: "attended", client: "d" }] }),
+      // Прошлая неделя грузится для пробных — в сам месяц не входит.
+      entry({ date: "2026-12-29", bookings: [{ status: "attended", client: "y", trial: true }] }),
       entry({ cancelled: true, bookings: [{ status: "attended", client: "z" }] }),
     ],
   };

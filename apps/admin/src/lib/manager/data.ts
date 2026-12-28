@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { overdueDebt, type ControlPayment } from "@/lib/dashboard-control";
 import { loadClassEntries, loadSalesHistory } from "@/lib/dashboard-data";
 import {
+  entriesFrom,
   metricFact,
   metricOf,
   monthRange,
@@ -164,7 +165,7 @@ export function useGoalFacts(
   const query = useQuery({
     queryKey: ["dashboard", clubIds.join(","), "manager-facts", month, scopes.join(",")],
     queryFn: async () => {
-      const { from, to } = monthRange(month);
+      const { to } = monthRange(month);
       return Object.fromEntries(
         await Promise.all(
           scopes.map(async (scope) => {
@@ -176,7 +177,7 @@ export function useGoalFacts(
                 queryFn: () => loadSalesHistory(ids),
                 staleTime: 60_000,
               }),
-              loadClassEntries(ids, from, to),
+              loadClassEntries(ids, entriesFrom(month), to),
               today <= to ? loadOverdue(ids, today) : loadOverdueAt(ids, shiftMonth(month, 1)),
             ]);
             return [scope, { ...history, entries, overdue }] as const;
