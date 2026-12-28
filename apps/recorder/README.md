@@ -25,7 +25,7 @@ Enter. Собирать надо на **Mac**.
 
 ---
 
-## Шаг 1. Один раз поставить три инструмента
+## Шаг 1. Один раз поставить инструменты
 
 Если вы уже собирали приложение раньше — пропустите шаг.
 
@@ -57,13 +57,23 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 ```
 
-**Проверка.** Три команды должны напечатать номера версий, а не «command not
-found»:
+**1.4. CMake** — нужен для сжатия звука. Если `cmake --version` отвечает «command
+not found»:
+
+```
+python3 -m pip install --user cmake
+export PATH="$(python3 -m site --user-base)/bin:$PATH"
+```
+
+Вторую строку повторяйте в каждом новом окне Терминала перед сборкой.
+
+**Проверка.** Первые две команды должны напечатать номера версий, а не «command
+not found», третья — путь к папке инструментов Apple:
 
 ```
 node -v
 cargo --version
-xcodebuild -version
+xcode-select -p
 ```
 
 ---
@@ -171,7 +181,7 @@ Info.plist обновлён, приложение переподписано:
 Архитектуры бандла:
 x86_64 arm64
 ...
-✅ Готово. Версия 0.3.0.
+✅ Готово. Версия 0.4.0.
 ```
 
 Строчка `x86_64 arm64` означает, что приложение пойдёт и на новых маках, и на
@@ -346,17 +356,17 @@ ditto -c -k --sequesterRsrc --keepParent "Audio Recorder.app" ~/Desktop/AudioRec
 
 ```
 cd ~/Downloads/club-40-hub
-git pull
+git pull --rebase --autostash
 cd apps/recorder
 npm install
 npm run bump
 npm run build:mac:universal
 ```
 
-`npm run bump` поднимает номер версии (0.3.0 → 0.3.1). **Без него сборку не
+`npm run bump` поднимает номер версии (0.4.0 → 0.4.1). **Без него сборку не
 примут:** приложения обновляются, только если на портале лежит номер выше их
 собственного, а портал откажется принять версию, которая уже выложена. Для
-заметных изменений: `npm run bump -- minor` (0.3.1 → 0.4.0).
+заметных изменений: `npm run bump -- minor` (0.4.1 → 0.5.0).
 
 `build.env` и ключ обновлений остаются на месте — адрес, ключ и подпись
 заново заводить не нужно.
