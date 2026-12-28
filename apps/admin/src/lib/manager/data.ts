@@ -2,13 +2,14 @@ import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanst
 
 import { supabase } from "@/integrations/supabase/client";
 import { overdueDebt, type ControlPayment } from "@/lib/dashboard-control";
-import { loadClassEntries, loadSalesHistory } from "@/lib/dashboard-data";
+import { loadClassEntries, loadSalesHistory, type SalesHistory } from "@/lib/dashboard-data";
 import {
   entriesFrom,
   metricFact,
   metricOf,
   monthRange,
   shiftMonth,
+  type BoardKey,
   type Fact,
   type ManagerGoal,
   type ManagerLogRow,
@@ -16,36 +17,40 @@ import {
   type ManagerTask,
   type MetricKey,
 } from "@/lib/manager/logic";
+import { BOARDS, BOARD_KEYS, firstNameOf } from "@/lib/manager/boards";
+import { usePersonShort, type PersonShort } from "@/lib/people";
 import { unwrap } from "@/lib/query";
 
-/** Загрузка и правка раздела «Настя» (правила — lib/manager/logic.ts). */
+/** Загрузка и правка разделов «Настя» и «Лиза» (правила — lib/manager/logic.ts). */
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
-export const managerMonthsQuery = queryOptions({
-  queryKey: ["manager_months"],
-  queryFn: async (): Promise<ManagerMonth[]> => {
-    const rows = await unwrap<ManagerMonth[]>(
-      supabase.from("manager_months").select("*").order("month"),
-    );
-    return rows.map((r) => ({
-      ...r,
-      base_salary: Number(r.base_salary),
-      closed_bonus: num(r.closed_bonus),
-    }));
-  },
-  meta: { errorMessage: "Не удалось загрузить месяцы" },
-});
+export const managerMonthsQuery = (board: BoardKey) =>
+  queryOptions({
+    queryKey: ["manager_months", board],
+    queryFn: async (): Promise<ManagerMonth[]> => {
+      const rows = await unwrap<ManagerMonth[]>(
+        supabase.from("manager_months").select("*").eq("board", board).order("month"),
+      );
+      return rows.map((r) => ({
+        ...r,
+        base_salary: Number(r.base_salary),
+        closed_bonus: num(r.closed_bonus),
+      }));
+    },
+    meta: { errorMessage: "Не удалось загрузить месяцы" },
+  });
 
 /** Цели от месяца `from` на `count` месяцев — для карточек и таблицы плана. */
-export const managerGoalsQuery = (from: string, count: number) =>
+export const managerGoalsQuery = (board: BoardKey, from: string, count: number) =>
   queryOptions({
-    queryKey: ["manager_goals", from, count],
+    queryKey: ["manager_goals", board, from, count],
     queryFn: async (): Promise<ManagerGoal[]> => {
       const rows = await unwrap<ManagerGoal[]>(
         supabase
           .from("manager_goals")
           .select("*")
+          .eq("board", board)
           .gte("month", from)
           .lt("month", shiftMonth(from, count))
           .order("month")
@@ -66,14 +71,15 @@ export const managerGoalsQuery = (from: string, count: number) =>
     meta: { errorMessage: "Не удалось загрузить цели" },
   });
 
-export const managerTasksQuery = (month: string) =>
+export const managerTasksQuery = (board: BoardKey, month: string) =>
   queryOptions({
-    queryKey: ["manager_tasks", month],
+    queryKey: ["manager_tasks", board, month],
     queryFn: async (): Promise<ManagerTask[]> => {
       const rows = await unwrap<ManagerTask[]>(
         supabase
           .from("manager_tasks")
           .select("*")
+          .eq("board", board)
           .eq("month", month)
           .order("due_on", { nullsFirst: false })
           .order("sort_order")
@@ -84,14 +90,15 @@ export const managerTasksQuery = (month: string) =>
     meta: { errorMessage: "Не удалось загрузить задачи" },
   });
 
-export const managerLogQuery = (month: string) =>
+export const managerLogQuery = (board: BoardKey, month: string) =>
   queryOptions({
-    queryKey: ["manager_log", month],
+    queryKey: ["manager_log", board, month],
     queryFn: () =>
       unwrap<ManagerLogRow[]>(
         supabase
           .from("manager_log")
           .select("id, month, entity, title, action, changes, by_name, at")
+          .eq("board", board)
           .eq("month", month)
           .order("id", { ascending: false })
           .limit(100),
@@ -140,6 +147,10 @@ async function loadOverdueAt(studioIds: string[], next: string) {
   }
 }
 
+/** Показатели, которым нужны продажи. */
+const SALES_METRICS = new Set(["trial_to_sale", "renewal", "returned", "cash", "sold", "sold_new"]);
+const NO_SALES: SalesHistory = { sales: [], otherSales: [], refunds: [] };
+
 /** Что считать: цель (ключ), показатель, клуб и число, которого нет в портале. */
 export type FactRequest = {
   id: string;
@@ -162,8 +173,20 @@ export function useGoalFacts(
   const qc = useQueryClient();
   const auto = requests.filter((g) => metricOf(g.metric));
   const scopes = [...new Set(auto.map((g) => g.studio_id ?? "all"))].sort();
+  // Грузим только то, что нужно показателям: у старшего тренера — без кассы.
+  const metrics = new Set(auto.map((g) => g.metric));
+  const withSales = [...metrics].some((m) => m && SALES_METRICS.has(m));
+  const withOverdue = metrics.has("overdue");
   const query = useQuery({
-    queryKey: ["dashboard", clubIds.join(","), "manager-facts", month, scopes.join(",")],
+    queryKey: [
+      "dashboard",
+      clubIds.join(","),
+      "manager-facts",
+      month,
+      scopes.join(","),
+      withSales,
+      withOverdue,
+    ],
     queryFn: async () => {
       const { to } = monthRange(month);
       return Object.fromEntries(
@@ -172,13 +195,19 @@ export function useGoalFacts(
             const ids = scope === "all" ? clubIds : [scope];
             const [history, entries, overdue] = await Promise.all([
               // Продажи за всё время одни на оба месяца — и общие с дашбордом.
-              qc.fetchQuery({
-                queryKey: ["dashboard", ids.join(","), "sales-history"],
-                queryFn: () => loadSalesHistory(ids),
-                staleTime: 60_000,
-              }),
+              withSales
+                ? qc.fetchQuery({
+                    queryKey: ["dashboard", ids.join(","), "sales-history"],
+                    queryFn: () => loadSalesHistory(ids),
+                    staleTime: 60_000,
+                  })
+                : NO_SALES,
               loadClassEntries(ids, entriesFrom(month), to),
-              today <= to ? loadOverdue(ids, today) : loadOverdueAt(ids, shiftMonth(month, 1)),
+              !withOverdue
+                ? 0
+                : today <= to
+                  ? loadOverdue(ids, today)
+                  : loadOverdueAt(ids, shiftMonth(month, 1)),
             ]);
             return [scope, { ...history, entries, overdue }] as const;
           }),
@@ -198,8 +227,9 @@ export function useGoalFacts(
   return { facts, isLoading: query.isLoading, isError: query.isError };
 }
 
-export const managerPeopleQuery = queryOptions({
-  queryKey: ["trainers", "manager-people"],
+/** Сотрудники справочника — кому начислить премию. */
+export const payeesQuery = queryOptions({
+  queryKey: ["trainers", "manager-payees"],
   queryFn: () =>
     unwrap<{ id: string; full_name: string; deactivated_at: string | null }[]>(
       supabase.from("trainers").select("id, full_name, deactivated_at").order("full_name"),
@@ -207,11 +237,72 @@ export const managerPeopleQuery = queryOptions({
   meta: { errorMessage: "Не удалось загрузить сотрудников" },
 });
 
+/** Пользователи портала — чей это раздел (RPC, только утверждающему). */
+export const portalPeopleQuery = queryOptions({
+  queryKey: ["manager_people"],
+  queryFn: () =>
+    unwrap<{ user_id: string; full_name: string; avatar_url: string | null }[]>(
+      supabase.rpc("manager_people"),
+    ),
+  meta: { errorMessage: "Не удалось загрузить пользователей" },
+});
+
+const boardsQuery = queryOptions({
+  queryKey: ["manager_boards"],
+  queryFn: () =>
+    unwrap<{ board: BoardKey; user_id: string | null }[]>(
+      supabase.from("manager_boards").select("board, user_id"),
+    ),
+  staleTime: 10 * 60_000,
+});
+
+export type BoardPerson = {
+  userId: string;
+  name: string;
+  avatar: string | null;
+  /** Имя в меню и в заголовке страницы. */
+  title: string;
+};
+
+/** Чьи разделы: сотрудник портала каждого; не выбран — записи нет. */
+export function useBoardPeople(enabled = true): Record<string, BoardPerson | undefined> {
+  const { data = [] } = useQuery({ ...boardsQuery, enabled });
+  const idOf = (key: BoardKey) => data.find((b) => b.board === key)?.user_id ?? null;
+  const people: Record<BoardKey, PersonShort | null | undefined> = {
+    manager: usePersonShort(enabled ? idOf("manager") : null).data,
+    coach: usePersonShort(enabled ? idOf("coach") : null).data,
+  };
+  return Object.fromEntries(
+    BOARD_KEYS.flatMap((key) => {
+      const p = people[key];
+      if (!p) return [];
+      const title = firstNameOf(p.full_name) ?? BOARDS[key].title;
+      return [
+        [
+          key,
+          { userId: p.user_id, name: p.full_name ?? title, avatar: p.avatar_url, title },
+        ] as const,
+      ];
+    }),
+  );
+}
+
+export const saveBoardPerson = (board: BoardKey, userId: string | null) =>
+  touched(
+    supabase.from("manager_boards").update({ user_id: userId }).eq("board", board).select("board"),
+  );
+
 export const invalidateManager = (qc: QueryClient) =>
   Promise.all(
-    ["manager_months", "manager_goals", "manager_tasks", "manager_log"].map((key) =>
-      qc.invalidateQueries({ queryKey: [key] }),
-    ),
+    [
+      "manager_months",
+      "manager_goals",
+      "manager_tasks",
+      "manager_log",
+      "manager_boards",
+      "coach_visits",
+      "coach_meetings",
+    ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
   );
 
 // Запись -----------------------------------------------------------------------------
@@ -223,36 +314,75 @@ async function touched(query: PromiseLike<{ data: unknown; error: { message: str
 }
 
 export type MonthPatch = Partial<
-  Pick<ManagerMonth, "status" | "base_salary" | "payee_id" | "preliminary" | "trial" | "note">
+  Pick<
+    ManagerMonth,
+    | "status"
+    | "base_salary"
+    | "payee_id"
+    | "preliminary"
+    | "trial"
+    | "note"
+    | "min_visits"
+    | "min_meetings"
+  >
 >;
 
-export const createMonth = (month: string) =>
-  unwrap(supabase.from("manager_months").insert({ month, preliminary: true }));
-export const saveMonth = (month: string, patch: MonthPatch) =>
-  touched(supabase.from("manager_months").update(patch).eq("month", month).select("month"));
-export const deleteMonth = (month: string) =>
-  touched(supabase.from("manager_months").delete().eq("month", month).select("month"));
-export const copyMonth = (from: string, to: string) =>
-  unwrap(supabase.rpc("manager_month_copy", { p_from: from, p_to: to }));
-export const closeMonth = (month: string, facts: Record<string, number>) =>
-  unwrap<number>(supabase.rpc("manager_month_close", { p_month: month, p_facts: facts }));
-export const reopenMonth = (month: string) =>
-  unwrap(supabase.rpc("manager_month_reopen", { p_month: month }));
+export const createMonth = (board: BoardKey, month: string) =>
+  unwrap(supabase.from("manager_months").insert({ board, month, preliminary: true }));
+export const saveMonth = (board: BoardKey, month: string, patch: MonthPatch) =>
+  touched(
+    supabase
+      .from("manager_months")
+      .update(patch)
+      .eq("board", board)
+      .eq("month", month)
+      .select("month"),
+  );
+export const deleteMonth = (board: BoardKey, month: string) =>
+  touched(
+    supabase.from("manager_months").delete().eq("board", board).eq("month", month).select("month"),
+  );
+export const copyMonth = (board: BoardKey, from: string, to: string) =>
+  unwrap(supabase.rpc("manager_month_copy", { p_from: from, p_to: to, p_board: board }));
+export const closeMonth = (board: BoardKey, month: string, facts: Record<string, number>) =>
+  unwrap<number>(
+    supabase.rpc("manager_month_close", { p_month: month, p_facts: facts, p_board: board }),
+  );
+export const reopenMonth = (board: BoardKey, month: string) =>
+  unwrap(supabase.rpc("manager_month_reopen", { p_month: month, p_board: board }));
 
-export type GoalPatch = Partial<Omit<ManagerGoal, "id" | "month" | "closed_value" | "closed_done">>;
-export const saveGoal = (id: string | null, month: string, patch: GoalPatch) =>
+export type GoalPatch = Partial<
+  Omit<ManagerGoal, "id" | "board" | "month" | "closed_value" | "closed_done">
+>;
+/** Раздел и месяц новой строки. */
+export type Slot = { board: BoardKey; month: string };
+export const saveGoal = (id: string | null, slot: Slot, patch: GoalPatch) =>
   id
     ? touched(supabase.from("manager_goals").update(patch).eq("id", id).select("id"))
-    : unwrap(supabase.from("manager_goals").insert({ ...patch, month }));
+    : unwrap(
+        supabase.from("manager_goals").insert({ ...patch, board: slot.board, month: slot.month }),
+      );
 export const deleteGoal = (id: string) =>
   touched(supabase.from("manager_goals").delete().eq("id", id).select("id"));
 export const orderGoals = (ids: string[]) =>
-  Promise.all(ids.map((id, i) => saveGoal(id, "", { sort_order: i + 1 })));
+  Promise.all(
+    ids.map((id, i) =>
+      touched(
+        supabase
+          .from("manager_goals")
+          .update({ sort_order: i + 1 })
+          .eq("id", id)
+          .select("id"),
+      ),
+    ),
+  );
 
-export type TaskPatch = Partial<Omit<ManagerTask, "id" | "month" | "done_at">>;
-export const saveTask = (id: string | null, month: string, patch: TaskPatch) =>
+export type TaskPatch = Partial<Omit<ManagerTask, "id" | "board" | "month" | "done_at">>;
+export const saveTask = (id: string | null, slot: Slot, patch: TaskPatch) =>
   id
     ? touched(supabase.from("manager_tasks").update(patch).eq("id", id).select("id"))
-    : unwrap(supabase.from("manager_tasks").insert({ ...patch, month }));
+    : unwrap(
+        supabase.from("manager_tasks").insert({ ...patch, board: slot.board, month: slot.month }),
+      );
 export const deleteTask = (id: string) =>
   touched(supabase.from("manager_tasks").delete().eq("id", id).select("id"));

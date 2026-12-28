@@ -1,7 +1,8 @@
+import { BackLink } from "@/components/ui/back-link";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, Copy, Loader2, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, Loader2, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminShell, FloatingActions } from "@/components/admin-shell";
@@ -137,12 +138,7 @@ function RoleEditor({ role, source }: { role: AccessRole | null; source: AccessR
   return (
     <AdminShell title={role ? role.name : "Новая роль"}>
       <div className="mx-auto max-w-4xl space-y-4 pb-20">
-        <Link
-          to="/access/roles"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Все роли
-        </Link>
+        <BackLink to="/access/roles">Все роли</BackLink>
         {role?.locked && (
           <InfoNote variant="info">
             <Lock className="mr-1 inline size-3.5" />

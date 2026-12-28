@@ -181,7 +181,7 @@ function FunnelTab({ pipelineId, from, to }: TabProps) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <div className="stat-grid md:grid-cols-3">
         <StatTile label="Создано сделок" value={report?.created} loading={loading} />
         <StatTile label="Успешно" value={report?.won.count} loading={loading} />
         <StatTile
@@ -287,7 +287,7 @@ function PeopleTab({ pipelineId, from, to }: TabProps) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="stat-grid md:grid-cols-4">
         <StatTile
           label={<span title={TIPS.replyAll}>Время ответа</span>}
           value={waitLabel(report?.reply_median ?? null)}
@@ -378,7 +378,7 @@ function SourcesTab({ pipelineId, from, to }: TabProps) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+      <div className="stat-grid md:grid-cols-3 lg:grid-cols-6">
         <StatTile label="Заявок" value={total?.leads} loading={loading} />
         <StatTile
           label="Купили"
@@ -510,7 +510,7 @@ function ScenariosTab({ from, to }: { from: string; to: string }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="stat-grid md:grid-cols-4">
         <StatTile label="Заведено сделок" value={sum("created")} loading={loading} />
         <StatTile
           label="Успешно"

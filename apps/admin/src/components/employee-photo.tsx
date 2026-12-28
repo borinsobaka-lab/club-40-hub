@@ -2,6 +2,7 @@ import type * as React from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatusChip } from "@/components/ui/status-chip";
+import { avatarStyle } from "@/lib/avatar-color";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TRAINER_ROLES, type TrainerRole } from "@/lib/staff-directory";
@@ -21,7 +22,7 @@ export function EmployeePhoto({
   return (
     <Avatar className={className}>
       {src && <AvatarImage src={src} alt={name} />}
-      <AvatarFallback>{initials(name)}</AvatarFallback>
+      <AvatarFallback style={avatarStyle(name)}>{initials(name)}</AvatarFallback>
     </Avatar>
   );
 }
@@ -40,7 +41,7 @@ export function StaffAvatar({
   return (
     <Avatar className={className}>
       {src && <AvatarImage src={src} alt={name} />}
-      <AvatarFallback>{initials(name)}</AvatarFallback>
+      <AvatarFallback style={avatarStyle(name)}>{initials(name)}</AvatarFallback>
     </Avatar>
   );
 }

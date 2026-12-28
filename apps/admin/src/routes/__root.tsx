@@ -8,6 +8,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { stopInputZoom } from "@/hooks/use-keyboard-viewport";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
@@ -83,6 +84,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Админ-панель фитнес-клуба Base40." },
       { property: "og:type", content: "website" },
       // Цвет плашки иконки — им же браузеры красят интерфейс на мобильных.
+      // На телефоне — цвет серой шапки (--mobile-header).
+      { name: "theme-color", media: "(max-width: 767px)", content: "#E3E5E9" },
       { name: "theme-color", content: "#1A2027" },
       // Установка на телефон и ноутбук (PWA): манифест + public/sw.js. Для
       // iPhone — свои мета-теги: Safari берёт имя и иконку отсюда, а не из манифеста.
@@ -132,6 +135,9 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  // iPhone не приближает страницу при фокусе в поле мельче 16px.
+  useEffect(stopInputZoom, []);
 
   // Service worker — только в прод-сборке: в дев-режиме он перехватывал бы
   // переходы и мешал HMR. Сбой регистрации не ломает админку, лишь отключает

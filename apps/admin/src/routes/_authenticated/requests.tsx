@@ -271,7 +271,7 @@ function RequestsPage() {
           {loading ? (
             <RequestsStatsSkeleton />
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="stat-grid sm:grid-cols-3">
               <StatTile
                 label="Не отработано"
                 value={openCount}

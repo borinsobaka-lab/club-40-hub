@@ -218,7 +218,9 @@ function WorkoutsPage() {
                   <TableHead className="w-[80px]" tip={TIPS.color} {...sort.head("color")}>
                     Цвет
                   </TableHead>
-                  <TableHead {...sort.head("name")}>Название</TableHead>
+                  <TableHead cardTitle {...sort.head("name")}>
+                    Название
+                  </TableHead>
                   <TableHead tip={TIPS.description} {...sort.head("description")}>
                     Описание
                   </TableHead>

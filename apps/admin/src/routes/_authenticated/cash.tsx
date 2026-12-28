@@ -1,3 +1,4 @@
+import { checkRequired } from "@/lib/required-fields";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -241,7 +242,7 @@ function CashPage() {
         <RequireStudio studioId={studioId}>
           {/* Баланс каждого клуба (2026-10-19; был один — клуба из шапки);
               приход и расход «за всё время» владелец убрал (2026-10-11). */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="stat-grid sm:grid-cols-3">
             {studios === null ? (
               <CashBalanceSkeleton />
             ) : (
@@ -450,7 +451,7 @@ function CashOperationForm({
       className="rounded-lg border bg-background p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!saving) void handleSave();
+        if (!saving && checkRequired(e.currentTarget)) void handleSave();
       }}
     >
       <h2 className="mb-3 text-lg font-semibold">Новая операция</h2>

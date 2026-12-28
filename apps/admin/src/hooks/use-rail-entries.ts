@@ -7,6 +7,7 @@ import { useUnreadConversations } from "@/lib/crm/data";
 import {
   ADMIN_SECTIONS,
   CRM_URL,
+  DASHBOARD_ITEMS,
   MANAGE_GROUPS,
   SCRIPTS_URL,
   SECTIONS,
@@ -59,6 +60,11 @@ export function useRailEntries(): {
   const withUrl = (section: RailSection): RailSection => {
     if (section.key === "crm")
       return canOpenPath(access, studioId, CRM_URL) ? section : { ...section, url: SCRIPTS_URL };
+    // «Дашборд» старшего тренера — только его раздел.
+    if (section.key === "dashboard") {
+      const url = DASHBOARD_ITEMS.map((i) => i.url).find((u) => canOpenPath(access, studioId, u));
+      return { ...section, url: url ?? section.url };
+    }
     if (section.key !== "manage") return section;
     const url = MANAGE_GROUPS.flatMap((g) => g.items.map((i) => i.url)).find((u) =>
       canOpenPath(access, studioId, u),

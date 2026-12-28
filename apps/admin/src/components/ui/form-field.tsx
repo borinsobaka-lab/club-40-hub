@@ -69,7 +69,11 @@ export function FormField({
   return (
     <FieldIdContext.Provider value={id}>
       <FieldAriaContext.Provider value={aria}>
-        <div className={cn("space-y-2", className)}>
+        <div
+          className={cn("space-y-2", className)}
+          data-form-field=""
+          data-missing={(required && invalid) || undefined}
+        >
           {label && (
             <div className="flex items-center gap-1">
               <Label htmlFor={id}>
@@ -135,7 +139,7 @@ export function SwitchRow({
     <label
       htmlFor={switchId}
       className={cn(
-        "flex cursor-pointer items-center justify-between gap-4 rounded-md border p-3",
+        "flex cursor-pointer items-center justify-between gap-4 rounded-md border p-3 max-md:py-2.5",
         disabled && "cursor-not-allowed opacity-60",
         className,
       )}
@@ -203,14 +207,16 @@ export function InfoNote({
   return (
     <div
       className={cn(
-        "rounded-md border p-3 text-xs",
-        variant === "muted" && "bg-muted/40 text-muted-foreground",
+        "rounded-md border p-3 text-sm",
+        // muted и empty — непрозрачные: на канве и градиенте полупрозрачная
+        // подложка сливалась с фоном.
+        variant === "muted" && "bg-field text-muted-foreground dark:bg-muted/40",
         // dark: — тёмная тема базы знаний (html.dark.kb-dark).
         variant === "info" &&
           "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-400/25 dark:bg-blue-400/10 dark:text-blue-100",
         variant === "warning" &&
           "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-100",
-        variant === "empty" && "border-dashed text-center text-muted-foreground",
+        variant === "empty" && "border-dashed bg-background text-center text-muted-foreground",
         className,
       )}
       {...props}

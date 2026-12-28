@@ -340,7 +340,7 @@ function MobileSidebar({
         data-mobile="true"
         data-state={open ? "open" : "closed"}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh*0.88)] flex-col overflow-hidden overscroll-contain rounded-t-2xl bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground shadow-lg outline-none",
+          "fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(var(--app-height,100dvh)*0.88)] flex-col overflow-hidden overscroll-contain rounded-t-2xl bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground shadow-lg outline-none",
           "ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none",
           // Закрытая скрыта (visibility) — но только когда уехала: у закрытия
           // visibility в переходе. У открытия её там нет: в первый миг

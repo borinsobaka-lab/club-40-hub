@@ -384,7 +384,9 @@ function PackagesPage() {
                   <TableHead className="w-10" tip={TIPS.order}>
                     <span className="sr-only">Порядок</span>
                   </TableHead>
-                  <TableHead {...sort.head("name")}>Название</TableHead>
+                  <TableHead cardTitle {...sort.head("name")}>
+                    Название
+                  </TableHead>
                   <TableHead tip={TIPS.kind} {...sort.head("kind")}>
                     Тип
                   </TableHead>

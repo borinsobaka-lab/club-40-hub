@@ -71,6 +71,7 @@ import {
   todayISO,
   formatPhone,
 } from "@/lib/format";
+import { checkRequired } from "@/lib/required-fields";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1567,7 +1568,7 @@ function SellerChangeForm({
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Отмена
           </Button>
-          <Button type="submit" disabled={saving || isLoading || !sellerId}>
+          <Button type="submit" disabled={saving || isLoading}>
             {saving && <Loader2 className="animate-spin" />}
             Сохранить
           </Button>
@@ -2214,12 +2215,12 @@ function PaymentForm({
 
   return (
     <form
-      onSubmit={(e: FormEvent) => {
+      onSubmit={(e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         // В «Редактировать платежи» форма — в портале внутри формы окна: React
         // довёл бы submit и до неё (сохранил бы график).
         e.stopPropagation();
-        save(true);
+        if (checkRequired(e.currentTarget)) void save(true);
       }}
       className="space-y-3"
     >

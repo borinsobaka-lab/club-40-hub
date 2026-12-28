@@ -40,6 +40,7 @@ import type {
   ScriptLang,
   ScriptSection,
 } from "@/lib/scripts/types";
+import { checkRequired } from "@/lib/required-fields";
 import { cn } from "@/lib/utils";
 import { ListItemButton } from "@/components/ui/list-item-button";
 
@@ -617,7 +618,7 @@ export function CallEditor({
               className="flex flex-wrap items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                void save();
+                if (checkRequired(e.currentTarget)) void save();
               }}
             >
               <FormField
@@ -638,7 +639,7 @@ export function CallEditor({
                 <Button variant="outline" disabled={saving} onClick={() => setAsking(false)}>
                   Назад
                 </Button>
-                <Button type="submit" disabled={saving || !note.trim()}>
+                <Button type="submit" disabled={saving}>
                   {saving && <Loader2 className="animate-spin" />}
                   Сохранить сценарий
                 </Button>

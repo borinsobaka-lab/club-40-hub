@@ -1,3 +1,4 @@
+import { checkRequired } from "@/lib/required-fields";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -192,7 +193,7 @@ function ClubSettingsForm({
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        handleSave();
+        if (checkRequired(e.currentTarget)) void handleSave();
       }}
       className="space-y-8"
     >

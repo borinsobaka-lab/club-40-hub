@@ -115,13 +115,13 @@ function TabsSkeleton({
 }) {
   return (
     <div className={className}>
-      <div className="relative inline-flex h-10 items-center justify-center rounded-full bg-muted p-1 text-muted-foreground max-sm:max-w-full">
+      <div className="relative inline-flex h-10 max-md:h-9 items-center justify-center rounded-full bg-muted p-1 text-muted-foreground max-sm:max-w-full">
         {labels.map((label, i) => (
           <span
             key={label}
             className={cn(
-              "inline-flex items-center justify-center whitespace-nowrap rounded-full px-3.5 py-1 text-sm font-medium",
-              i === active && "bg-primary text-primary-foreground",
+              "inline-flex items-center justify-center whitespace-nowrap rounded-full px-3.5 py-1 text-sm font-medium max-md:px-3",
+              i === active && "btn-pressed bg-primary text-primary-foreground",
             )}
           >
             {label}
@@ -138,12 +138,15 @@ function TabsSkeleton({
  */
 function StaffTabsSkeleton({ active, children }: { active: string; children?: ReactNode }) {
   return (
-    <ToolbarSkeleton search={false}>
-      <TabsSkeleton
-        labels={STAFF_ITEMS.map((i) => i.tab)}
-        active={STAFF_ITEMS.findIndex((i) => i.url === active)}
-        className="toolbar-full max-w-full overflow-x-auto"
-      />
+    <ToolbarSkeleton
+      search={false}
+      tabs={
+        <TabsSkeleton
+          labels={STAFF_ITEMS.map((i) => i.tab)}
+          active={STAFF_ITEMS.findIndex((i) => i.url === active)}
+        />
+      }
+    >
       {children}
     </ToolbarSkeleton>
   );
@@ -765,9 +768,7 @@ export function OtherSalesPageSkeleton() {
   return (
     <ShellSkeleton title="Прочие продажи" actions={[{ label: "Добавить продажу" }]}>
       <div className="space-y-3">
-        <ToolbarSkeleton search={false}>
-          <TabsSkeleton labels={["Продажи", "Позиции"]} className="toolbar-full" />
-        </ToolbarSkeleton>
+        <ToolbarSkeleton search={false} tabs={<TabsSkeleton labels={["Продажи", "Позиции"]} />} />
         <TableCardSkeleton
           pagination
           headers={[
@@ -879,7 +880,7 @@ export function CashPageSkeleton() {
   return (
     <ShellSkeleton title="Касса">
       <div className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="stat-grid sm:grid-cols-3">
           <StatTileSkeleton icon={<Wallet />} label="Баланс" />
         </div>
         <div className="rounded-lg border bg-background p-4">
@@ -914,7 +915,7 @@ export function CashPageSkeleton() {
 /** Три плитки «Обратной связи» — с подписями, значения грузятся. */
 export function FeedbackStatsSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="stat-grid sm:grid-cols-3">
       {["В этом месяце", "Не отработано", "Отработано в этом месяце"].map((label) => (
         <StatTileSkeleton key={label} label={label} />
       ))}
@@ -950,7 +951,7 @@ export function FeedbackPageSkeleton() {
 /** Плитки «Заявок»: не отработано, пришло и отработано за месяц. */
 export function RequestsStatsSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="stat-grid sm:grid-cols-3">
       {["Не отработано", "Пришло в этом месяце", "Отработано в этом месяце"].map((label) => (
         <StatTileSkeleton key={label} label={label} />
       ))}
@@ -1050,8 +1051,7 @@ export function NpsPageSkeleton() {
   return (
     <ShellSkeleton title="NPS-опросы" actions={[{ label: "Добавить ответ" }]}>
       <div className="space-y-3">
-        <ToolbarSkeleton search={false}>
-          <TabsSkeleton labels={["Опросы", "Статистика"]} className="toolbar-full" />
+        <ToolbarSkeleton search={false} tabs={<TabsSkeleton labels={["Опросы", "Статистика"]} />}>
           {/* Фильтр «Клуб» — при нескольких клубах. */}
           <Skeleton className="h-10 w-56" />
         </ToolbarSkeleton>
@@ -1596,8 +1596,10 @@ export function PayrollPageSkeleton() {
     <ShellSkeleton title="Зарплаты">
       <div className="space-y-3">
         <StaffTabsSkeleton active="/payroll" />
-        <div className="table-toolbar flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2 sm:px-3">
-          <TabsSkeleton labels={["Классическая", "Прогрессивная"]} active={0} />
+        <ToolbarSkeleton
+          search={false}
+          tabs={<TabsSkeleton labels={["Классическая", "Прогрессивная"]} />}
+        >
           <PeriodStepperSkeleton />
           <TabsSkeleton
             labels={periods.map((p) => periodLabel(month, p))}
@@ -1612,7 +1614,7 @@ export function PayrollPageSkeleton() {
               Осталось: <Skeleton className="h-4 w-16" />
             </span>
           </div>
-        </div>
+        </ToolbarSkeleton>
         <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
           <Info className="size-3.5 shrink-0" />
           <Skeleton className="h-3 w-full max-w-lg" />
@@ -1954,12 +1956,7 @@ export function ScriptsFeedSkeleton({ rows = 3 }: { rows?: number }) {
 /** Плитки статистики скриптов («Копирования», «Звонки»). */
 export function ScriptsStatTilesSkeleton({ labels }: { labels: string[] }) {
   return (
-    <div
-      className={cn(
-        "grid gap-3",
-        labels.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 lg:grid-cols-4",
-      )}
-    >
+    <div className={cn("stat-grid", labels.length === 3 ? "sm:grid-cols-3" : "lg:grid-cols-4")}>
       {labels.map((label) => (
         <StatTileSkeleton key={label} label={label} />
       ))}
@@ -2038,10 +2035,10 @@ function PeriodFilterSkeleton() {
 }
 
 /** «Статистика» (копирования): фильтры, четыре плитки, таблица скриптов. */
-export function CopyStatsSkeleton() {
+export function CopyStatsSkeleton({ tabs }: { tabs?: ReactNode } = {}) {
   return (
     <div className="space-y-3">
-      <ToolbarSkeleton search={false}>
+      <ToolbarSkeleton search={false} tabs={tabs}>
         <PeriodFilterSkeleton />
         <Skeleton className="h-10 w-48" />
         <TabsSkeleton labels={["Все языки", "RU", "EN", "GE"]} className="toolbar-full" />
@@ -2071,10 +2068,10 @@ export function CopyStatsSkeleton() {
 const CALL_TILES = ["Звонков за период", "Дошли до конца сценария", "Шагов сценария в среднем"];
 
 /** «Звонки»: фильтр периода, «Сводка / Звонки» и сводка. */
-export function CallStatsSkeleton() {
+export function CallStatsSkeleton({ tabs }: { tabs?: ReactNode } = {}) {
   return (
     <div className="space-y-3">
-      <ToolbarSkeleton search={false}>
+      <ToolbarSkeleton search={false} tabs={tabs}>
         <PeriodFilterSkeleton />
         <TabsSkeleton labels={["Сводка", "Звонки"]} className="toolbar-full sm:ml-auto" />
       </ToolbarSkeleton>
@@ -2087,24 +2084,18 @@ export function CallStatsSkeleton() {
 /** Тело «Настроек скриптов» для вкладки `tab` (из адреса, ?tab=). */
 export function ScriptsSettingsBodySkeleton({ tab = "history" }: { tab?: string }) {
   const known = SCRIPTS_SETTINGS_TABS.some((t) => t.key === tab) ? tab : "history";
+  const tabs = (
+    <TabsSkeleton
+      labels={SCRIPTS_SETTINGS_TABS.map((t) => t.label)}
+      active={SCRIPTS_SETTINGS_TABS.findIndex((t) => t.key === known)}
+    />
+  );
+  if (known === "stats") return <CopyStatsSkeleton tabs={tabs} />;
+  if (known === "calls") return <CallStatsSkeleton tabs={tabs} />;
   return (
     <div className="space-y-3">
-      <ToolbarSkeleton search={false}>
-        <TabsSkeleton
-          labels={SCRIPTS_SETTINGS_TABS.map((t) => t.label)}
-          active={SCRIPTS_SETTINGS_TABS.findIndex((t) => t.key === known)}
-          className="toolbar-full max-w-full overflow-x-auto"
-        />
-      </ToolbarSkeleton>
-      {known === "stats" ? (
-        <CopyStatsSkeleton />
-      ) : known === "calls" ? (
-        <CallStatsSkeleton />
-      ) : known === "vars" ? (
-        <ScriptsSubstitutionSkeleton />
-      ) : (
-        <ScriptsFeedSkeleton />
-      )}
+      <ToolbarSkeleton search={false} tabs={tabs} />
+      {known === "vars" ? <ScriptsSubstitutionSkeleton /> : <ScriptsFeedSkeleton />}
     </div>
   );
 }
@@ -2224,10 +2215,12 @@ export function KbAnalyticsPageSkeleton() {
           <Skeleton className="h-4 w-40" />
           <Skeleton className="mt-1.5 h-7 w-44" />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Skeleton className="h-10 w-80 max-w-full rounded-full" />
-          <Skeleton className="h-10 w-64 rounded-full" />
-        </div>
+        <ToolbarSkeleton
+          search={false}
+          tabs={<Skeleton className="h-10 w-80 max-w-full rounded-full max-md:h-9" />}
+        >
+          <Skeleton className="h-10 w-64 rounded-full max-md:h-9" />
+        </ToolbarSkeleton>
         <DashboardStatsSkeleton
           labels={[
             "Прочитано",
@@ -2408,13 +2401,10 @@ export function AcademyBuilderPageSkeleton() {
     <ShellSkeleton title="Курс" network>
       <div className="mx-auto max-w-5xl space-y-4">
         <AcademyCourseHeadSkeleton />
-        <div className="inline-flex h-10 items-center gap-1 rounded-full bg-muted p-1">
-          {["Содержание", "Ученики", "Ошибки"].map((t) => (
-            <span key={t} className="px-3 text-sm text-muted-foreground">
-              {t}
-            </span>
-          ))}
-        </div>
+        <ToolbarSkeleton
+          search={false}
+          tabs={<TabsSkeleton labels={["Содержание", "Ученики", "Ошибки"]} />}
+        />
         <ul className="divide-y rounded-lg border bg-background">
           {Array.from({ length: 4 }, (_, i) => (
             <li key={i} className="flex items-center gap-3 p-3">
@@ -2454,13 +2444,7 @@ export function AcademyReportPageSkeleton() {
   return (
     <ShellSkeleton title="Отчёт по обучению" network>
       <div className="mx-auto max-w-6xl space-y-4">
-        <div className="inline-flex h-10 items-center gap-1 rounded-full bg-muted p-1">
-          {["Курсы", "Сотрудники"].map((t) => (
-            <span key={t} className="px-3 text-sm text-muted-foreground">
-              {t}
-            </span>
-          ))}
-        </div>
+        <ToolbarSkeleton search={false} tabs={<TabsSkeleton labels={["Курсы", "Сотрудники"]} />} />
         <TableCardSkeleton
           headers={[
             "Курс",
@@ -2800,12 +2784,12 @@ export function AnalyticsPartnersPageSkeleton() {
   );
 }
 
-/** «Настя» (routes/_authenticated/dashboard/manager.tsx): плитки, цели, задачи. */
+/** «Настя» и «Лиза» (components/manager/board.tsx): плитки, цели, задачи. */
 export function DashboardManagerSkeleton() {
   return (
     <div className="space-y-5" aria-hidden>
       <Skeleton className="h-14 rounded-lg" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stat-grid lg:grid-cols-4">
         {["Оклад", "Премия", "Итого сейчас", "До конца месяца"].map((label) => (
           <StatTile key={label} label={label} loading />
         ))}
@@ -2825,6 +2809,14 @@ export function DashboardManagerSkeleton() {
 export function DashboardManagerPageSkeleton() {
   return (
     <ShellSkeleton title={DASHBOARD_TITLES.manager}>
+      <DashboardManagerSkeleton />
+    </ShellSkeleton>
+  );
+}
+
+export function DashboardCoachPageSkeleton() {
+  return (
+    <ShellSkeleton title={DASHBOARD_TITLES.coach}>
       <DashboardManagerSkeleton />
     </ShellSkeleton>
   );
@@ -2904,7 +2896,7 @@ export function DashboardControlPageSkeleton() {
 
 export function CrmDealsPageSkeleton() {
   return (
-    <ShellSkeleton title="Сделки" network actions={[{ label: "Новая сделка", icon: true }]}>
+    <ShellSkeleton title="Сделки" network fill actions={[{ label: "Новая сделка", icon: true }]}>
       <div className="flex h-full min-h-0 flex-col gap-3">
         <ToolbarSkeleton search controls={["w-52", "w-44", "w-24"]} />
         <div className="flex gap-3 overflow-hidden">
@@ -2983,7 +2975,7 @@ export function CrmSettingsPageSkeleton() {
 
 export function CrmInboxPageSkeleton() {
   return (
-    <ShellSkeleton title="Диалоги" network>
+    <ShellSkeleton title="Диалоги" network fill>
       <div className="flex h-full min-h-0 overflow-hidden rounded-lg border bg-background">
         <div className="w-full space-y-2 p-3 md:w-80 md:shrink-0 md:border-r">
           <Skeleton className="h-10 w-full" />

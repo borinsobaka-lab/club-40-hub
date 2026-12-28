@@ -67,21 +67,25 @@ function ReportPage() {
   return (
     <AdminShell title="Отчёт по обучению">
       <div className="mx-auto max-w-6xl space-y-4">
-        <Tabs
-          value={tab}
-          onValueChange={(t) =>
-            void navigate({
-              to: "/academy/report",
-              search: t === "people" ? { tab: "people" } : {},
-              replace: true,
-            })
+        <TableToolbar
+          tabs={
+            <Tabs
+              value={tab}
+              onValueChange={(t) =>
+                void navigate({
+                  to: "/academy/report",
+                  search: t === "people" ? { tab: "people" } : {},
+                  replace: true,
+                })
+              }
+            >
+              <TabsList>
+                <TabsTrigger value="courses">Курсы</TabsTrigger>
+                <TabsTrigger value="people">Сотрудники</TabsTrigger>
+              </TabsList>
+            </Tabs>
           }
-        >
-          <TabsList>
-            <TabsTrigger value="courses">Курсы</TabsTrigger>
-            <TabsTrigger value="people">Сотрудники</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        />
         {tab === "people" ? <PeopleTab /> : <CoursesTab />}
       </div>
     </AdminShell>

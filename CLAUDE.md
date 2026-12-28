@@ -1671,6 +1671,19 @@ AUTH_SETUP.md.
   внесённое руками за прошлый месяц, когда у него нет такой же цели;
   актуальные `manager_guard_item`, `manager_month_copy` — здесь. Оклад, премии и планы — только
   в базе: репозиторий публичный. Тест — `db/manager-goals.test.ts`.
+  **«Лиза»** — раздел старшего тренера (решение владельца 2026-12-29;
+  /dashboard/coach): `db/migrations/2026-12-29_manager_coach_board.sql` — те же
+  таблицы, у строк раздел `board` (`manager` — «Настя», `coach` — «Лиза»; ключ
+  месяца — `board, month`). Права — сетевые `coach.edit` / `coach.admin`
+  (`manager_board_level(board)`, прежней `manager_level` нет), дашборд для него не
+  нужен. Чей раздел — `manager_boards.user_id` (пользователь портала; имя и
+  аватарка в меню, список — RPC `manager_people`). Обязательный минимум месяца —
+  `manager_months.min_visits` / `min_meetings`: не сделан — премия ноль
+  (`manager_minimum_met`). Посещения занятий с чек-листом — `coach_visits`,
+  встречи тренеров — `coach_meetings` (`coach_record_guard`: не в закрытый месяц
+  и не будущей датой). RPC `manager_month_copy` / `_close` / `_reopen` — с
+  `p_board`; актуальные определения всех `manager_*` — здесь. Отзывы о тренерах —
+  только в базе. Тест — тот же.
   Язык клиентов для «Экспорта» (решение владельца 2026-12-10, рассылки и
   прозвон под акцию): `db/migrations/2026-12-10_client_languages.sql` — RPC
   `client_languages(p_studio_ids)` (security definer, клубы сети вызывающего

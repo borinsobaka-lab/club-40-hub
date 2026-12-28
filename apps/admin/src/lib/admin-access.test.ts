@@ -8,6 +8,7 @@ import {
   type AdminAccess,
 } from "./admin-access";
 import { canOpenPath, firstAllowedUrl, railSectionKey } from "./nav-sections";
+import { boardStudioIds, firstNameOf } from "@/lib/manager/boards";
 
 const A = "studio-a";
 const B = "studio-b";
@@ -191,6 +192,41 @@ describe("«Настя» (цели руководителя)", () => {
     expect(
       canOpenPath({ ...staff, studios: {}, rights: ["manager.edit"] }, A, "/dashboard/manager"),
     ).toBe(false);
+  });
+});
+
+describe("«Лиза» (раздел старшего тренера)", () => {
+  const coach: AdminAccess = {
+    ...NETWORK,
+    rail: ["club"],
+    studios: { [A]: { owner: false, sections: ["schedule"] } },
+    rights: ["coach.edit"],
+  };
+  test("открыт без дашборда, остальной дашборд — закрыт", () => {
+    expect(canOpenPath(coach, A, "/dashboard/coach")).toBe(true);
+    for (const url of [
+      "/dashboard",
+      "/dashboard/control",
+      "/dashboard/manager",
+      "/dashboard/sales",
+    ])
+      expect(canOpenPath(coach, A, url)).toBe(false);
+    expect(boardStudioIds(coach, "coach")).toEqual([A]);
+  });
+  test("права «Насти» его не открывают, без клуба — закрыт", () => {
+    expect(canOpenPath({ ...coach, rights: ["manager.admin"] }, A, "/dashboard/coach")).toBe(false);
+    expect(canOpenPath({ ...coach, studios: {} }, A, "/dashboard/coach")).toBe(false);
+  });
+  test("единственный раздел — на него и ведёт вход", () => {
+    expect(firstAllowedUrl({ ...coach, studios: { [A]: { owner: false, sections: [] } } }, A)).toBe(
+      "/dashboard/coach",
+    );
+  });
+  test("имя в меню — из «Фамилия Имя»", () => {
+    expect(firstNameOf("Петрова Анна")).toBe("Анна");
+    expect(firstNameOf("Анна")).toBe("Анна");
+    expect(firstNameOf("anna@example.com")).toBe("anna@example.com");
+    expect(firstNameOf("  ")).toBeNull();
   });
 });
 

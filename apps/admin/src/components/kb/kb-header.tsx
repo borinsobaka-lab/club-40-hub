@@ -58,6 +58,9 @@ export function KbBaseTabs() {
       </div>
     );
 
+  // Баз нет — пустой полоски вкладок не рисуем.
+  if (bases.length === 0) return null;
+
   return (
     <Tabs
       value={picked ?? baseId ?? ""}

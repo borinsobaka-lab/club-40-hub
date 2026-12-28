@@ -240,7 +240,9 @@ export function ShowcasePage({ config }: { config: ShowcaseConfig }) {
                 <TableHead className="w-[140px]" tip={TIPS.banner} {...sort.head("banner")}>
                   Баннер
                 </TableHead>
-                <TableHead {...sort.head("title")}>Заголовок</TableHead>
+                <TableHead cardTitle {...sort.head("title")}>
+                  Заголовок
+                </TableHead>
                 <TableHead className="w-[180px]" tip={TIPS.studios}>
                   Клубы
                 </TableHead>

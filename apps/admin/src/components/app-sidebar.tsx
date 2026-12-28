@@ -19,7 +19,6 @@ import {
   MASSAGE_WORK_ITEMS,
   CLUB_GROUPS,
   DASHBOARD_ITEMS,
-  DASHBOARD_MANAGER_URL,
   MANAGE_GROUPS,
   MOBILE_APP_ITEMS,
   REQUESTS_URL,
@@ -44,6 +43,9 @@ import { sectionIcon } from "@/lib/scripts/icons";
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { useStaffProfile } from "@/hooks/use-staff-profile";
 import { useAudioOpenAgreements } from "@/lib/audio/data";
+import { StaffAvatar } from "@/components/employee-photo";
+import { boardOfUrl } from "@/lib/manager/boards";
+import { useBoardPeople } from "@/lib/manager/data";
 import { useMyDueTasksCount, useUnreadConversations } from "@/lib/crm/data";
 import { useActiveStudioId } from "@/hooks/use-active-studio";
 import { useClubRequestsBadge } from "@/hooks/use-client-requests";
@@ -272,6 +274,8 @@ export function AppSidebar() {
   const crmUnread = useUnreadConversations(crmCounts);
   // Аудиоаналитика: договорённости, которые ждут проверки.
   const audioOpen = useAudioOpenAgreements(railKey === "audio");
+  // Дашборд: чьи разделы «Настя» и «Лиза» — имя и аватарка в меню.
+  const boardPeople = useBoardPeople(railKey === "dashboard" || allSections);
   /** Меню раздела; undefined — у «Клуба», его пункты — `clubGroups` ниже. */
   const menuFor = (key: RailSectionKey): { title: string; groups: NavGroup[] } | undefined =>
     key === "kb"
@@ -303,17 +307,19 @@ export function AppSidebar() {
           }
         : key === "dashboard"
           ? {
-              // «Настя» — по праву manager.edit / manager.admin.
+              // «Настя» и «Лиза» — по своим правам; вместо иконки — аватарка
+              // сотрудника, чей это раздел (решение владельца 2026-12-29).
               title: "Дашборд",
               groups: [
                 {
                   key: "dashboard",
                   label: "Разделы",
-                  items: DASHBOARD_ITEMS.filter(
-                    (i) =>
-                      i.url !== DASHBOARD_MANAGER_URL ||
-                      (!!access && canOpenPath(access, studioId, i.url)),
-                  ),
+                  items: DASHBOARD_ITEMS.filter((i) =>
+                    access ? canOpenPath(access, studioId, i.url) : !boardOfUrl(i.url),
+                  ).map((i) => {
+                    const person = boardPeople[boardOfUrl(i.url) ?? ""];
+                    return person ? { ...i, title: person.title, person } : i;
+                  }),
                 },
               ],
             }
@@ -530,7 +536,19 @@ export function AppSidebar() {
                               : "text-white group-hover/nav:before:opacity-45",
                           )}
                         >
-                          <item.icon active={itemActive(item)} className="size-[18px]" />
+                          {item.person ? (
+                            // Аватарка чуть крупнее иконки, место в строке — то же.
+                            <StaffAvatar
+                              value={item.person.avatar}
+                              name={item.person.name}
+                              className={cn(
+                                "-m-[3px] size-6 text-[10px] ring-1 ring-white/25",
+                                itemActive(item) && "ring-2 ring-brand-on-dark",
+                              )}
+                            />
+                          ) : (
+                            <item.icon active={itemActive(item)} className="size-[18px]" />
+                          )}
                         </span>
                         <span className="min-w-0 flex-1 truncate">{item.title}</span>
                         {!!item.badge && (

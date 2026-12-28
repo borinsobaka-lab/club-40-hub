@@ -19,9 +19,16 @@ import { formatMoney, formatNumber } from "@/lib/format";
  * окончательный и от следующих продаж не меняется.
  */
 
+/**
+ * Чей раздел: «Настя» — руководитель клуба, «Лиза» — старший тренер (решение
+ * владельца 2026-12-29). Таблицы и страница одни, право у каждого своё.
+ */
+export type BoardKey = "manager" | "coach";
+
 export type MonthStatus = "draft" | "approved" | "closed";
 
 export type ManagerMonth = {
+  board: BoardKey;
   /** Первое число месяца, yyyy-MM-01. */
   month: string;
   status: MonthStatus;
@@ -33,6 +40,9 @@ export type ManagerMonth = {
   closed_at: string | null;
   closed_by_name: string | null;
   closed_bonus: number | null;
+  /** Обязательный минимум старшего тренера: без него премии нет (null — не задан). */
+  min_visits: number | null;
+  min_meetings: number | null;
 };
 
 export type GoalUnit = "num" | "pct" | "gel";
@@ -40,6 +50,7 @@ export type GoalDirection = "gte" | "lte";
 
 export type ManagerGoal = {
   id: string;
+  board: BoardKey;
   month: string;
   title: string;
   details: string | null;
@@ -70,6 +81,7 @@ export type TaskStatus = "todo" | "doing" | "done";
 
 export type ManagerTask = {
   id: string;
+  board: BoardKey;
   month: string;
   title: string;
   details: string | null;
@@ -108,7 +120,12 @@ export type MetricKey =
   | "cash"
   | "sold"
   | "sold_new"
-  | "personal";
+  | "personal"
+  | "regular"
+  | "cancelled";
+
+/** «Ходит регулярно» — от стольких посещений групповых за месяц. */
+export const REGULAR_VISITS = 4;
 
 export type MetricDef = {
   label: string;
@@ -191,6 +208,19 @@ export const METRICS: Record<MetricKey, MetricDef> = {
     unit: "num",
     direction: "gte",
     grows: true,
+  },
+  regular: {
+    label: "Клиенты ходят регулярно",
+    hint: `Из всех, кто был в этом месяце на групповых, — кто был ${REGULAR_VISITS} раза и чаще. С начала месяца доля растёт, итог — в последний день.`,
+    unit: "pct",
+    direction: "gte",
+    grows: true,
+  },
+  cancelled: {
+    label: "Отменённые занятия",
+    hint: "Групповые, которые клуб снял с расписания, — от всех, что должны были пройти с начала месяца.",
+    unit: "pct",
+    direction: "lte",
   },
 };
 
@@ -325,6 +355,13 @@ export function trialVisitors(entries: ClassEntry[]) {
   return people.size;
 }
 
+/** Проведённая персональная: началась, не отменена, клиент пришёл. */
+export const isPersonalHeld = (e: ClassEntry, now: number) =>
+  e.kind === "personal" &&
+  !e.cancelled &&
+  e.startsAt <= now &&
+  e.bookings.some((b) => b.status === "attended");
+
 /**
  * Факт показателя с начала месяца по `today` (у прошедшего — за весь месяц).
  * До начала месяца фактов нет.
@@ -369,16 +406,24 @@ export function metricFact(
       return { value: soldMemberships(input.sales, range).total };
     case "sold_new":
       return { value: soldMemberships(input.sales, range).new };
-    case "personal":
-      return {
-        value: entries.filter(
-          (e) =>
-            e.kind === "personal" &&
-            !e.cancelled &&
-            e.startsAt <= now &&
-            e.bookings.some((b) => b.status === "attended"),
-        ).length,
-      };
+    case "personal": {
+      const held = entries.filter((e) => isPersonalHeld(e, now));
+      const trainers = new Set(held.flatMap((e) => e.trainers.map((t) => t.id))).size;
+      return { value: held.length, detail: held.length ? `Тренеров: ${trainers}` : undefined };
+    }
+    case "regular": {
+      const visits = [
+        ...tallyAll(
+          entries.filter((e) => e.kind === "group"),
+          now,
+        ).clients.values(),
+      ];
+      return share(visits.filter((n) => n >= REGULAR_VISITS).length, visits.length);
+    }
+    case "cancelled": {
+      const planned = entries.filter((e) => e.kind === "group" && e.startsAt <= now);
+      return share(planned.filter((e) => e.cancelled).length, planned.length);
+    }
   }
 }
 
@@ -640,6 +685,8 @@ const FIELD_LABEL: Record<string, string> = {
   trial: "пробный месяц",
   note: "пометка",
   closed_bonus: "премия месяца",
+  min_visits: "минимум посещений",
+  min_meetings: "минимум встреч",
 };
 
 /** Длинные тексты: в журнале — что меняли, без самих текстов. */

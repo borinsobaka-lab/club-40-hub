@@ -55,6 +55,7 @@ function goal(p: Partial<ManagerGoal> = {}): ManagerGoal {
   seq++;
   return {
     id: `g${seq}`,
+    board: "manager",
     month: "2027-01-01",
     title: "Цель",
     details: null,

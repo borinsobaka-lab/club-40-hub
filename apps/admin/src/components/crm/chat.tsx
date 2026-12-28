@@ -133,7 +133,7 @@ function Bubble({ message: m, channelKind }: { message: CrmMessage; channelKind:
         {m.body && <p className="break-words whitespace-pre-wrap">{m.body}</p>}
         <div
           className={cn(
-            "mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground",
+            "mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground",
             out && "justify-end",
           )}
         >
@@ -142,7 +142,7 @@ function Bubble({ message: m, channelKind }: { message: CrmMessage; channelKind:
           {delivery && <DeliveryMark view={delivery} />}
         </div>
         {delivery?.reason && (
-          <p className="mt-0.5 text-right text-[11px] text-destructive">
+          <p className="mt-0.5 text-right text-xs text-destructive">
             Не доставлено: {delivery.reason.title}
           </p>
         )}
@@ -227,7 +227,7 @@ function DeliveryMark({ view }: { view: DeliveryView }) {
             <p className="mt-1 font-medium text-foreground">{r.title}</p>
             {r.detail && <p className="mt-1 text-muted-foreground">{r.detail}</p>}
             {r.raw && (
-              <p className="mt-2 break-words border-t pt-2 font-mono text-[11px] text-muted-foreground">
+              <p className="mt-2 break-words border-t pt-2 font-mono text-xs text-muted-foreground">
                 Ответ канала: {r.raw}
               </p>
             )}
@@ -361,7 +361,7 @@ function Composer({
                 <FileText />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="max-h-72 w-80 overflow-y-auto p-1">
+            <PopoverContent mobileSheet align="start" className="max-h-72 w-80 overflow-y-auto p-1">
               {templates.map((t) => (
                 <ListItemButton
                   key={t.id}

@@ -71,6 +71,7 @@ export const DASHBOARD_TITLES = {
   marketing: "Маркетинг",
   control: "Руководителю",
   manager: "Настя",
+  coach: "Лиза",
 } as const;
 
 /** Подписи и подсказки плашки фильтров дашборда. */
