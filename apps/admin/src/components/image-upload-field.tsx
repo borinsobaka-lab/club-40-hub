@@ -3,6 +3,7 @@ import { ImageIcon, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { shrinkImage } from "@/lib/image-shrink";
 import { uploadToStorage, useStorageUrl, type StorageBucket } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,9 @@ export function StorageImage({
   return <img src={src} alt={alt} className={cn("rounded-md", className, imgClassName)} />;
 }
 
+/** Телефону клиента и карточке админки хватает 1600 px. */
+const shrinkPhoto = (file: File) => shrinkImage(file, { maxSide: 1600, jpegFallback: true });
+
 /**
  * Поле «картинка» в форме: превью + Загрузить/Заменить + Удалить.
  * value — путь в бакете (или старый полный URL), onChange получает новый путь
@@ -52,7 +56,7 @@ export function ImageUploadField({
   uploadLabel = "Загрузить",
   replaceLabel = "Заменить",
   disabled,
-  prepare,
+  prepare = shrinkPhoto,
 }: {
   bucket: StorageBucket;
   /** Папка внутри бакета, обычно `${studioId}` или `${studioId}/cover`. */
@@ -65,7 +69,11 @@ export function ImageUploadField({
   uploadLabel?: string;
   replaceLabel?: string;
   disabled?: boolean;
-  /** Обработать файл перед загрузкой (например, squareImage для аватарок). */
+  /**
+   * Обработать файл перед загрузкой (например, squareImage для аватарок). По
+   * умолчанию тяжёлое фото сжимается (lib/image-shrink.ts): снимок с телефона
+   * иначе грузился бы целиком и у нас в списках, и у клиентов в приложении.
+   */
   prepare?: (file: File) => Promise<File>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -74,7 +82,7 @@ export function ImageUploadField({
   const upload = async (file: File) => {
     setUploading(true);
     try {
-      onChange(await uploadToStorage(bucket, folder, prepare ? await prepare(file) : file));
+      onChange(await uploadToStorage(bucket, folder, await prepare(file)));
     } catch (err) {
       toast.error("Ошибка загрузки: " + (err as Error).message);
     } finally {

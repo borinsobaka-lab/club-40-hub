@@ -31,6 +31,7 @@ const CONTENT: Record<HelpSectionKey, ComponentType<ViewProps>> = {
   massage: withTopics(() => import("@/components/help/content/massage")),
   audio: withTopics(() => import("@/components/help/content/audio")),
   app: withTopics(() => import("@/components/help/content/app")),
+  kb: withTopics(() => import("@/components/help/content/kb")),
   manage: withTopics(() => import("@/components/help/content/manage")),
 };
 

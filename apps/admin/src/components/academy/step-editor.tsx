@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useRef, useState, type RefObject } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { KbContent } from "@/components/kb/kb-content";
 import { PublishedNote } from "@/components/academy/parts";
 import { AcadQuestionForm } from "@/components/academy/question-form";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -46,10 +47,6 @@ import {
 import type { AcadCourse, AcadQuestion, AcadStep } from "@/lib/academy/types";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-const KbDocument = lazy(() =>
-  import("@/components/kb/kb-document").then((m) => ({ default: m.KbDocument })),
-);
 
 /** Пауза в наборе, после которой урок сохраняется. */
 const AUTOSAVE_MS = 1500;
@@ -266,16 +263,14 @@ function LessonEditor({
             <Loader2 className="size-4 animate-spin" /> Открываем урок…
           </div>
         ) : (
-          <Suspense fallback={null}>
-            <KbDocument
-              nodeId={step.id}
-              filesFolder={acadCourseFolder(courseId)}
-              initial={content}
-              editable={canEdit}
-              onReady={setBaseline}
-              onChange={canEdit ? schedule : undefined}
-            />
-          </Suspense>
+          <KbContent
+            nodeId={step.id}
+            filesFolder={acadCourseFolder(courseId)}
+            initial={content}
+            editable={canEdit}
+            onReady={setBaseline}
+            onChange={canEdit ? schedule : undefined}
+          />
         )}
       </div>
     </div>

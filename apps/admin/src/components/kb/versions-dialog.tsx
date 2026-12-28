@@ -1,6 +1,7 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { History, Loader2, Undo2 } from "lucide-react";
 
+import { KbContent } from "@/components/kb/kb-content";
 import { Button } from "@/components/ui/button";
 import {
   DialogBody,
@@ -18,10 +19,6 @@ import { documentLines } from "@/lib/kb/document";
 import { formatDateTime } from "@/lib/format";
 import type { KbTreeNode } from "@/lib/kb/types";
 import { cn } from "@/lib/utils";
-
-const KbDocument = lazy(() =>
-  import("@/components/kb/kb-document").then((m) => ({ default: m.KbDocument })),
-);
 
 /** Сколько неизменных строк оставлять вокруг правки. */
 const CONTEXT = 2;
@@ -129,15 +126,13 @@ export function KbVersionsForm({
                 </div>
               ) : view === "page" ? (
                 <div className="-mx-3 rounded-lg border py-3 sm:-mx-0">
-                  <Suspense fallback={null}>
-                    <KbDocument
-                      key={selected.id}
-                      baseId={baseId}
-                      nodeId={node.id}
-                      initial={content}
-                      editable={false}
-                    />
-                  </Suspense>
+                  <KbContent
+                    key={selected.id}
+                    baseId={baseId}
+                    nodeId={node.id}
+                    initial={content}
+                    editable={false}
+                  />
                 </div>
               ) : (
                 <DiffView lines={lines ?? []} first={!previous} />

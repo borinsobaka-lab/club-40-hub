@@ -62,16 +62,70 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** Подписанная ссылка на файл `path` бакета `bucket` (из кэша, если жива). */
-export async function cachedSignedUrl(bucket: string, path: string): Promise<string> {
-  const cache = load();
+/** Запомненная ссылка, если ещё жива; без запроса. */
+export function knownSignedUrl(bucket: string, path: string): string | null {
+  const hit = load().get(`${bucket}/${path}`);
+  return hit && hit.expires - Date.now() > MIN_LEFT_MS ? hit.url : null;
+}
+
+/** Больше стольких путей в один запрос не кладём. */
+const BATCH = 100;
+type Waiting = { path: string; resolve: (url: string) => void; reject: (e: Error) => void };
+/** Собранное за один тик по бакетам — уйдёт одним запросом. */
+const waiting = new Map<string, Waiting[]>();
+/** Запросы в пути: второй запрос того же файла ждёт первый. */
+const inflight = new Map<string, Promise<string>>();
+
+async function signBatch(bucket: string, batch: Waiting[]) {
+  try {
+    const { data, error } = await supabase.storage.from(bucket).createSignedUrls(
+      batch.map((w) => w.path),
+      TTL_S,
+    );
+    if (error || !data) throw new Error(error?.message ?? "Файл недоступен");
+    const byPath = new Map(data.map((row) => [row.path, row]));
+    const cache = load();
+    for (const w of batch) {
+      const row = byPath.get(w.path);
+      if (!row || row.error || !row.signedUrl) {
+        w.reject(new Error(row?.error ?? "Файл недоступен"));
+        continue;
+      }
+      const key = `${bucket}/${w.path}`;
+      cache.delete(key);
+      cache.set(key, { url: row.signedUrl, expires: Date.now() + TTL_S * 1000 });
+      w.resolve(row.signedUrl);
+    }
+    save();
+  } catch (e) {
+    const err = e instanceof Error ? e : new Error("Файл недоступен");
+    for (const w of batch) w.reject(err);
+  }
+}
+
+/**
+ * Подписанная ссылка на файл `path` бакета `bucket` (запомненная, если жива).
+ * Статья с 30 картинками просила 30 ссылок 30 запросами: запрошенные почти
+ * одновременно собираются в один.
+ */
+export function cachedSignedUrl(bucket: string, path: string): Promise<string> {
+  const known = knownSignedUrl(bucket, path);
+  if (known) return Promise.resolve(known);
   const key = `${bucket}/${path}`;
-  const hit = cache.get(key);
-  if (hit && hit.expires - Date.now() > MIN_LEFT_MS) return hit.url;
-  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, TTL_S);
-  if (error || !data) throw new Error(error?.message ?? "Файл недоступен");
-  cache.delete(key);
-  cache.set(key, { url: data.signedUrl, expires: Date.now() + TTL_S * 1000 });
-  save();
-  return data.signedUrl;
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const promise = new Promise<string>((resolve, reject) => {
+    const list = waiting.get(bucket);
+    if (list) return void list.push({ path, resolve, reject });
+    waiting.set(bucket, [{ path, resolve, reject }]);
+    setTimeout(() => {
+      const items = waiting.get(bucket) ?? [];
+      waiting.delete(bucket);
+      for (let i = 0; i < items.length; i += BATCH) {
+        void signBatch(bucket, items.slice(i, i + BATCH));
+      }
+    }, 10);
+  }).finally(() => inflight.delete(key));
+  inflight.set(key, promise);
+  return promise;
 }

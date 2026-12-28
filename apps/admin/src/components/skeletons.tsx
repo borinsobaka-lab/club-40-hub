@@ -161,9 +161,12 @@ export function ShellSkeleton({
             )}
           >
             <Skeleton className="size-10 shrink-0 rounded-full" />
-            <span className="inline-flex size-10 shrink-0 items-center justify-center">
-              <RefreshCw className="h-5 w-5" />
-            </span>
+            <div className="flex items-center gap-2">
+              <HelpButton compact />
+              <span className="inline-flex size-10 shrink-0 items-center justify-center">
+                <RefreshCw className="h-5 w-5" />
+              </span>
+            </div>
           </div>
         </header>
       ) : (

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -29,6 +29,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { KbContent } from "@/components/kb/kb-content";
+import { preloadKbEditor, preloadKbEditorWhenIdle } from "@/lib/kb/editor-chunk";
 import { playSound } from "@/lib/sounds";
 import { AdminShell } from "@/components/admin-shell";
 import { StaffAvatar } from "@/components/employee-photo";
@@ -105,9 +107,6 @@ import type { KbArticleLink } from "@/components/kb/kb-document";
 
 // Редактор (BlockNote, ProseMirror) — отдельным чанком: остальным разделам
 // админки он не нужен, а читателю грузится вместе со статьёй.
-const KbDocument = lazy(() =>
-  import("@/components/kb/kb-document").then((m) => ({ default: m.KbDocument })),
-);
 
 /**
  * Страница базы знаний: главная базы (nodeId — null), папка или статья.
@@ -1042,6 +1041,9 @@ function ArticleView({
     setSession((n) => n + 1);
     setEditing(true);
   };
+  // Редактор — отдельный кусок: при чтении он не грузится; тому, кто может
+  // править, — заранее, в простое, чтобы «Редактировать» открывалось сразу.
+  useEffect(() => (canEdit ? preloadKbEditorWhenIdle() : undefined), [canEdit]);
   const [headings, setHeadings] = useState<KbHeading[]>([]);
   const [dialog, setDialog] = useState<
     | "rename"
@@ -1395,33 +1397,30 @@ function ArticleView({
                       : "Статья пока пустая."}
                   </p>
                 ) : (
-                  <Suspense
-                    fallback={
+                  <KbContent
+                    key={
+                      editing
+                        ? `edit:${session}`
+                        : showDraft
+                          ? `draft:${draft?.updated_at}`
+                          : `pub:${full?.published_at ?? ""}`
+                    }
+                    baseId={baseId}
+                    nodeId={node.id}
+                    initial={doc}
+                    editable={editing}
+                    onChange={editing ? autosave.schedule : undefined}
+                    onReady={editing ? autosave.setBaseline : undefined}
+                    onHeadings={setHeadings}
+                    onPickArticle={pickArticle}
+                    onPickHeading={pickHeading}
+                    checks={editing ? undefined : checks}
+                    loading={
                       <div className="flex items-center gap-2 px-3 text-sm text-muted-foreground sm:px-[54px]">
                         <Loader2 className="size-4 animate-spin" /> Открываем статью…
                       </div>
                     }
-                  >
-                    <KbDocument
-                      key={
-                        editing
-                          ? `edit:${session}`
-                          : showDraft
-                            ? `draft:${draft?.updated_at}`
-                            : `pub:${full?.published_at ?? ""}`
-                      }
-                      baseId={baseId}
-                      nodeId={node.id}
-                      initial={doc}
-                      editable={editing}
-                      onChange={editing ? autosave.schedule : undefined}
-                      onReady={editing ? autosave.setBaseline : undefined}
-                      onHeadings={setHeadings}
-                      onPickArticle={pickArticle}
-                      onPickHeading={pickHeading}
-                      checks={editing ? undefined : checks}
-                    />
-                  </Suspense>
+                  />
                 )}
               </div>
               {!editing && (
@@ -1612,7 +1611,7 @@ function EditorShell({
       title={title}
       actions={
         !editing && onStartEdit ? (
-          <Button onClick={onStartEdit}>
+          <Button onClick={onStartEdit} onPointerEnter={preloadKbEditor} onFocus={preloadKbEditor}>
             <Pencil />
             Редактировать
           </Button>
