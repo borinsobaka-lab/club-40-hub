@@ -192,7 +192,10 @@ export function MonthDialog({
             onChange={setPayee}
             options={[
               { value: NONE, label: "Не выбран" },
-              ...people.map((p) => ({ value: p.id, label: p.full_name })),
+              // Неактивного выбрать нельзя, но уже указанный остаётся подписан.
+              ...people
+                .filter((p) => !p.deactivated_at || p.id === row?.payee_id)
+                .map((p) => ({ value: p.id, label: p.full_name })),
             ]}
           />
         </FormField>

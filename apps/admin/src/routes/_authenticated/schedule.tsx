@@ -41,6 +41,7 @@ import {
   type Coverage,
 } from "@/lib/booking-coverage";
 import {
+  formerTrainerIds,
   pickTrainer,
   regularTrainerIds,
   removeTrainer,
@@ -135,6 +136,8 @@ function workoutCapacityIn(w: Workout | undefined, studioId: string | null) {
 type Trainer = {
   id: string;
   full_name: string;
+  /** Приходит только у тренеров занятия (в списках для выбора неактивных нет). */
+  deactivated_at?: string | null;
   /** trainer | admin | masseur — справочник «Сотрудники». */
   role?: string;
   /** Фото из справочника — аватарка в выпадающих списках. */
@@ -236,7 +239,7 @@ type EntryDraft = {
 };
 
 const ENTRY_SELECT =
-  "*, workout:workouts(name, capacity, color, translations), schedule_entry_trainers(trainer_id, trainer:trainers(id, full_name, translations), substitution:schedule_entry_substitutions(replaced_trainer_id, replaced:trainers(full_name))), participants:schedule_bookings(status, client_id, client:clients(id, first_name, last_name, full_name, client_memberships(created_at, membership:memberships(kind))))";
+  "*, workout:workouts(name, capacity, color, translations), schedule_entry_trainers(trainer_id, trainer:trainers(id, full_name, translations, deactivated_at), substitution:schedule_entry_substitutions(replaced_trainer_id, replaced:trainers(full_name, deactivated_at))), participants:schedule_bookings(status, client_id, client:clients(id, first_name, last_name, full_name, client_memberships(created_at, membership:memberships(kind))))";
 // Колонки справочников входят в ключ запроса: разделы «Тренировки» и «Сотрудники»
 // грузят те же таблицы целиком, и общий ключ подсовывал бы им наш урезанный кэш.
 const WORKOUT_COLS =
@@ -396,6 +399,12 @@ function copyDraft(e: Entry, start: Date): EntryDraft {
   };
 }
 
+/** Копия без неактивных (бывших) сотрудников: на новое занятие их не ставим. */
+function withoutFormer(draft: EntryDraft, source: Entry): EntryDraft {
+  const former = formerTrainerIds(source.schedule_entry_trainers);
+  return { ...draft, trainerIds: draft.trainerIds.filter((id) => !former.has(id)) };
+}
+
 /** Привязывает тренеров к занятиям; возвращает текст ошибки или null. */
 async function linkTrainers(links: { entry_id: string; trainer_id: string }[]) {
   if (links.length === 0) return null;
@@ -503,6 +512,7 @@ function SchedulePage() {
           .from("trainers")
           .select(STAFF_COLS)
           .eq("trainer_studios.studio_id", studioId!)
+          .is("deactivated_at", null)
           .order("full_name"),
       ),
     enabled: !!studioId,
@@ -707,7 +717,7 @@ function SchedulePage() {
     if (!studioId || pasting) return;
     setPasting(true);
     try {
-      const res = await insertEntries(studioId, [copyDraft(source, start)]);
+      const res = await insertEntries(studioId, [withoutFormer(copyDraft(source, start), source)]);
       if (!res.ok) {
         toast.error("Ошибка копирования: " + res.error);
         return;
@@ -736,7 +746,7 @@ function SchedulePage() {
     if (
       !(await confirm({
         title: "Дублировать неделю?",
-        description: `Все занятия с недели ${weekLabel} (${entries.length}) будут скопированы на следующую неделю (${fmtDate(nextWeekStart)} — ${fmtDate(addDays(nextWeekStart, 6))}) в те же дни и время, с теми же тренерами. Записи клиентов не копируются. Уже существующие на следующей неделе занятия (то же занятие и время) пропускаются.`,
+        description: `Все занятия с недели ${weekLabel} (${entries.length}) будут скопированы на следующую неделю (${fmtDate(nextWeekStart)} — ${fmtDate(addDays(nextWeekStart, 6))}) в те же дни и время, с теми же тренерами (кроме неактивных). Записи клиентов не копируются. Уже существующие на следующей неделе занятия (то же занятие и время) пропускаются.`,
         confirmLabel: "Дублировать",
         destructive: false,
       }))
@@ -766,8 +776,16 @@ function SchedulePage() {
         ).map((e) => entryKey({ ...e, trainerIds: regularTrainerIdsOf(e) })),
       );
       const drafts = entries
-        .map((e) => copyDraft(e, new Date(new Date(e.starts_at).getTime() + WEEK_MS)))
-        .filter((d) => !existingKeys.has(entryKey(d)));
+        .map((e) => {
+          const raw = copyDraft(e, new Date(new Date(e.starts_at).getTime() + WEEK_MS));
+          return { raw, draft: withoutFormer(raw, e) };
+        })
+        // Уже скопированное узнаём и с бывшим тренером, и без него.
+        .filter(
+          ({ raw, draft }) =>
+            !existingKeys.has(entryKey(raw)) && !existingKeys.has(entryKey(draft)),
+        )
+        .map(({ draft }) => draft);
       if (drafts.length === 0) {
         toast.info("Все занятия уже скопированы на следующую неделю");
         return;

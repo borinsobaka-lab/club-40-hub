@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  formerTrainerIds,
   pickTrainer,
   regularTrainerIds,
   removeTrainer,
@@ -46,6 +47,24 @@ describe("замены из ответа базы", () => {
         { trainer_id: "olga", substitution: { replaced_trainer_id: "anna", replaced: null } },
       ]),
     ).toEqual(["anna"]);
+  });
+
+  test("неактивные — и сам тренер занятия, и тот, кого он заменил", () => {
+    const gone = "2026-12-28T10:00:00Z";
+    const former = formerTrainerIds([
+      { trainer_id: "vera", trainer: { deactivated_at: gone } },
+      { trainer_id: "ira", trainer: { deactivated_at: null } },
+      {
+        trainer_id: "olga",
+        trainer: { deactivated_at: null },
+        substitution: {
+          replaced_trainer_id: "anna",
+          replaced: { full_name: "Анна", deactivated_at: gone },
+        },
+      },
+    ]);
+    expect([...former]).toEqual(["vera", "anna"]);
+    expect(formerTrainerIds(undefined).size).toBe(0);
   });
 });
 

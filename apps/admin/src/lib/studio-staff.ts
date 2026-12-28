@@ -63,7 +63,7 @@ export async function saveSaleTrainer(
 /** Те же колонки и ключ, что у «Расписания» и поля «Тренер», — общий кэш. */
 export const STUDIO_STAFF_COLS = "id, full_name, role, photo_url, trainer_studios!inner(studio_id)";
 
-/** Сотрудники студии из справочника (тренеры и администраторы). */
+/** Работающие сотрудники студии из справочника — для выбора (без неактивных). */
 export function useStudioStaff(studioId: string | null) {
   return useQuery({
     queryKey: ["trainers", studioId, STUDIO_STAFF_COLS],
@@ -73,6 +73,7 @@ export function useStudioStaff(studioId: string | null) {
           .from("trainers")
           .select(STUDIO_STAFF_COLS)
           .eq("trainer_studios.studio_id", studioId!)
+          .is("deactivated_at", null)
           .order("full_name"),
       ),
     enabled: !!studioId,

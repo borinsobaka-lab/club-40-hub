@@ -89,6 +89,7 @@ import {
   salesRateOf,
   usePayRates,
   usePayrollAdjustments,
+  isActiveEmployee,
   usePayrollScope,
   type Employee,
   type TrainerRole,
@@ -206,9 +207,8 @@ function PayrollPage() {
   const { data: rates = [], isLoading: ratesLoading } = usePayRates();
   const ratesById = new Map(rates.map((r) => [r.trainer_id, r]));
   const formatOf = (e: Employee) => payFormatOf(e, ratesById.get(e.id));
-  // На вкладке — только сотрудники этого формата оплаты.
-  const employees = scopeEmployees.filter((e) => formatOf(e) === format);
-  const countOf = (f: PayFormat) => scopeEmployees.filter((e) => formatOf(e) === f).length;
+  const countOf = (f: PayFormat) =>
+    scopeEmployees.filter((e) => isActiveEmployee(e) && formatOf(e) === f).length;
   const { from, to } = payrollBounds(month, format, moves);
 
   /** Другая вкладка — свои периоды: открываем её ближайшую выплату. */
@@ -257,6 +257,18 @@ function PayrollPage() {
     payouts.find(
       (p) => p.trainer_id === id && p.period_start === half.from && p.period_end === half.to,
     ) ?? null;
+
+  // На вкладке — только сотрудники этого формата оплаты. Неактивный (бывший) —
+  // только за период, где он работал, есть корректировка или отметка о выплате:
+  // прошлые итоги не меняются и последний расчёт не теряется.
+  const employees = scopeEmployees.filter(
+    (e) =>
+      formatOf(e) === format &&
+      (isActiveEmployee(e) ||
+        summaryOf(e.id).base > 0 ||
+        summaryOf(e.id).adjustments !== 0 ||
+        halves.some((h) => payoutOf(e.id, h))),
+  );
 
   const statusOf = (id: string): RowStatus => {
     const paid = halves.filter((h) => payoutOf(id, h)).length;
@@ -771,6 +783,11 @@ function EmployeeCell({ employee, onOpen }: { employee: Employee; onOpen: () => 
         >
           {employee.full_name}
         </button>
+        {!isActiveEmployee(employee) && (
+          <StatusChip size="sm" className="ml-1.5">
+            Неактивен
+          </StatusChip>
+        )}
         <BankLine employee={employee} />
       </div>
     </div>

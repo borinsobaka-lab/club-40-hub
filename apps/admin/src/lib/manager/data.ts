@@ -201,8 +201,8 @@ export function useGoalFacts(
 export const managerPeopleQuery = queryOptions({
   queryKey: ["trainers", "manager-people"],
   queryFn: () =>
-    unwrap<{ id: string; full_name: string }[]>(
-      supabase.from("trainers").select("id, full_name").order("full_name"),
+    unwrap<{ id: string; full_name: string; deactivated_at: string | null }[]>(
+      supabase.from("trainers").select("id, full_name, deactivated_at").order("full_name"),
     ),
   meta: { errorMessage: "Не удалось загрузить сотрудников" },
 });

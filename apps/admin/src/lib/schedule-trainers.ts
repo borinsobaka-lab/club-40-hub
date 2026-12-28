@@ -9,11 +9,12 @@
 /** Замена у тренера занятия, как её отдаёт select (связь 1:1 — объект или массив). */
 export type SubstitutionRow = {
   replaced_trainer_id: string;
-  replaced: { full_name: string } | null;
+  replaced: { full_name: string; deactivated_at?: string | null } | null;
 };
 
 export type EntryTrainerLink = {
   trainer_id: string;
+  trainer?: { deactivated_at?: string | null } | null;
   substitution?: SubstitutionRow | SubstitutionRow[] | null;
 };
 
@@ -40,6 +41,17 @@ export function substitutionsOf(links: EntryTrainerLink[] | null | undefined): S
 export function regularTrainerIds(links: EntryTrainerLink[] | null | undefined): string[] {
   const subs = substitutionsOf(links);
   return Array.from(new Set((links ?? []).map((x) => subs[x.trainer_id]?.id ?? x.trainer_id)));
+}
+
+/** Кто из тренеров занятия (и заменённых) уже неактивен — в копию занятия не идёт. */
+export function formerTrainerIds(links: EntryTrainerLink[] | null | undefined): Set<string> {
+  const former = new Set<string>();
+  for (const x of links ?? []) {
+    if (x.trainer?.deactivated_at) former.add(x.trainer_id);
+    const sub = Array.isArray(x.substitution) ? x.substitution[0] : x.substitution;
+    if (sub?.replaced?.deactivated_at) former.add(sub.replaced_trainer_id);
+  }
+  return former;
 }
 
 export type PickMode = "replace" | "edit" | "add";
