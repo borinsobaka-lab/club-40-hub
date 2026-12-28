@@ -7,6 +7,7 @@
  */
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
+import { playSound } from "@/lib/sounds";
 import { supabase } from "@/integrations/supabase/client";
 import { unwrap } from "@/lib/query";
 import type {
@@ -185,6 +186,20 @@ export function acadCourseViewQuery(courseId: string) {
     queryFn: () => rpc<AcadCourseView>("acad_course_view", { p_course: courseId }),
     meta: { errorMessage: "Не удалось открыть курс" },
   });
+}
+
+/**
+ * Звук «курс пройден»: после урока или теста свежий вид курса — пройден, а до
+ * действия не был. Вызывать до сброса кэша Академии (он хранит «до»).
+ */
+export async function soundIfCourseCompleted(qc: QueryClient, courseId: string) {
+  const { queryKey } = acadCourseViewQuery(courseId);
+  const before = qc.getQueryData<AcadCourseView>(queryKey);
+  if (!before?.learner || before.completed_at) return;
+  const fresh = await qc
+    .fetchQuery({ ...acadCourseViewQuery(courseId), staleTime: 0 })
+    .catch(() => null);
+  if (fresh?.completed_at) void playSound("success");
 }
 
 export function acadLessonQuery(stepId: string) {

@@ -7,6 +7,7 @@ import { ru } from "date-fns/locale";
 import { toast } from "sonner";
 import QRCode from "qrcode";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { useActiveStudioId } from "@/hooks/use-active-studio";
 import { useActiveStudio, type Studio } from "@/hooks/use-studios";
@@ -167,10 +168,10 @@ function FeedbackPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
-  const [studioFilter, setStudioFilter] = useState("all");
-  const [topicFilter, setTopicFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [moodFilter, setMoodFilter] = useState("all");
+  const [studioFilter, setStudioFilter] = useRememberedState("feedback", "studioFilter", "all");
+  const [topicFilter, setTopicFilter] = useRememberedState("feedback", "topicFilter", "all");
+  const [statusFilter, setStatusFilter] = useRememberedState("feedback", "statusFilter", "all");
+  const [moodFilter, setMoodFilter] = useRememberedState("feedback", "moodFilter", "all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [linksOpen, setLinksOpen] = useState(false);
   // Вкладки: обращения и комментарии клиентов о тренерах — на модерацию

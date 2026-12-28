@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarIcon, Check, ChevronDown, Copy, Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { ClientNameLink } from "@/components/client-name-link";
 import { StaffTabs } from "@/components/staff-tabs";
@@ -199,8 +200,16 @@ function PayrollPage() {
   const setMonth = (next: MonthKey) => setPicked({ month: next, period });
   const [movingPayout, setMovingPayout] = useState<PayoutKey | null>(null);
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<typeof ALL | TrainerRole>(ALL);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>(ALL);
+  const [roleFilter, setRoleFilter] = useRememberedState<typeof ALL | TrainerRole>(
+    "payroll",
+    "roleFilter",
+    ALL,
+  );
+  const [statusFilter, setStatusFilter] = useRememberedState<StatusFilter>(
+    "payroll",
+    "statusFilter",
+    ALL,
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const { studios, employees: scopeEmployees, loading: scopeLoading } = usePayrollScope();

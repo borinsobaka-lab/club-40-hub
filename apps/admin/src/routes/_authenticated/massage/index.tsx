@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Plus } from "lucide-react";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { DataPagination, usePagination } from "@/components/data-pagination";
 import { BookingDialog, type BookingTarget } from "@/components/massage/booking-dialog";
@@ -109,8 +110,8 @@ function Bookings({ onOpen }: { onOpen: (id: string) => void }) {
   const own = useMassageOwn();
   const [tab, setTab] = useState<Tab>("next");
   const [search, setSearch] = useState("");
-  const [master, setMaster] = useState(ALL);
-  const [pay, setPay] = useState(ALL);
+  const [master, setMaster] = useRememberedState("massage", "master", ALL);
+  const [pay, setPay] = useRememberedState("massage", "pay", ALL);
   const now = tbilisiNow();
   const { date: today, minutes } = now;
 

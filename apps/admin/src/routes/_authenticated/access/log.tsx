@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { AccessLogList, LOG_ACTION_LABEL } from "@/components/access/log-list";
 import { AccessLogPageSkeleton } from "@/components/page-skeletons";
@@ -54,7 +55,7 @@ const GROUPS: Record<string, { label: string; actions: string[] }> = {
  */
 function AccessLogPage() {
   const [q, setQ] = useState("");
-  const [group, setGroup] = useState(ALL);
+  const [group, setGroup] = useRememberedState("access-log", "group", ALL);
   const term = q.trim().toLowerCase();
   return (
     <AdminShell title="Журнал доступа">

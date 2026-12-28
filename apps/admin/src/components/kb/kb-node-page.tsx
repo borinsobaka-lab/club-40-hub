@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { playSound } from "@/lib/sounds";
 import { AdminShell } from "@/components/admin-shell";
 import { StaffAvatar } from "@/components/employee-photo";
 import { PersonButton } from "@/components/people/person-card";
@@ -1094,6 +1095,7 @@ function ArticleView({
         else next.delete(blockId);
         return next;
       });
+      if (on) void playSound("tick");
       const { error } = on
         ? await supabase
             .from("kb_checks")
@@ -1153,6 +1155,7 @@ function ArticleView({
         toast.error(kbErrorText(error.message));
         return;
       }
+      void playSound("success");
       await invalidateKb(qc, baseId);
       setEditing(false);
       toast.success("Опубликовано — читатели видят новый текст");

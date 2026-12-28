@@ -118,14 +118,16 @@ const render = (Icon: Parameters<typeof createElement>[0], weight: string) => {
   return `<>\n      ${toJsx(roundPaths(inner)).replace(/></g, ">\n      <")}\n    </>`;
 };
 
-const blocks: string[] = [];
-for (const [name, category] of Object.entries(ICONS)) {
+const block = async (name: string, category: string) => {
   const mod = await import(`@solar-icons/react/ssr/${category}/${name}`);
   const variants = Object.entries(WEIGHTS)
     .map(([key, weight]) => `    ${key}: ${render(mod.default, weight)},`)
     .join("\n");
-  blocks.push(`export const ${name} = navIcon("${name}", {\n${variants}\n});`);
-}
+  return `export const ${name} = navIcon("${name}", {\n${variants}\n});`;
+};
+
+const blocks: string[] = [];
+for (const [name, category] of Object.entries(ICONS)) blocks.push(await block(name, category));
 
 writeFileSync(
   "src/components/nav-icons.tsx",
@@ -140,7 +142,7 @@ export type NavIcon = ReturnType<typeof navIcon>;
 
 type NavIconProps = SVGProps<SVGSVGElement> & { active?: boolean };
 
-function navIcon(displayName: string, paths: { outline: ReactNode; active: ReactNode }) {
+export function navIcon(displayName: string, paths: { outline: ReactNode; active: ReactNode }) {
   const Comp = forwardRef<SVGSVGElement, NavIconProps>(function Comp({ active, ...props }, ref) {
     return (
       <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" {...props}>
@@ -153,5 +155,74 @@ function navIcon(displayName: string, paths: { outline: ReactNode; active: React
 }
 
 ${blocks.join("\n\n")}
+`,
+);
+
+// Иконки, которые есть только в общем выборе иконки (lib/mark-icons.ts:
+// разделы базы знаний и «Скриптов LS», базы) — отдельным чанком: грузится,
+// когда такую иконку показывают или открыли выбор.
+const PICK: Record<string, string> = {
+  Basketball: "sports",
+  Bookmark: "school",
+  Box: "ui",
+  Broom: "ui",
+  Calculator: "school",
+  Camera: "video",
+  CartLarge: "shopping",
+  Clapperboard: "video",
+  CodeSquare: "it",
+  Compass: "map",
+  Confetti: "ui",
+  CupHot: "food",
+  Delivery: "ui",
+  Gallery: "video",
+  Global: "map",
+  HeartPulse: "medicine",
+  Hourglass: "time",
+  Inbox: "messages",
+  Key: "security",
+  Laptop: "devices",
+  Layers: "tools",
+  Leaf: "nature",
+  Like: "like",
+  LockKeyhole: "security",
+  MagicStick: "ui",
+  MedalRibbonStar: "like",
+  MedicalKit: "medicine",
+  Meditation: "sports",
+  MusicNote: "video",
+  PaintRoller: "tools",
+  Palette: "tools",
+  Plain: "messages",
+  Printer: "devices",
+  Ranking: "sports",
+  Routing2: "map",
+  Running2: "sports",
+  Safe2: "money",
+  Shop: "shopping",
+  SmileCircle: "faces",
+  Stopwatch: "time",
+  Stretching: "sports",
+  Suitcase: "nature",
+  Swimming: "sports",
+  TShirt: "ui",
+  User: "users",
+  UserSpeakRounded: "users",
+  Videocamera: "video",
+};
+const pick: string[] = [];
+for (const [name, category] of Object.entries(PICK)) {
+  if (name in ICONS) throw new Error(`${name} уже есть в ICONS — убрать из PICK`);
+  pick.push(await block(name, category));
+}
+writeFileSync(
+  "src/components/nav-icons-pick.tsx",
+  `/**
+ * Иконки Solar, которые есть только в выборе иконки (lib/mark-icons.ts).
+ * Файл сгенерирован scripts/gen-nav-icons.ts — руками не править.
+ */
+import { navIcon } from "@/components/nav-icons";
+
+${pick.join("\n\n")}
 `,
 );

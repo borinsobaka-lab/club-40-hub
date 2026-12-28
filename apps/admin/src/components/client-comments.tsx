@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, MessageSquare, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { playSound } from "@/lib/sounds";
 import { noteBoxClass, noteChipClass } from "@/components/comment-cell";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -478,6 +479,7 @@ function NewComment({
         return;
       }
       setText("");
+      void playSound("send");
       toast.success("Комментарий добавлен");
       onSaved();
     } finally {

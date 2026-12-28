@@ -4,7 +4,7 @@ import { Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { useConfirm } from "@/components/confirm-dialog";
-import { KbTagColorPicker } from "@/components/kb/tags";
+import { ColorGrid } from "@/components/color-grid";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { statusChipBase, statusChipSize } from "@/components/ui/status-chip-styles";
@@ -16,8 +16,8 @@ import { workdayErrorText, type WorkdayTag } from "@/lib/workday/logic";
 
 /**
  * Теги пунктов «Рабочего дня» — к чему относится пункт: «Уборка», «Продажи»…
- * (решение владельца 2026-12-28). Общие для всех клубов; цвета — набор тегов
- * базы знаний (KB_TAG_COLORS).
+ * (решение владельца 2026-12-28). Общие для всех клубов; цвета — общая
+ * палитра портала (lib/palette.ts).
  */
 
 /** Теги пункта пилюлями — в порядке списка тегов. */
@@ -190,7 +190,12 @@ export function WorkdayTagsEditor() {
                 <Trash2 />
               </Button>
             </div>
-            <KbTagColorPicker value={t.color} onChange={(color) => void save(t, { color })} />
+            <ColorGrid
+              required
+              className="max-w-xs"
+              value={t.color ?? "gray"}
+              onChange={(color) => void save(t, { color })}
+            />
           </li>
         ))}
       </ul>

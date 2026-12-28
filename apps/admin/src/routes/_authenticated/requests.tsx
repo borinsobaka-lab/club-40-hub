@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { ru } from "date-fns/locale";
 import { toast } from "sonner";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { RequireStudio } from "@/components/require-studio";
 import { useActiveStudioId } from "@/hooks/use-active-studio";
@@ -134,9 +135,9 @@ function RequestsPage() {
   const queryClient = useQueryClient();
   const { confirm, confirmDialog } = useConfirm();
   // По умолчанию — все заявки, новые сверху (решение владельца 2026-10-15).
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [kind, setKind] = useState<"all" | ClientRequestKind>("all");
-  const [studioFilter, setStudioFilter] = useState("all");
+  const [status, setStatus] = useRememberedState<StatusFilter>("requests", "status", "all");
+  const [kind, setKind] = useRememberedState<"all" | ClientRequestKind>("requests", "kind", "all");
+  const [studioFilter, setStudioFilter] = useRememberedState("requests", "studioFilter", "all");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const queryKey = ["client_requests", idsKey];

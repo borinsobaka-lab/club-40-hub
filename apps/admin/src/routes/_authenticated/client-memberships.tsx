@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { RequireStudio } from "@/components/require-studio";
 import { useActiveStudioId } from "@/hooks/use-active-studio";
@@ -390,8 +391,16 @@ function ClientMembershipsPage() {
   const studioId = useActiveStudioId();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [state, setState] = useState<PaymentState | typeof ALL>(ALL);
-  const [kind, setKind] = useState<SaleKind | typeof ALL>(ALL);
+  const [state, setState] = useRememberedState<PaymentState | typeof ALL>(
+    "client-memberships",
+    "state",
+    ALL,
+  );
+  const [kind, setKind] = useRememberedState<SaleKind | typeof ALL>(
+    "client-memberships",
+    "kind",
+    ALL,
+  );
   // Продажа: сначала тип (плитки), потом форма; возврат — из меню строки.
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saleOpen, setSaleOpen] = useState(false);
@@ -412,9 +421,13 @@ function ClientMembershipsPage() {
   const debouncedBalance = useDebouncedValue(balance);
   const balanceMin = rangeBound(debouncedBalance.min);
   const balanceMax = rangeBound(debouncedBalance.max);
-  const [seller, setSeller] = useState<string>(ALL);
-  const [status, setStatus] = useState<StatusFilter | typeof ALL>(ALL);
-  const [club, setClub] = useState<string>(ALL);
+  const [seller, setSeller] = useRememberedState<string>("client-memberships", "seller", ALL);
+  const [status, setStatus] = useRememberedState<StatusFilter | typeof ALL>(
+    "client-memberships",
+    "status",
+    ALL,
+  );
+  const [club, setClub] = useRememberedState<string>("client-memberships", "club", ALL);
   const [transferRow, setTransferRow] = useState<Row | null>(null);
   const [sellerRow, setSellerRow] = useState<Row | null>(null);
   const [trainerRow, setTrainerRow] = useState<Row | null>(null);

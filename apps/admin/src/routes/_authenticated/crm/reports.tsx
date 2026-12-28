@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { StageDot } from "@/components/crm/parts";
 import { DateRangeFilter, type DateRange } from "@/components/date-range-filter";
@@ -98,7 +99,7 @@ function CrmReportsPage() {
   const tab = Route.useSearch().tab ?? "funnel";
   const { data: setup } = useQuery(crmSetupQuery);
   const pipelines = setup?.pipelines ?? [];
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useRememberedState<string | null>("crm-reports", "picked", null);
   const [range, setRange] = useState<DateRange | undefined>(() => ({
     from: new Date(`${monthStartISO()}T00:00:00`),
     to: new Date(`${todayISO()}T00:00:00`),
@@ -366,7 +367,7 @@ function PeopleTab({ pipelineId, from, to }: TabProps) {
 
 /** «Источники и деньги»: путь заявки до покупки, выручка и расход на рекламу. */
 function SourcesTab({ pipelineId, from, to }: TabProps) {
-  const [group, setGroup] = useState<FunnelGroup>("source");
+  const [group, setGroup] = useRememberedState<FunnelGroup>("crm-reports", "group", "source");
   const { data: report, isLoading } = useFunnelReport(group, pipelineId, from, to);
   const access = useAdminAccess();
   const canManage = hasRight(access, "crm.manage");

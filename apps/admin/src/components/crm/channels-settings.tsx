@@ -17,7 +17,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FormField, InfoNote } from "@/components/ui/form-field";
-import { ColorInput } from "@/components/ui/color-input";
+import { ColorGrid } from "@/components/color-grid";
+import { paletteHex, paletteKeyOfHex } from "@/lib/palette";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -820,15 +821,6 @@ function TemplateForm({
   );
 }
 
-const TYPE_COLORS = [
-  { hex: "#0ea5e9", label: "Голубой" },
-  { hex: "#16a34a", label: "Зелёный" },
-  { hex: "#a855f7", label: "Фиолетовый" },
-  { hex: "#f59e0b", label: "Янтарный" },
-  { hex: "#ef4444", label: "Красный" },
-  { hex: "#64748b", label: "Серый" },
-];
-
 /** «Типы задач»: что нужно сделать — «Связаться», «Звонок», «Встреча»… */
 export function TaskTypesPanel() {
   const qc = useQueryClient();
@@ -919,7 +911,7 @@ function TaskTypeForm({
 }) {
   const qc = useQueryClient();
   const [name, setName] = useState(item?.name ?? "");
-  const [color, setColor] = useState(item?.color ?? TYPE_COLORS[0].hex);
+  const [color, setColor] = useState(item?.color ?? paletteHex("sky")!);
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
@@ -964,11 +956,11 @@ function TaskTypeForm({
               />
             </FormField>
             <FormField label="Цвет">
-              <ColorInput
-                value={color}
-                onChange={setColor}
-                fallback={TYPE_COLORS[0].hex}
-                swatches={TYPE_COLORS}
+              <ColorGrid
+                required
+                className="max-w-xs"
+                value={paletteKeyOfHex(color)}
+                onChange={(key) => setColor(paletteHex(key)!)}
               />
             </FormField>
           </div>

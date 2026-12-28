@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { DealDialog } from "@/components/crm/deal-dialog";
 import { StageDot } from "@/components/crm/parts";
@@ -47,8 +48,8 @@ function CrmTasksPage() {
   const { data: people = [] } = useQuery(crmPeopleQuery);
   const { data: types = [] } = useQuery(crmTaskTypesQuery);
   const { data: studios = [] } = useCrmStudios();
-  const [who, setWho] = useState<string>(ME);
-  const [typeId, setTypeId] = useState<string>(ALL);
+  const [who, setWho] = useRememberedState<string>("crm-tasks", "who", ME);
+  const [typeId, setTypeId] = useRememberedState<string>("crm-tasks", "typeId", ALL);
   const [view, setView] = useState<"open" | "done">("open");
   const [dealId, setDealId] = useState<string | null>(null);
   const [editing, setEditing] = useState<CrmTaskRow | null>(null);

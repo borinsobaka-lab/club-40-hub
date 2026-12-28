@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Pencil, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { textOnColor } from "@/lib/palette";
 import { useConfirm } from "@/components/confirm-dialog";
 import { PersonSelect, TaskDue } from "@/components/crm/parts";
 import { StaffAvatar } from "@/components/employee-photo";
@@ -55,10 +56,10 @@ export function TaskTypeBadge({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-xs font-medium text-white",
+        "inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-xs font-medium",
         className,
       )}
-      style={{ backgroundColor: type.color }}
+      style={{ backgroundColor: type.color, color: textOnColor(type.color) }}
     >
       {type.name}
     </span>
@@ -156,11 +157,13 @@ export function TaskForm({
                       onClick={() => setTypeId(typeId === t.id ? null : t.id)}
                       className={cn(
                         "cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        typeId === t.id
-                          ? "border-transparent text-white"
-                          : "bg-background hover:bg-muted",
+                        typeId === t.id ? "border-transparent" : "bg-background hover:bg-muted",
                       )}
-                      style={typeId === t.id ? { backgroundColor: t.color } : undefined}
+                      style={
+                        typeId === t.id
+                          ? { backgroundColor: t.color, color: textOnColor(t.color) }
+                          : undefined
+                      }
                     >
                       {t.name}
                     </button>

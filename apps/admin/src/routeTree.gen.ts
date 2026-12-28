@@ -13,6 +13,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as LCodeRouteImport } from './routes/l/$code'
+import { Route as ApiVersionRouteImport } from './routes/api/version'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiPhoneLoginRouteImport } from './routes/api/phone-login'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -141,6 +142,11 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
 const LCodeRoute = LCodeRouteImport.update({
   id: '/l/$code',
   path: '/l/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVersionRoute = ApiVersionRouteImport.update({
+  id: '/api/version',
+  path: '/api/version',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
@@ -800,6 +806,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/api/phone-login': typeof ApiPhoneLoginRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/version': typeof ApiVersionRoute
   '/l/$code': typeof LCodeRoute
   '/academy/report': typeof AuthenticatedAcademyReportRoute
   '/academy/settings': typeof AuthenticatedAcademySettingsRoute
@@ -914,6 +921,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/api/phone-login': typeof ApiPhoneLoginRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/version': typeof ApiVersionRoute
   '/l/$code': typeof LCodeRoute
   '/': typeof AuthenticatedIndexRoute
   '/academy/report': typeof AuthenticatedAcademyReportRoute
@@ -1031,6 +1039,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/phone-login': typeof ApiPhoneLoginRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/version': typeof ApiVersionRoute
   '/l/$code': typeof LCodeRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/academy/report': typeof AuthenticatedAcademyReportRoute
@@ -1149,6 +1158,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/phone-login'
     | '/api/transcribe'
+    | '/api/version'
     | '/l/$code'
     | '/academy/report'
     | '/academy/settings'
@@ -1263,6 +1273,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/phone-login'
     | '/api/transcribe'
+    | '/api/version'
     | '/l/$code'
     | '/'
     | '/academy/report'
@@ -1379,6 +1390,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/phone-login'
     | '/api/transcribe'
+    | '/api/version'
     | '/l/$code'
     | '/_authenticated/'
     | '/_authenticated/academy/report'
@@ -1465,6 +1477,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiPhoneLoginRoute: typeof ApiPhoneLoginRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
+  ApiVersionRoute: typeof ApiVersionRoute
   LCodeRoute: typeof LCodeRoute
   ApiCrmMetaRoute: typeof ApiCrmMetaRoute
   ApiCrmSendRoute: typeof ApiCrmSendRoute
@@ -1503,6 +1516,13 @@ declare module '@tanstack/react-router' {
       path: '/l/$code'
       fullPath: '/l/$code'
       preLoaderRoute: typeof LCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/version': {
+      id: '/api/version'
+      path: '/api/version'
+      fullPath: '/api/version'
+      preLoaderRoute: typeof ApiVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/transcribe': {
@@ -2500,6 +2520,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiPhoneLoginRoute: ApiPhoneLoginRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
+  ApiVersionRoute: ApiVersionRoute,
   LCodeRoute: LCodeRoute,
   ApiCrmMetaRoute: ApiCrmMetaRoute,
   ApiCrmSendRoute: ApiCrmSendRoute,

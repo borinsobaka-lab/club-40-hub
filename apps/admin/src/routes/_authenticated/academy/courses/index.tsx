@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { AcadCourseForm } from "@/components/academy/course-form";
 import { AcadEmpty, CourseCover, CourseStatusBadge } from "@/components/academy/parts";
@@ -67,7 +68,7 @@ function CoursesPage() {
     meta: { errorMessage: "Не удалось посчитать уроки курсов" },
   });
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("all");
+  const [status, setStatus] = useRememberedState<StatusFilter>("academy-courses", "status", "all");
   const [creating, setCreating] = useState(false);
 
   const term = q.trim().toLowerCase();

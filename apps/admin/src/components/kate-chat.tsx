@@ -5,6 +5,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { Cat, Database, Loader2, Mic, Send, Square } from "lucide-react";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { playSound } from "@/lib/sounds";
 import { Button } from "@/components/ui/button";
 import { ChoiceCard } from "@/components/ui/choice-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -261,6 +262,7 @@ function ChatSession({
   };
 
   const sendText = async (text: string) => {
+    void playSound("send");
     try {
       await sendMessage({ text });
     } catch (err) {

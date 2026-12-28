@@ -635,18 +635,22 @@ export function EntryCardSkeleton() {
 function ScheduleGridSkeleton({ days }: { days: number }) {
   const single = days === 1;
   return (
-    <div className="overflow-auto rounded-lg border bg-background md:max-h-[calc(100dvh-220px)]">
+    <div className="overflow-auto rounded-lg border bg-background md:min-h-0 md:flex-1 md:rounded-b-none md:border-0 md:bg-transparent md:pb-(--fab-clear)">
       <div
-        className={cn("grid", !single && "min-w-[1200px]")}
+        className={cn(
+          "grid",
+          !single &&
+            "min-w-[1200px] rounded-b-lg border-x border-b bg-background [&>div:last-child>*]:border-b-0 [&>div:last-child>:first-child]:rounded-bl-lg [&>div:last-child>:last-child]:rounded-br-lg",
+        )}
         style={{ gridTemplateColumns: `${single ? 52 : 60}px repeat(${days}, minmax(0, 1fr))` }}
       >
         {!single && (
           <>
-            <div className="sticky top-0 z-20 border-b border-r bg-background" />
+            <div className="sticky top-0 z-20 -ml-px rounded-tl-lg border bg-background" />
             {DAY_NAMES.map((d) => (
               <div
                 key={d}
-                className="sticky top-0 z-20 space-y-1 border-b border-r bg-background p-2 text-center text-xs"
+                className="sticky top-0 z-20 space-y-1 border-t border-b border-r bg-background p-2 text-center text-xs last:rounded-tr-lg"
               >
                 <div className="uppercase tracking-wide text-muted-foreground">{d}</div>
                 <Skeleton className="mx-auto h-3 w-10" />
@@ -687,13 +691,13 @@ export function SchedulePageSkeleton() {
       title="Расписание"
       actions={[{ label: "Дублировать неделю" }, { label: "Добавить занятие" }]}
     >
-      <div className="space-y-3">
+      <div className="page-to-edge space-y-3 md:flex md:h-full md:min-h-[28rem] md:flex-col">
         <div className="table-toolbar flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2 sm:px-3">
           <PeriodStepperSkeleton />
-          <div className="toolbar-full flex flex-wrap items-center gap-2 sm:ml-auto">
-            <Skeleton className="h-10 w-[25rem] max-sm:h-[4.5rem] max-sm:w-full" />
-            <Skeleton className="h-10 w-48 max-sm:flex-1" />
-            <Skeleton className="h-10 w-48 max-sm:flex-1" />
+          <div className="toolbar-full flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2 sm:ml-auto">
+            <Skeleton className="h-10 max-md:h-9 w-[25rem] max-sm:w-full" />
+            <Skeleton className="h-10 max-md:h-9 w-48 max-sm:w-full" />
+            <Skeleton className="h-10 max-md:h-9 w-48 max-sm:w-full" />
           </div>
         </div>
         {/* Телефон: переключатель дней и сетка одного дня. */}
@@ -708,7 +712,7 @@ export function SchedulePageSkeleton() {
         <div className="md:hidden">
           <ScheduleGridSkeleton days={1} />
         </div>
-        <div className="max-md:hidden">
+        <div className="max-md:hidden md:flex md:min-h-0 md:flex-1 md:flex-col">
           <ScheduleGridSkeleton days={7} />
         </div>
       </div>

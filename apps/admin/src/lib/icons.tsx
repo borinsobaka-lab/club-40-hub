@@ -158,6 +158,8 @@ import {
   Video as VideoArt,
   VkIcon as VkArt,
   Wallet as WalletArt,
+  VolumeHighIcon as Volume2Art,
+  VolumeOffIcon as VolumeXArt,
   X as XArt,
   XCircle as XCircleArt,
 } from "@hugeicons/core-free-icons";
@@ -319,3 +321,5 @@ export const Vk = icon(VkArt, "Vk");
 export const Wallet = icon(WalletArt, "Wallet");
 export const X = icon(XArt, "X");
 export const XCircle = icon(XCircleArt, "XCircle");
+export const Volume2 = icon(Volume2Art, "Volume2");
+export const VolumeX = icon(VolumeXArt, "VolumeX");

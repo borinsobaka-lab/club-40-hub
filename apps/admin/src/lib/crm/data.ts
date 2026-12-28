@@ -6,6 +6,7 @@
  */
 import { queryOptions, useQuery, type QueryClient } from "@tanstack/react-query";
 
+import { playSound } from "@/lib/sounds";
 import { supabase } from "@/integrations/supabase/client";
 import { unwrap } from "@/lib/query";
 import {
@@ -543,6 +544,8 @@ export async function sendCrmMessage(
     failed?: string | null;
   } | null;
   if (!res.ok) throw new Error(json?.error ?? "Не удалось отправить сообщение");
+  // Звук «ушло» — у любой отправки переписки CRM.
+  if (!json?.failed) void playSound("send");
   return { failed: json?.failed ?? null };
 }
 
