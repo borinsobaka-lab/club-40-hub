@@ -12,6 +12,8 @@ import {
   CRM_INBOX_URL,
   CRM_ITEMS,
   CRM_TASKS_URL,
+  MASSAGE_SETUP_ITEMS,
+  MASSAGE_WORK_ITEMS,
   CLUB_GROUPS,
   DASHBOARD_ITEMS,
   MANAGE_GROUPS,
@@ -333,22 +335,38 @@ export function AppSidebar() {
                       ]
                     : [],
                 }
-              : key === "manage"
+              : key === "massage"
                 ? {
-                    // Блоки «Знания», «Доступы», «Клубы»; закрытые сотруднику пункты не показываем.
-                    title: "Управление",
+                    title: "Массаж",
                     groups: access
-                      ? MANAGE_GROUPS.map((g) => ({
-                          ...g,
-                          items: g.items.filter(
-                            (i) =>
-                              canOpenPath(access, studioId, i.url) &&
-                              (i.url !== WORKDAY_SETTINGS_URL || workdayStudios.length > 0),
-                          ),
-                        })).filter((g) => g.items.length > 0)
+                      ? [
+                          { key: "massage", label: "Работа", items: MASSAGE_WORK_ITEMS },
+                          {
+                            key: "massage-setup",
+                            label: "Управление",
+                            items: MASSAGE_SETUP_ITEMS.filter((i) =>
+                              canOpenPath(access, studioId, i.url),
+                            ),
+                          },
+                        ].filter((g) => g.items.length > 0)
                       : [],
                   }
-                : SECTION_MENUS[key];
+                : key === "manage"
+                  ? {
+                      // Блоки «Знания», «Доступы», «Клубы»; закрытые сотруднику пункты не показываем.
+                      title: "Управление",
+                      groups: access
+                        ? MANAGE_GROUPS.map((g) => ({
+                            ...g,
+                            items: g.items.filter(
+                              (i) =>
+                                canOpenPath(access, studioId, i.url) &&
+                                (i.url !== WORKDAY_SETTINGS_URL || workdayStudios.length > 0),
+                            ),
+                          })).filter((g) => g.items.length > 0)
+                        : [],
+                    }
+                  : SECTION_MENUS[key];
   const sectionMenu = menuFor(railKey);
   const clubShown = !sectionMenu || allSections;
   const feedbackStudios = useSectionStudios("feedback");
@@ -387,7 +405,8 @@ export function AppSidebar() {
       : railKey === "manage" ||
           railKey === "academy" ||
           railKey === "analytics" ||
-          railKey === "crm"
+          railKey === "crm" ||
+          railKey === "massage"
         ? !access
         : !sectionMenu && !access;
   const [closedGroups, setClosedGroups] = useState(readCollapsedGroups);
@@ -589,7 +608,8 @@ export function AppSidebar() {
               (railKey === "kb" ||
                 railKey === "academy" ||
                 railKey === "analytics" ||
-                railKey === "crm") &&
+                railKey === "crm" ||
+                railKey === "massage") &&
                 "hidden",
             )}
           >

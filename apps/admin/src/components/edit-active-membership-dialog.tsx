@@ -34,6 +34,7 @@ export type ActiveMembership = {
   personal_left?: number | null;
   /** Пакетный клуб: остаток диагностик тела. */
   diagnostics_left?: number | null;
+  massages_left?: number | null;
   status?: string;
   freeze_days_used?: number | null;
   frozen_until?: string | null;
@@ -91,7 +92,7 @@ export function EditActiveMembershipDialog({
           <DialogDescription>
             {expired
               ? `${membership?.name ? `«${membership.name}»${membership.ends_at ? ` · истёк ${formatDate(membership.ends_at)}` : ""}. ` : ""}Срок действия, остаток групповых и персональных тренировок, диагностик.`
-              : "Срок действия, остаток групповых и персональных тренировок, диагностик, заморозка."}
+              : "Срок действия, остаток групповых и персональных тренировок, диагностик, подарочных массажей, заморозка."}
           </DialogDescription>
         </DialogHeader>
         {/*
@@ -119,6 +120,8 @@ function MembershipForm({ onOpenChange, membership, onSaved, expired }: FormProp
     membership.visits_left != null ? String(membership.visits_left) : "",
   );
   const [personalLeft, setPersonalLeft] = useState(String(membership.personal_left ?? 0));
+  const massagesBefore = String(membership.massages_left ?? 0);
+  const [massagesLeft, setMassagesLeft] = useState(massagesBefore);
   const [diagnosticsLeft, setDiagnosticsLeft] = useState(String(membership.diagnostics_left ?? 0));
   const sale = membership.sale ?? null;
   const { data: staff = [], isLoading: staffLoading } = useStudioStaff(sale?.studio_id ?? null);
@@ -212,6 +215,11 @@ function MembershipForm({ onOpenChange, membership, onSaved, expired }: FormProp
       toast.error("Укажите количество диагностик (целое число от 0)");
       return;
     }
+    const massages = Number(massagesLeft.trim());
+    if (massagesLeft.trim() === "" || !Number.isInteger(massages) || massages < 0) {
+      toast.error("Укажите количество подарочных массажей (целое число от 0)");
+      return;
+    }
     // Истёкший: срок обязателен; в будущем и с остатком — снова действует
     // (статус «expired» ставят база и пересчёт очереди, сам он не вернётся).
     let revive = false;
@@ -254,6 +262,8 @@ function MembershipForm({ onOpenChange, membership, onSaved, expired }: FormProp
           ...(revive ? { status: "active" } : {}),
           personal_left: personal,
           diagnostics_left: diagnostics,
+          // Только изменённый: пока окно открыто, массаж могла списать запись.
+          ...(massagesLeft.trim() !== massagesBefore ? { massages_left: massages } : {}),
         })
         .eq("id", membership.id)
         .select("id");
@@ -342,6 +352,19 @@ function MembershipForm({ onOpenChange, membership, onSaved, expired }: FormProp
               min={0}
               value={diagnosticsLeft}
               onChange={(e) => setDiagnosticsLeft(e.target.value)}
+              placeholder="Например, 1"
+            />
+          </FormField>
+          <FormField
+            label="Подарочные массажи"
+            required
+            tip="Сколько массажей в подарок осталось. Списываются при записи в разделе «Массаж» и возвращаются при её отмене."
+          >
+            <Input
+              type="number"
+              min={0}
+              value={massagesLeft}
+              onChange={(e) => setMassagesLeft(e.target.value)}
               placeholder="Например, 1"
             />
           </FormField>

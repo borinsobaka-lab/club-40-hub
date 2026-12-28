@@ -23,6 +23,7 @@ function row(p: Partial<ExportMembershipRow> & { client: string }): ExportMember
     visits_left: 5,
     personal_left: null,
     diagnostics_left: null,
+    massages_left: null,
     starts_on_first_visit: false,
     created_at: "2026-10-01T10:00:00Z",
     clients: {

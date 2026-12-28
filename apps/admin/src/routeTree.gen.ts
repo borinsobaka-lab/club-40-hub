@@ -49,6 +49,7 @@ import { Route as AuthenticatedAppSettingsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAppAboutRouteImport } from './routes/_authenticated/app-about'
 import { Route as AuthenticatedAdminShiftsRouteImport } from './routes/_authenticated/admin-shifts'
 import { Route as AuthenticatedScriptsIndexRouteImport } from './routes/_authenticated/scripts/index'
+import { Route as AuthenticatedMassageIndexRouteImport } from './routes/_authenticated/massage/index'
 import { Route as AuthenticatedKbIndexRouteImport } from './routes/_authenticated/kb/index'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AuthenticatedCrmIndexRouteImport } from './routes/_authenticated/crm/index'
@@ -62,6 +63,14 @@ import { Route as ApiCrmSendRouteImport } from './routes/api/crm/send'
 import { Route as ApiCrmMetaRouteImport } from './routes/api/crm/meta'
 import { Route as AuthenticatedScriptsSettingsRouteImport } from './routes/_authenticated/scripts/settings'
 import { Route as AuthenticatedScriptsSectionIdRouteImport } from './routes/_authenticated/scripts/$sectionId'
+import { Route as AuthenticatedMassageSpecialistsRouteImport } from './routes/_authenticated/massage/specialists'
+import { Route as AuthenticatedMassageSettingsRouteImport } from './routes/_authenticated/massage/settings'
+import { Route as AuthenticatedMassageServicesRouteImport } from './routes/_authenticated/massage/services'
+import { Route as AuthenticatedMassageScheduleRouteImport } from './routes/_authenticated/massage/schedule'
+import { Route as AuthenticatedMassageReviewsRouteImport } from './routes/_authenticated/massage/reviews'
+import { Route as AuthenticatedMassageMembershipsRouteImport } from './routes/_authenticated/massage/memberships'
+import { Route as AuthenticatedMassageFinanceRouteImport } from './routes/_authenticated/massage/finance'
+import { Route as AuthenticatedMassageClientsRouteImport } from './routes/_authenticated/massage/clients'
 import { Route as AuthenticatedDashboardSalesRouteImport } from './routes/_authenticated/dashboard/sales'
 import { Route as AuthenticatedDashboardMarketingRouteImport } from './routes/_authenticated/dashboard/marketing'
 import { Route as AuthenticatedDashboardControlRouteImport } from './routes/_authenticated/dashboard/control'
@@ -313,6 +322,12 @@ const AuthenticatedScriptsIndexRoute =
     path: '/scripts/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedMassageIndexRoute =
+  AuthenticatedMassageIndexRouteImport.update({
+    id: '/massage/',
+    path: '/massage/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedKbIndexRoute = AuthenticatedKbIndexRouteImport.update({
   id: '/kb/',
   path: '/kb/',
@@ -382,6 +397,54 @@ const AuthenticatedScriptsSectionIdRoute =
   AuthenticatedScriptsSectionIdRouteImport.update({
     id: '/scripts/$sectionId',
     path: '/scripts/$sectionId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMassageSpecialistsRoute =
+  AuthenticatedMassageSpecialistsRouteImport.update({
+    id: '/massage/specialists',
+    path: '/massage/specialists',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMassageSettingsRoute =
+  AuthenticatedMassageSettingsRouteImport.update({
+    id: '/massage/settings',
+    path: '/massage/settings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMassageServicesRoute =
+  AuthenticatedMassageServicesRouteImport.update({
+    id: '/massage/services',
+    path: '/massage/services',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMassageScheduleRoute =
+  AuthenticatedMassageScheduleRouteImport.update({
+    id: '/massage/schedule',
+    path: '/massage/schedule',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMassageReviewsRoute =
+  AuthenticatedMassageReviewsRouteImport.update({
+    id: '/massage/reviews',
+    path: '/massage/reviews',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMassageMembershipsRoute =
+  AuthenticatedMassageMembershipsRouteImport.update({
+    id: '/massage/memberships',
+    path: '/massage/memberships',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMassageFinanceRoute =
+  AuthenticatedMassageFinanceRouteImport.update({
+    id: '/massage/finance',
+    path: '/massage/finance',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMassageClientsRoute =
+  AuthenticatedMassageClientsRouteImport.update({
+    id: '/massage/clients',
+    path: '/massage/clients',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedDashboardSalesRoute =
@@ -694,6 +757,14 @@ export interface FileRoutesByFullPath {
   '/dashboard/control': typeof AuthenticatedDashboardControlRoute
   '/dashboard/marketing': typeof AuthenticatedDashboardMarketingRoute
   '/dashboard/sales': typeof AuthenticatedDashboardSalesRoute
+  '/massage/clients': typeof AuthenticatedMassageClientsRoute
+  '/massage/finance': typeof AuthenticatedMassageFinanceRoute
+  '/massage/memberships': typeof AuthenticatedMassageMembershipsRoute
+  '/massage/reviews': typeof AuthenticatedMassageReviewsRoute
+  '/massage/schedule': typeof AuthenticatedMassageScheduleRoute
+  '/massage/services': typeof AuthenticatedMassageServicesRoute
+  '/massage/settings': typeof AuthenticatedMassageSettingsRoute
+  '/massage/specialists': typeof AuthenticatedMassageSpecialistsRoute
   '/scripts/$sectionId': typeof AuthenticatedScriptsSectionIdRoute
   '/scripts/settings': typeof AuthenticatedScriptsSettingsRoute
   '/api/crm/meta': typeof ApiCrmMetaRoute
@@ -707,6 +778,7 @@ export interface FileRoutesByFullPath {
   '/crm/': typeof AuthenticatedCrmIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/kb/': typeof AuthenticatedKbIndexRoute
+  '/massage/': typeof AuthenticatedMassageIndexRoute
   '/scripts/': typeof AuthenticatedScriptsIndexRoute
   '/academy/attempts/$attemptId': typeof AuthenticatedAcademyAttemptsAttemptIdRoute
   '/academy/my/$courseId': typeof AuthenticatedAcademyMyCourseIdRoute
@@ -790,6 +862,14 @@ export interface FileRoutesByTo {
   '/dashboard/control': typeof AuthenticatedDashboardControlRoute
   '/dashboard/marketing': typeof AuthenticatedDashboardMarketingRoute
   '/dashboard/sales': typeof AuthenticatedDashboardSalesRoute
+  '/massage/clients': typeof AuthenticatedMassageClientsRoute
+  '/massage/finance': typeof AuthenticatedMassageFinanceRoute
+  '/massage/memberships': typeof AuthenticatedMassageMembershipsRoute
+  '/massage/reviews': typeof AuthenticatedMassageReviewsRoute
+  '/massage/schedule': typeof AuthenticatedMassageScheduleRoute
+  '/massage/services': typeof AuthenticatedMassageServicesRoute
+  '/massage/settings': typeof AuthenticatedMassageSettingsRoute
+  '/massage/specialists': typeof AuthenticatedMassageSpecialistsRoute
   '/scripts/$sectionId': typeof AuthenticatedScriptsSectionIdRoute
   '/scripts/settings': typeof AuthenticatedScriptsSettingsRoute
   '/api/crm/meta': typeof ApiCrmMetaRoute
@@ -803,6 +883,7 @@ export interface FileRoutesByTo {
   '/crm': typeof AuthenticatedCrmIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/kb': typeof AuthenticatedKbIndexRoute
+  '/massage': typeof AuthenticatedMassageIndexRoute
   '/scripts': typeof AuthenticatedScriptsIndexRoute
   '/academy/attempts/$attemptId': typeof AuthenticatedAcademyAttemptsAttemptIdRoute
   '/academy/my/$courseId': typeof AuthenticatedAcademyMyCourseIdRoute
@@ -888,6 +969,14 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/control': typeof AuthenticatedDashboardControlRoute
   '/_authenticated/dashboard/marketing': typeof AuthenticatedDashboardMarketingRoute
   '/_authenticated/dashboard/sales': typeof AuthenticatedDashboardSalesRoute
+  '/_authenticated/massage/clients': typeof AuthenticatedMassageClientsRoute
+  '/_authenticated/massage/finance': typeof AuthenticatedMassageFinanceRoute
+  '/_authenticated/massage/memberships': typeof AuthenticatedMassageMembershipsRoute
+  '/_authenticated/massage/reviews': typeof AuthenticatedMassageReviewsRoute
+  '/_authenticated/massage/schedule': typeof AuthenticatedMassageScheduleRoute
+  '/_authenticated/massage/services': typeof AuthenticatedMassageServicesRoute
+  '/_authenticated/massage/settings': typeof AuthenticatedMassageSettingsRoute
+  '/_authenticated/massage/specialists': typeof AuthenticatedMassageSpecialistsRoute
   '/_authenticated/scripts/$sectionId': typeof AuthenticatedScriptsSectionIdRoute
   '/_authenticated/scripts/settings': typeof AuthenticatedScriptsSettingsRoute
   '/api/crm/meta': typeof ApiCrmMetaRoute
@@ -901,6 +990,7 @@ export interface FileRoutesById {
   '/_authenticated/crm/': typeof AuthenticatedCrmIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/kb/': typeof AuthenticatedKbIndexRoute
+  '/_authenticated/massage/': typeof AuthenticatedMassageIndexRoute
   '/_authenticated/scripts/': typeof AuthenticatedScriptsIndexRoute
   '/_authenticated/academy/attempts/$attemptId': typeof AuthenticatedAcademyAttemptsAttemptIdRoute
   '/_authenticated/academy/my/$courseId': typeof AuthenticatedAcademyMyCourseIdRoute
@@ -986,6 +1076,14 @@ export interface FileRouteTypes {
     | '/dashboard/control'
     | '/dashboard/marketing'
     | '/dashboard/sales'
+    | '/massage/clients'
+    | '/massage/finance'
+    | '/massage/memberships'
+    | '/massage/reviews'
+    | '/massage/schedule'
+    | '/massage/services'
+    | '/massage/settings'
+    | '/massage/specialists'
     | '/scripts/$sectionId'
     | '/scripts/settings'
     | '/api/crm/meta'
@@ -999,6 +1097,7 @@ export interface FileRouteTypes {
     | '/crm/'
     | '/dashboard/'
     | '/kb/'
+    | '/massage/'
     | '/scripts/'
     | '/academy/attempts/$attemptId'
     | '/academy/my/$courseId'
@@ -1082,6 +1181,14 @@ export interface FileRouteTypes {
     | '/dashboard/control'
     | '/dashboard/marketing'
     | '/dashboard/sales'
+    | '/massage/clients'
+    | '/massage/finance'
+    | '/massage/memberships'
+    | '/massage/reviews'
+    | '/massage/schedule'
+    | '/massage/services'
+    | '/massage/settings'
+    | '/massage/specialists'
     | '/scripts/$sectionId'
     | '/scripts/settings'
     | '/api/crm/meta'
@@ -1095,6 +1202,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/dashboard'
     | '/kb'
+    | '/massage'
     | '/scripts'
     | '/academy/attempts/$attemptId'
     | '/academy/my/$courseId'
@@ -1179,6 +1287,14 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/control'
     | '/_authenticated/dashboard/marketing'
     | '/_authenticated/dashboard/sales'
+    | '/_authenticated/massage/clients'
+    | '/_authenticated/massage/finance'
+    | '/_authenticated/massage/memberships'
+    | '/_authenticated/massage/reviews'
+    | '/_authenticated/massage/schedule'
+    | '/_authenticated/massage/services'
+    | '/_authenticated/massage/settings'
+    | '/_authenticated/massage/specialists'
     | '/_authenticated/scripts/$sectionId'
     | '/_authenticated/scripts/settings'
     | '/api/crm/meta'
@@ -1192,6 +1308,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm/'
     | '/_authenticated/dashboard/'
     | '/_authenticated/kb/'
+    | '/_authenticated/massage/'
     | '/_authenticated/scripts/'
     | '/_authenticated/academy/attempts/$attemptId'
     | '/_authenticated/academy/my/$courseId'
@@ -1512,6 +1629,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedScriptsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/massage/': {
+      id: '/_authenticated/massage/'
+      path: '/massage'
+      fullPath: '/massage/'
+      preLoaderRoute: typeof AuthenticatedMassageIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/kb/': {
       id: '/_authenticated/kb/'
       path: '/kb'
@@ -1601,6 +1725,62 @@ declare module '@tanstack/react-router' {
       path: '/scripts/$sectionId'
       fullPath: '/scripts/$sectionId'
       preLoaderRoute: typeof AuthenticatedScriptsSectionIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/massage/specialists': {
+      id: '/_authenticated/massage/specialists'
+      path: '/massage/specialists'
+      fullPath: '/massage/specialists'
+      preLoaderRoute: typeof AuthenticatedMassageSpecialistsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/massage/settings': {
+      id: '/_authenticated/massage/settings'
+      path: '/massage/settings'
+      fullPath: '/massage/settings'
+      preLoaderRoute: typeof AuthenticatedMassageSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/massage/services': {
+      id: '/_authenticated/massage/services'
+      path: '/massage/services'
+      fullPath: '/massage/services'
+      preLoaderRoute: typeof AuthenticatedMassageServicesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/massage/schedule': {
+      id: '/_authenticated/massage/schedule'
+      path: '/massage/schedule'
+      fullPath: '/massage/schedule'
+      preLoaderRoute: typeof AuthenticatedMassageScheduleRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/massage/reviews': {
+      id: '/_authenticated/massage/reviews'
+      path: '/massage/reviews'
+      fullPath: '/massage/reviews'
+      preLoaderRoute: typeof AuthenticatedMassageReviewsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/massage/memberships': {
+      id: '/_authenticated/massage/memberships'
+      path: '/massage/memberships'
+      fullPath: '/massage/memberships'
+      preLoaderRoute: typeof AuthenticatedMassageMembershipsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/massage/finance': {
+      id: '/_authenticated/massage/finance'
+      path: '/massage/finance'
+      fullPath: '/massage/finance'
+      preLoaderRoute: typeof AuthenticatedMassageFinanceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/massage/clients': {
+      id: '/_authenticated/massage/clients'
+      path: '/massage/clients'
+      fullPath: '/massage/clients'
+      preLoaderRoute: typeof AuthenticatedMassageClientsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard/sales': {
@@ -1957,6 +2137,14 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardControlRoute: typeof AuthenticatedDashboardControlRoute
   AuthenticatedDashboardMarketingRoute: typeof AuthenticatedDashboardMarketingRoute
   AuthenticatedDashboardSalesRoute: typeof AuthenticatedDashboardSalesRoute
+  AuthenticatedMassageClientsRoute: typeof AuthenticatedMassageClientsRoute
+  AuthenticatedMassageFinanceRoute: typeof AuthenticatedMassageFinanceRoute
+  AuthenticatedMassageMembershipsRoute: typeof AuthenticatedMassageMembershipsRoute
+  AuthenticatedMassageReviewsRoute: typeof AuthenticatedMassageReviewsRoute
+  AuthenticatedMassageScheduleRoute: typeof AuthenticatedMassageScheduleRoute
+  AuthenticatedMassageServicesRoute: typeof AuthenticatedMassageServicesRoute
+  AuthenticatedMassageSettingsRoute: typeof AuthenticatedMassageSettingsRoute
+  AuthenticatedMassageSpecialistsRoute: typeof AuthenticatedMassageSpecialistsRoute
   AuthenticatedScriptsSectionIdRoute: typeof AuthenticatedScriptsSectionIdRoute
   AuthenticatedScriptsSettingsRoute: typeof AuthenticatedScriptsSettingsRoute
   AuthenticatedAcademyIndexRoute: typeof AuthenticatedAcademyIndexRoute
@@ -1965,6 +2153,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCrmIndexRoute: typeof AuthenticatedCrmIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
   AuthenticatedKbIndexRoute: typeof AuthenticatedKbIndexRoute
+  AuthenticatedMassageIndexRoute: typeof AuthenticatedMassageIndexRoute
   AuthenticatedScriptsIndexRoute: typeof AuthenticatedScriptsIndexRoute
   AuthenticatedAcademyAttemptsAttemptIdRoute: typeof AuthenticatedAcademyAttemptsAttemptIdRoute
   AuthenticatedAcademyMyCourseIdRoute: typeof AuthenticatedAcademyMyCourseIdRoute
@@ -2042,6 +2231,14 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardControlRoute: AuthenticatedDashboardControlRoute,
   AuthenticatedDashboardMarketingRoute: AuthenticatedDashboardMarketingRoute,
   AuthenticatedDashboardSalesRoute: AuthenticatedDashboardSalesRoute,
+  AuthenticatedMassageClientsRoute: AuthenticatedMassageClientsRoute,
+  AuthenticatedMassageFinanceRoute: AuthenticatedMassageFinanceRoute,
+  AuthenticatedMassageMembershipsRoute: AuthenticatedMassageMembershipsRoute,
+  AuthenticatedMassageReviewsRoute: AuthenticatedMassageReviewsRoute,
+  AuthenticatedMassageScheduleRoute: AuthenticatedMassageScheduleRoute,
+  AuthenticatedMassageServicesRoute: AuthenticatedMassageServicesRoute,
+  AuthenticatedMassageSettingsRoute: AuthenticatedMassageSettingsRoute,
+  AuthenticatedMassageSpecialistsRoute: AuthenticatedMassageSpecialistsRoute,
   AuthenticatedScriptsSectionIdRoute: AuthenticatedScriptsSectionIdRoute,
   AuthenticatedScriptsSettingsRoute: AuthenticatedScriptsSettingsRoute,
   AuthenticatedAcademyIndexRoute: AuthenticatedAcademyIndexRoute,
@@ -2050,6 +2247,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCrmIndexRoute: AuthenticatedCrmIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
   AuthenticatedKbIndexRoute: AuthenticatedKbIndexRoute,
+  AuthenticatedMassageIndexRoute: AuthenticatedMassageIndexRoute,
   AuthenticatedScriptsIndexRoute: AuthenticatedScriptsIndexRoute,
   AuthenticatedAcademyAttemptsAttemptIdRoute:
     AuthenticatedAcademyAttemptsAttemptIdRoute,

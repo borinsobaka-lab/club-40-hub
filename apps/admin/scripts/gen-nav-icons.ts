@@ -53,6 +53,7 @@ const ICONS: Record<string, string> = {
   GraphUp: "business",
   HandHeart: "hands",
   HandShake: "hands",
+  HandStars: "hands",
   HashtagCircle: "it",
   Heart: "like",
   History: "time",

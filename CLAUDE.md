@@ -79,7 +79,8 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
   листа ожидания `db/waitlist-push.test.ts`, CRM `db/crm.test.ts`,
   результатов диагностики тела `db/body-diagnostics.test.ts`, схемы
   MCP-сервера `db/mcp.test.ts`, переноса дня выплаты зарплаты
-  `db/payroll-pay-dates.test.ts`
+  `db/payroll-pay-dates.test.ts`, массажа и подарочных массажей
+  `db/massage.test.ts`
   (`TEST_SCHEMA_DATABASE_URL` — база с полной схемой; собирает её
   `bash db/test/build-schema.sh <url>`: заглушки Supabase, старые db/\*.sql,
   все миграции). Без переменных пропускаются; сценарии откатываются.
@@ -1541,6 +1542,26 @@ AUTH_SETUP.md.
   тренер, сотрудники сети; `body_diag_photo_readable` /
   `body_diag_trainer_of_client`). «Посетил» форма не ставит. Тесты —
   `db/body-diagnostics.test.ts`.
+  **Массаж (NEBA) — данные в базе портала** (решение владельца 2026-12-28;
+  устройство, переключение, что дальше — MASSAGE.md):
+  `db/migrations/2026-12-28_zzz_massage.sql` — таблицы `massage_*` (без
+  `studio_id`, отдельный бизнес): `massage_settings`, `massage_services`,
+  `massage_specialists`, `massage_days` (часы работы), `massage_bookings`,
+  `massage_memberships` (абонементы на массаж), `massage_reviews`,
+  `massage_users` (входы старой админки — в браузер не отдаются),
+  `massage_invites`, `massage_state` (номер версии данных, SHA-256 ключа
+  Worker) и `massage_events` (что Worker должен написать письмом). Права —
+  сетевые `massage.view` / `massage.manage`, роль «Администратор массажа»; вне
+  модели прав — владелец клуба (`massage_has`). Таблицы только читаются,
+  пишут RPC `massage_*`. Сайт записи booking.neba.space и старая админка
+  работают через Worker репозитория `booking-system` функциями
+  `massage_sync_*` (роль anon, доступ — по ключу `PORTAL_KEY`): документ
+  прежнего вида `massage_doc` / `massage_put_doc` с проверкой версии.
+  Правила занятости — `massage_slot_problem`, **повторены в Worker
+  (`isSlotFree`) — менять оба**. Подарочные массажи —
+  `memberships.massages_count` и `client_memberships.massages_left`:
+  списываются при записи, возвращаются при отмене. Актуальное определение
+  вью `client_packages_list` — здесь. Тесты — `db/massage.test.ts`.
   Язык клиентов для «Экспорта» (решение владельца 2026-12-10, рассылки и
   прозвон под акцию): `db/migrations/2026-12-10_client_languages.sql` — RPC
   `client_languages(p_studio_ids)` (security definer, клубы сети вызывающего
@@ -1755,6 +1776,8 @@ own"` оставить). Альтернатива — выдача абонем�
 - `KNOWLEDGE_BASE.md` — база знаний: бриф сотрудников, решения владельца
   (всё на своём сервере, маленький лимит видео, перенос из Платрума вручную),
   что вошло в первую версию, архитектура, Этап 2 и бэклог.
+- `MASSAGE.md` — «Массаж» в портале (2026-12-28): решения, разделы, устройство,
+  связь с сайтом записи NEBA, подарочные массажи, переключение, что дальше.
 - `MASSAGE_BOOKING.md` — запись на массаж NEBA в приложении Lady Stretch:
   API системы записи NEBA (репозиторий `booking-system`), экраны шаг за
   шагом, тексты, готовый модуль API.

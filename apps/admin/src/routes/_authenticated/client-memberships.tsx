@@ -300,6 +300,8 @@ type Row = {
     personal_count: number | null;
     /** Диагностик тела в номенклатуре. */
     diagnostics_count?: number | null;
+    /** Подарочных массажей в номенклатуре. */
+    massages_count?: number | null;
   } | null;
   membership_status: string | null;
   visits_left: number | null;
@@ -307,6 +309,8 @@ type Row = {
   personal_left: number | null;
   /** Остаток диагностик тела (2026-10-15_zz_diagnostics_client_requests.sql). */
   diagnostics_left: number | null;
+  /** Остаток подарочных массажей (2026-12-28_zzz_massage.sql). */
+  massages_left: number | null;
   ends_at: string | null;
   payments: Payment[];
   payment_state: PaymentState;
@@ -327,7 +331,7 @@ const COLUMNS =
   "id, studio_id, client_id, admin_name, seller_id, trainer_id, trainer_name, sold_at, total_amount, paid_amount, " +
   "sale_kind, source, promo_code, comment, membership_note, clients, memberships, " +
   "membership_status, visits_left, personal_left, ends_at, payments, payment_state, " +
-  "membership_started_at, starts_on_first_visit, diagnostics_left, added_via, " +
+  "membership_started_at, starts_on_first_visit, diagnostics_left, massages_left, added_via, " +
   "studio_name, transferred_from_name, transferred_at, membership_state";
 // Фильтры по продавцу, остатку и статусу — колонки seller_id, balance_left и
 // membership_state (db/migrations/2026-10-18_zzzzz_client_packages_filters.sql).
@@ -1179,7 +1183,8 @@ function StripeLegend() {
 /**
  * Баланс абонемента: групповые тренировки (у пакета персональных их нет) и
  * отдельной строкой персональные — у пакета персональных и у пакета
- * тренировок с подарочными; диагностики — если входят в абонемент.
+ * тренировок с подарочными; диагностики и подарочные массажи — если входят в
+ * абонемент.
  */
 function Balance({ row }: { row: Row }) {
   const m = row.memberships;
@@ -1187,6 +1192,7 @@ function Balance({ row }: { row: Row }) {
   const isPersonal = m?.kind === "personal";
   const personalTotal = m?.personal_count ?? 0;
   const diagnosticsTotal = m?.diagnostics_count ?? 0;
+  const massagesTotal = m?.massages_count ?? 0;
   const line = (left: number | null, total: number | null, unit: string) => (
     <div>
       {left ?? "—"}
@@ -1201,6 +1207,8 @@ function Balance({ row }: { row: Row }) {
       {!isPersonal && line(row.visits_left, m?.visits_count ?? null, "трен.")}
       {(isPersonal || personalTotal > 0) && line(row.personal_left, personalTotal || null, "перс.")}
       {diagnosticsTotal > 0 && line(row.diagnostics_left, diagnosticsTotal, "диагн.")}
+      {(massagesTotal > 0 || (row.massages_left ?? 0) > 0) &&
+        line(row.massages_left, massagesTotal || null, "масс.")}
     </>
   );
 }
@@ -1214,6 +1222,7 @@ function carryoverParts(row: Row) {
     Групповые: "трен.",
     Персональные: "перс.",
     Диагностики: "диагн.",
+    Массажи: "масс.",
   };
   return membershipBalance({ ...row, kind: "carryover" }).map(
     (l) => `${l.left ?? "—"} ${unit[l.label] ?? ""}`,
@@ -1239,12 +1248,15 @@ function BalanceInline({ row }: { row: Row }) {
   const isPersonal = m?.kind === "personal";
   const personalTotal = m?.personal_count ?? 0;
   const diagnosticsTotal = m?.diagnostics_count ?? 0;
+  const massagesTotal = m?.massages_count ?? 0;
   const part = (left: number | null, total: number | null, unit: string) =>
     `${left ?? "—"}${left != null && total ? `/${total}` : ""} ${unit}`;
   const parts = [
     !isPersonal && part(row.visits_left, m?.visits_count ?? null, "трен."),
     (isPersonal || personalTotal > 0) && part(row.personal_left, personalTotal || null, "перс."),
     diagnosticsTotal > 0 && part(row.diagnostics_left, diagnosticsTotal, "диагн."),
+    (massagesTotal > 0 || (row.massages_left ?? 0) > 0) &&
+      part(row.massages_left, massagesTotal || null, "масс."),
   ].filter(Boolean);
   return <span className="text-muted-foreground">{parts.join(" · ")}</span>;
 }

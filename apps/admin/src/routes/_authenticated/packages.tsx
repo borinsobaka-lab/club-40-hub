@@ -72,6 +72,8 @@ const TIPS = {
     "Сколько персональных тренировок входит в пакет в подарок. Это отдельный баланс: списывается, когда отмечено посещение персонального занятия. 0 — нет.",
   personal:
     "Сколько персональных тренировок в пакете. С баланса списывается одна, когда администратор отмечает посещение персонального занятия.",
+  massages:
+    "Сколько массажей в подарок входит в абонемент. Клиента записывают в разделе «Массаж» с отметкой «Подарочный»: массаж спишется с абонемента и вернётся, если запись отменят. Действует для новых продаж. 0 — нет.",
   diagnostics:
     "Сколько диагностик тела входит в абонемент. Это отдельный баланс: списывается, когда отмечено посещение диагностики в расписании. В «В подарок» не показывается — для клиента напишите в «Что входит». 0 — нет.",
   duration: "Считается от даты продажи.",
@@ -151,6 +153,8 @@ type Package = {
   personal_count: number;
   /** Диагностик тела в абонементе (0 — нет), отдельный баланс. */
   diagnostics_count: number;
+  /** Подарочных массажей (2026-12-28_zzz_massage.sql). */
+  massages_count: number;
   is_active: boolean;
   /** Порядок в таблице и в приложении (по возрастанию, перетаскивание строк). */
   sort_order: number;
@@ -174,17 +178,17 @@ type Package = {
 type PackageDraft = Omit<Package, "id" | "studio_id" | "sort_order">;
 
 const COLUMNS =
-  "id, studio_id, name, description, visits_count, duration_days, price, max_payments, kind, personal_count, diagnostics_count, is_active, sort_order, tag_text, tag_style, gift_text, full_price, savings_amount, price_per_class, benefits, translations";
+  "id, studio_id, name, description, visits_count, duration_days, price, max_payments, kind, personal_count, diagnostics_count, massages_count, is_active, sort_order, tag_text, tag_style, gift_text, full_price, savings_amount, price_per_class, benefits, translations";
 
 /** «Тренировок» в таблице: обычные и персональные по типу номенклатуры. */
 function trainingsLabel(p: Package) {
   if (p.kind === "carryover") return "у каждого свой";
-  const diagnostics = p.diagnostics_count > 0 ? ` + ${p.diagnostics_count} диагн.` : "";
-  if (p.kind === "personal") return `${p.personal_count} перс.${diagnostics}`;
+  const extra =
+    (p.diagnostics_count > 0 ? ` + ${p.diagnostics_count} диагн.` : "") +
+    (p.massages_count > 0 ? ` + ${p.massages_count} масс.` : "");
+  if (p.kind === "personal") return `${p.personal_count} перс.${extra}`;
   const visits = p.visits_count ?? "—";
-  return (
-    (p.personal_count > 0 ? `${visits} + ${p.personal_count} перс.` : String(visits)) + diagnostics
-  );
+  return (p.personal_count > 0 ? `${visits} + ${p.personal_count} перс.` : String(visits)) + extra;
 }
 
 /** Сортировка колонок (lib/table-sort.ts); «Тренировок» — основное число пакета. */
@@ -575,6 +579,9 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
   const [diagnosticsCount, setDiagnosticsCount] = useState(
     init?.kind !== "trial" && init?.diagnostics_count ? String(init.diagnostics_count) : "",
   );
+  const [massagesCount, setMassagesCount] = useState(
+    init?.kind !== "trial" && init?.massages_count ? String(init.massages_count) : "",
+  );
   const [durationDays, setDurationDays] = useState(
     init?.duration_days != null ? String(init.duration_days) : "",
   );
@@ -625,6 +632,7 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
         visits_count: null,
         personal_count: 0,
         diagnostics_count: 0,
+        massages_count: 0,
         duration_days: null,
         price: 0,
         max_payments: 1,
@@ -676,6 +684,14 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
         : Number(diagnosticsCount.trim());
     if (!Number.isInteger(diagnostics) || diagnostics < 0) {
       toast.error("Диагностик — целое число (0 — нет)");
+      return;
+    }
+    const massages =
+      kind === "trial" || isSingle || massagesCount.trim() === ""
+        ? 0
+        : Number(massagesCount.trim());
+    if (!Number.isInteger(massages) || massages < 0 || massages > 100) {
+      toast.error("Подарочных массажей — целое число от 0 до 100");
       return;
     }
     const days = isSingle ? SINGLE_VISIT.durationDays : positiveInt(durationDays);
@@ -733,6 +749,7 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
       visits_count: visits,
       personal_count: personal,
       diagnostics_count: diagnostics,
+      massages_count: massages,
       duration_days: days,
       price: priceNum,
       max_payments: payments,
@@ -895,9 +912,9 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
             )}
 
             {kind !== "trial" && !isSingle && !isCarryover && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {kind === "package" && (
-                  <FormField label="Персональных в подарок" tip={TIPS.giftPersonal} optional>
+                  <FormField label="Персональных в подарок" tip={TIPS.giftPersonal}>
                     <Input
                       type="number"
                       min={0}
@@ -907,12 +924,22 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
                     />
                   </FormField>
                 )}
-                <FormField label="Диагностик" tip={TIPS.diagnostics} optional>
+                <FormField label="Диагностик" tip={TIPS.diagnostics}>
                   <Input
                     type="number"
                     min={0}
                     value={diagnosticsCount}
                     onChange={(e) => setDiagnosticsCount(e.target.value)}
+                    placeholder="0"
+                  />
+                </FormField>
+                <FormField label="Массажей в подарок" tip={TIPS.massages}>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={massagesCount}
+                    onChange={(e) => setMassagesCount(e.target.value)}
                     placeholder="0"
                   />
                 </FormField>
