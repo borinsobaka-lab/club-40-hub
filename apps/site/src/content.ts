@@ -94,13 +94,6 @@ export const MORE_DIRS: { name: T; text: T }[] = [
   { name: ["Sculpt TRX", "Sculpt TRX"], text: ["Силовая работа с петлями на всё тело.", "Whole-body strength work with straps."] },
 ];
 
-export const STATS: { n: string; t: T }[] = [
-  { n: "3 500+", t: ["девушек уже занимались у нас", "women have trained with us"] },
-  { n: "10 000+", t: ["групповых тренировок проведено", "group classes held"] },
-  { n: "45 000+", t: ["посещений за всё время", "visits so far"] },
-  { n: "2023", t: ["год, когда всё началось", "the year it all began"] },
-];
-
 export const STORY: { when: T; title: T; text: T[]; img: string }[] = [
   { when: ["Октябрь 2023", "October 2023"], title: ["С этого всё началось", "How it all began"], img: "vake2", text: [
     ["Мы открыли первую студию Lady Stretch в районе Ваке. Хотелось создать место, куда приятно приходить ради тренировок и ради самой атмосферы.", "We opened the first Lady Stretch studio in Vake. We wanted a place you would enjoy coming to for the training and for the atmosphere itself."],
