@@ -1,10 +1,26 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Cat, Moon, RefreshCw, Sun, X } from "lucide-react";
+import { Cat, Moon, RefreshCw, Sun } from "lucide-react";
 import { StudioSwitcher } from "@/components/studio-switcher";
+import { MOBILE_HEADER_ICON, MobileHeader } from "@/components/mobile-header";
 import { Button } from "@/components/ui/button";
+import { WINDOW_CLOSE_PLACE } from "@/components/ui/window-button-place";
+import { WindowButton, WindowCloseIcon } from "@/components/ui/window-button";
+import { WindowOpenFlag } from "@/hooks/use-window-stage";
+import { WORKSPACE_BACKDROP } from "@/lib/backdrop";
+import { FLOATING_STACK_CLASS } from "@/lib/floating-layout";
 import { HeaderClientSearch } from "@/components/header-client-search";
 import { KbBaseTabs, KbHeaderSearch } from "@/components/kb/kb-header";
 import { WorkdayButton } from "@/components/workday/workday-button";
@@ -24,12 +40,27 @@ const KateChat = lazy(() => loadKateChat().then((m) => ({ default: m.KateChat })
  * Действия страницы («Продажа», «Добавить тренировку»…) — крупные кнопки,
  * плавающие в правом нижнем углу рабочей области. AdminShell ставит сюда
  * свой проп `actions`; раздел, где действие зависит от таба («Прочие
- * продажи»), рендерит FloatingActions сам — где угодно внутри страницы.
+ * продажи»), рендерит FloatingActions сам — где угодно внутри страницы:
+ * порталом они встают в тот же угол (FabSlotContext).
  * Размер и тень кнопок — `.fab-actions` в styles.css: на месте кнопкам
  * размер не задаём, там же запас снизу у main.
  * Рендерить один раз: внутри бывают диалоги со своим состоянием.
  */
+/**
+ * Место в плавающем углу AdminShell для FloatingActions, поставленного внутри
+ * страницы: undefined — вне AdminShell (рисуется на месте), null — угол ещё
+ * не смонтирован (ничего не рисуем, чтобы кнопка не мелькнула сверху).
+ */
+const FabSlotContext = createContext<HTMLElement | null | undefined>(undefined);
+
 export function FloatingActions({ children }: { children: ReactNode }) {
+  const slot = useContext(FabSlotContext);
+  if (slot === undefined) return <FloatingActionsBox>{children}</FloatingActionsBox>;
+  if (slot === null) return null;
+  return createPortal(<FloatingActionsBox>{children}</FloatingActionsBox>, slot);
+}
+
+function FloatingActionsBox({ children }: { children: ReactNode }) {
   // Ширина кнопок — в --fab-width у рабочей области: по ней пагинация
   // отодвигает свои стрелки левее кнопок (styles.css, .data-pagination).
   const ref = useRef<HTMLDivElement>(null);
@@ -49,25 +80,50 @@ export function FloatingActions({ children }: { children: ReactNode }) {
   return (
     <div
       ref={ref}
-      className="fab-actions fixed right-4 bottom-[calc(1rem+var(--mobile-tabbar-h,0px))] z-40 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-3 sm:right-6 sm:bottom-[calc(1.5rem+var(--mobile-tabbar-h,0px))] lg:right-8 lg:bottom-8"
+      className="fab-actions pointer-events-auto flex flex-wrap items-center justify-end gap-3"
     >
       {children}
     </div>
   );
 }
 
+/**
+ * Высота плавающего угла — в --fab-stack-h у рабочей области: по ней
+ * считается запас снизу (--fab-clear в styles.css), даже когда кнопки
+ * перенеслись на вторую строку.
+ */
+function measureFloatingStack(el: HTMLDivElement | null) {
+  const main = el?.closest<HTMLElement>(".admin-main");
+  if (!el || !main) return;
+  const observer = new ResizeObserver(() =>
+    main.style.setProperty("--fab-stack-h", `${el.offsetHeight}px`),
+  );
+  observer.observe(el);
+  return () => {
+    observer.disconnect();
+    main.style.removeProperty("--fab-stack-h");
+  };
+}
+
 export function AdminShell({
   title,
   actions,
   children,
+  fill = false,
 }: {
   title: string;
   actions?: ReactNode;
   children: ReactNode;
+  /**
+   * Страница высотой по экрану со своей прокруткой внутри (CRM: доска сделок,
+   * диалоги): на телефоне лист не растёт за содержимым.
+   */
+  fill?: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [kateOpen, setKateOpen] = useState(false);
+  const [fabSlot, setFabSlot] = useState<HTMLElement | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // База знаний — своя шапка (решение владельца 2026-10-25): вкладки баз и
@@ -116,6 +172,46 @@ export function AdminShell({
     </Button>
   );
 
+  // Шапка телефона (до md): кнопки — только иконкой, без кружков.
+  const mobileHeader = (
+    <MobileHeader
+      title={kb ? "База знаний" : title}
+      refreshing={refreshing}
+      onRefresh={() => void refresh()}
+      extras={
+        kb ? (
+          <button
+            type="button"
+            className={MOBILE_HEADER_ICON}
+            aria-pressed={kbDarkTheme}
+            aria-label={kbDarkTheme ? "Светлая тема" : "Тёмная тема"}
+            onClick={toggleKbTheme}
+          >
+            {kbDarkTheme ? <Sun /> : <Moon />}
+          </button>
+        ) : !network ? (
+          <button
+            type="button"
+            className={cn(MOBILE_HEADER_ICON, "text-violet-500")}
+            aria-label="Kate — AI ассистент"
+            onClick={() => setKateOpen(true)}
+            onFocus={() => void loadKateChat()}
+          >
+            <Cat />
+          </button>
+        ) : null
+      }
+      below={
+        kb ? (
+          kbBaseId && <KbHeaderSearch key={kbBaseId} baseId={kbBaseId} className="min-w-0 flex-1" />
+        ) : !network ? (
+          <HeaderClientSearch className="min-w-0 flex-1" />
+        ) : null
+      }
+      after={kb ? <KbBaseTabs /> : null}
+    />
+  );
+
   return (
     <>
       {kb ? (
@@ -126,7 +222,7 @@ export function AdminShell({
         // название статьи и так крупно над текстом.
         <header
           className={cn(
-            "flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-2 text-foreground lg:h-16 lg:gap-3 lg:px-4 lg:py-0",
+            "flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-2 text-foreground max-md:hidden lg:h-16 lg:gap-3 lg:px-4 lg:py-0",
             KB_HEADER_GRID,
           )}
         >
@@ -173,14 +269,15 @@ export function AdminShell({
         2026-10-26: поиск «скакал» при переходе между разделами). С lg до xl
         места на равные колонки нет — заголовок берёт ширину по тексту.
         Узкий экран (до lg): первая строка — заголовок, «Обновить»,
-        «Рабочий день» (до md он в нижней панели — MobileTabBar), Kate; поиск — второй строкой на всю ширину, а выбор
-        клуба — в низ меню (AppSidebar).
+        «Рабочий день», Kate; поиск — второй строкой на всю ширину, а выбор
+        клуба — в низ меню (AppSidebar). На телефоне (до md) шапка своя —
+        MobileHeader внутри рабочей области.
         Действия страницы в шапку больше не ставим — они плавают в правом
         нижнем углу (FloatingActions).
       */}
           <header
             className={cn(
-              "flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-2 lg:h-16 lg:flex-nowrap lg:gap-3 lg:px-4 lg:py-0",
+              "flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-2 max-md:hidden lg:h-16 lg:flex-nowrap lg:gap-3 lg:px-4 lg:py-0",
               !network && MAIN_HEADER_GRID,
             )}
           >
@@ -251,37 +348,56 @@ export function AdminShell({
       */}
       <main
         className={cn(
-          "admin-main flex-1 overflow-auto p-3 sm:p-4 lg:p-6",
-          kb && "bg-background text-foreground",
+          "admin-main admin-main-sheet flex-1 overflow-auto p-3 sm:p-4 lg:p-6",
+          // База знаний — на белом, прочие разделы — канва с градиентом.
+          kb ? "bg-background text-foreground" : WORKSPACE_BACKDROP,
         )}
       >
-        {children}
-        {actions && <FloatingActions>{actions}</FloatingActions>}
+        {mobileHeader}
+        <div
+          className={cn(
+            // С md обёртки как бы нет (contents) — раскладка страниц прежняя.
+            "admin-sheet md:contents",
+            fill && "admin-sheet-fill",
+            kb
+              ? "max-md:bg-background"
+              : "max-md:soft-backdrop max-md:[--backdrop-base:var(--background)]",
+          )}
+        >
+          <FabSlotContext.Provider value={fabSlot}>{children}</FabSlotContext.Provider>
+        </div>
+        <div ref={measureFloatingStack} className={FLOATING_STACK_CLASS}>
+          {actions && <FloatingActionsBox>{actions}</FloatingActionsBox>}
+          {/* Сюда порталом встают FloatingActions из самой страницы. */}
+          <div ref={setFabSlot} className="contents" />
+        </div>
       </main>
 
       <DialogPrimitive.Root open={kateOpen} onOpenChange={setKateOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/20 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/20 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
           {/* На телефоне чат — во весь экран: в окне 80vh клавиатура съедала ленту. */}
           <DialogPrimitive.Content className="fixed inset-0 z-50 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 md:inset-auto md:left-1/2 md:top-1/2 md:w-[calc(100vw-2rem)] md:max-w-3xl lg:max-w-5xl md:-translate-x-1/2 md:-translate-y-1/2 md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95">
+            <WindowOpenFlag />
             <DialogPrimitive.Title className="sr-only">Kate — AI ассистент</DialogPrimitive.Title>
             <DialogPrimitive.Description className="sr-only">
               Спросите Kate о клиентах, тренерах, расписании или абонементах.
             </DialogPrimitive.Description>
             <Suspense
               fallback={
-                <div className="mx-auto h-dvh w-full max-w-3xl lg:max-w-5xl rounded-lg border bg-background max-md:rounded-none max-md:border-0 md:h-[min(80vh,720px)]" />
+                <div className="mx-auto h-[var(--app-height,100dvh)] w-full max-w-3xl lg:max-w-5xl rounded-lg border bg-background max-md:rounded-none max-md:border-0 md:h-[min(80vh,720px)]" />
               }
             >
               <KateChat
-                heightClass="h-dvh max-md:bg-background max-md:pb-[env(safe-area-inset-bottom)] md:h-[min(80vh,720px)]"
+                heightClass="h-[var(--app-height,100dvh)] max-md:bg-background max-md:pb-[env(safe-area-inset-bottom)] md:h-[min(80vh,720px)]"
                 fullscreenOnMobile
               />
             </Suspense>
             {/* Во весь экран подложки не видно — закрыть окно иначе нечем. */}
-            <DialogPrimitive.Close className="absolute right-2 top-2 z-20 inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden">
-              <X className="h-5 w-5" />
-              <span className="sr-only">Закрыть</span>
+            <DialogPrimitive.Close asChild>
+              <WindowButton className={cn(WINDOW_CLOSE_PLACE, "z-20 md:hidden")}>
+                <WindowCloseIcon />
+              </WindowButton>
             </DialogPrimitive.Close>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   draggable,
   dropTargetForElements,
@@ -8,6 +8,7 @@ import { Plus } from "lucide-react";
 import { StaffAvatar } from "@/components/employee-photo";
 import { Button } from "@/components/ui/button";
 import { useDragScroll } from "@/hooks/use-drag-scroll";
+import { useBoardTouchDrag, useCoarsePointer } from "@/lib/board-touch-drag";
 import type { ContactUnread } from "@/lib/crm/data";
 import { ageLabel, sumBudget } from "@/lib/crm/logic";
 import type { CrmDeal, CrmPerson, CrmStage } from "@/lib/crm/types";
@@ -21,8 +22,9 @@ const DRAG_TYPE = "crm-deal";
  * Канбан воронки: колонка на этап (число сделок и сумма бюджета), карточки
  * перетаскиваются между этапами. Доску листают вбок и мышью: нажать на
  * пустое место и вести в сторону (`useDragScroll`; у мыши на Windows
- * горизонтальной прокрутки нет). На телефоне — прокрутка вбок, этап сделки
- * меняется в её карточке.
+ * горизонтальной прокрутки нет). На телефоне карточку переносят пальцем:
+ * подержал — карточка поднимается (`useBoardTouchDrag`), повёл — доска у края
+ * листается сама; повёл сразу — обычная прокрутка.
  */
 export function Kanban({
   stages,
@@ -77,6 +79,10 @@ export function Kanban({
               closed={stage.kind !== "open"}
               now={now}
               onOpen={onOpen}
+              onTouchDrop={(stageId) => {
+                const target = stages.find((s) => s.id === stageId);
+                if (target && target.id !== deal.stage_id) onMove(deal, target);
+              }}
             />
           ))}
         </Column>
@@ -124,8 +130,10 @@ function Column({
     <section
       ref={ref}
       aria-label={stage.name}
+      data-board-drop={stage.id}
       className={cn(
         "flex w-72 shrink-0 flex-col rounded-lg border bg-background transition-colors",
+        "data-[board-over]:border-brand data-[board-over]:bg-brand/5",
         over && "border-brand bg-brand/5",
       )}
     >
@@ -177,6 +185,7 @@ function DealTile({
   closed,
   now,
   onOpen,
+  onTouchDrop,
 }: {
   deal: CrmDeal;
   due: string | undefined;
@@ -186,15 +195,29 @@ function DealTile({
   closed: boolean;
   now: Date;
   onOpen: (dealId: string) => void;
+  /** Отпустили пальцем над этапом (телефон). */
+  onTouchDrop: (stageId: string) => void;
 }) {
   const ref = useRef<HTMLButtonElement | null>(null);
+  const coarse = useCoarsePointer();
+  const touch = useBoardTouchDrag<HTMLButtonElement>({ enabled: true, onDrop: onTouchDrop });
+  const { ref: touchRef, consumeClick, touchBusy } = touch;
+  const setRef = useCallback(
+    (el: HTMLButtonElement | null) => {
+      ref.current = el;
+      touchRef(el);
+    },
+    [touchRef],
+  );
   const [dragging, setDragging] = useState(false);
   const latest = useRef(deal);
   latest.current = deal;
 
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    // Пальцем карточку тащит useBoardTouchDrag: «родное» перетаскивание
+    // на телефоне спорит с долгим нажатием.
+    if (!element || coarse) return;
     return draggable({
       element,
       getInitialData: () => ({
@@ -205,17 +228,24 @@ function DealTile({
       onDragStart: () => setDragging(true),
       onDrop: () => setDragging(false),
     });
-  }, []);
+  }, [coarse]);
 
   const contact = deal.contact;
   const showContact = contact && contact.name !== deal.title;
   return (
     <button
-      ref={ref}
+      ref={setRef}
       type="button"
-      onClick={() => onOpen(deal.id)}
+      data-board-card={deal.id}
+      onClick={() => {
+        if (!consumeClick()) onOpen(deal.id);
+      }}
+      onContextMenu={(e) => {
+        // Меню долгого нажатия Android мешало бы поднять карточку.
+        if (touchBusy()) e.preventDefault();
+      }}
       className={cn(
-        "w-full cursor-pointer rounded-md border bg-background p-2.5 text-left shadow-xs transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "w-full cursor-pointer rounded-md data-[board-dragging]:opacity-40 max-md:select-none max-md:[-webkit-touch-callout:none] border bg-background p-2.5 text-left shadow-xs transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         unread && "border-brand/50",
         dragging && "opacity-40",
       )}
@@ -238,14 +268,14 @@ function DealTile({
       {(deal.tags.length > 0 || contact?.client_id) && (
         <div className="mt-1.5 flex flex-wrap gap-1">
           {contact?.client_id && (
-            <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] text-emerald-800">
+            <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-800">
               клиент
             </span>
           )}
           {deal.tags.map((t) => (
             <span
               key={t}
-              className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+              className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
             >
               #{t}
             </span>
@@ -255,7 +285,7 @@ function DealTile({
       {unread && !closed && (
         <div className="mt-2 flex items-center gap-1.5 rounded-md bg-brand/10 px-2 py-1 text-xs">
           {unread.count > 0 && (
-            <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white">
+            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-destructive px-1 text-xs font-semibold text-white">
               {unread.count}
             </span>
           )}

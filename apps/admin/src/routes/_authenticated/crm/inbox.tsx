@@ -86,7 +86,7 @@ function CrmInboxPage() {
   };
 
   return (
-    <AdminShell title="Диалоги">
+    <AdminShell title="Диалоги" fill>
       <div className="flex h-full min-h-0 overflow-hidden rounded-lg border bg-background">
         {/* Список диалогов; на телефоне скрыт, пока открыт диалог */}
         <div
@@ -101,7 +101,7 @@ function CrmInboxPage() {
                 value={accountId || "all"}
                 onValueChange={(v) => setAccountId(v === "all" ? "" : v)}
               >
-                <SelectTrigger aria-label="Аккаунт" className="min-w-0 flex-1">
+                <SelectTrigger aria-label="Аккаунт" className="min-w-0 flex-1 max-md:basis-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -184,7 +184,7 @@ function CrmInboxPage() {
                     {c.unread_count > 0 && <CountBadge count={c.unread_count} />}
                   </span>
                   <span className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                       {accountLabel(accountMap.get(c.account_id))}
                     </span>
                     <WaitBadge since={c.waiting_since} now={now} />

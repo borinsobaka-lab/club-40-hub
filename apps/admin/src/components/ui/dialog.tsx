@@ -2,8 +2,14 @@
 
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
 
+import { UnsavedChangesDialog, UnsavedFormProvider } from "@/components/ui/unsaved-changes";
+import { WINDOW_CLOSE_PLACE } from "@/components/ui/window-button-place";
+import { WindowButton, WindowCloseIcon } from "@/components/ui/window-button";
+import { useUnsavedFormHandlers, useUnsavedGuard } from "@/hooks/use-unsaved-changes";
+import { useSharedRef } from "@/hooks/use-shared-ref";
+import { WindowStage } from "@/hooks/use-window-stage";
+import { checkRequired } from "@/lib/required-fields";
 import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
@@ -21,7 +27,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className,
     )}
     {...props}
@@ -39,35 +45,78 @@ const DialogContent = React.forwardRef<
      */
     anchor?: "center" | "top";
   }
->(({ className, children, anchor = "center", ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        // От sm — окно по центру. На телефоне — шторка снизу во всю ширину:
-        // кнопки подвала под большим пальцем, а поля не зажаты отступами по
-        // 16px с каждой стороны. max-w-* страниц (max-w-lg, max-w-2xl) на
-        // телефоне снимает max-sm:max-w-none: twMerge оставляет оба класса
-        // (разные варианты), а медиа-вариант в CSS идёт позже.
-        "fixed z-50 flex flex-col overflow-hidden border bg-background shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-        "inset-x-0 bottom-0 max-h-[92dvh] w-full max-w-lg rounded-t-xl max-sm:max-w-none max-sm:pb-[env(safe-area-inset-bottom)] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
-        "sm:inset-x-auto sm:bottom-auto sm:left-[50%] sm:top-[50%] sm:max-h-[85vh] sm:w-[calc(100%-2rem)] sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95",
-        anchor === "top" && "sm:top-[7vh] sm:translate-y-0",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      {/* Крестик — полноценная кнопка 32px (раньше голая иконка 16px, в которую
-          трудно попасть); стоит по центру строки заголовка шапки. */}
-      <DialogPrimitive.Close className="absolute right-3 top-3 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
-        <X className="h-4 w-4" />
-        <span className="sr-only">Закрыть</span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-));
+>(
+  (
+    { className, children, anchor = "center", onEscapeKeyDown, onInteractOutside, ...props },
+    ref,
+  ) => {
+    const [contentRef, setRefs] = useSharedRef(ref);
+    const closeRef = React.useRef<HTMLButtonElement | null>(null);
+    // Правили форму окна — закрыть молча нельзя (components/ui/unsaved-changes.tsx).
+    const guard = useUnsavedGuard(contentRef);
+    return (
+      <DialogPortal>
+        <DialogOverlay />
+        <DialogPrimitive.Content
+          ref={setRefs}
+          // Высота и низ шторки на телефоне — с учётом клавиатуры (styles.css).
+          data-dialog-content=""
+          className={cn(
+            // От sm — окно по центру. На телефоне — шторка снизу во всю ширину:
+            // кнопки подвала под большим пальцем, а поля не зажаты отступами по
+            // 16px с каждой стороны. max-w-* страниц (max-w-lg, max-w-2xl) на
+            // телефоне снимает max-sm:max-w-none: twMerge оставляет оба класса
+            // (разные варианты), а медиа-вариант в CSS идёт позже.
+            "fixed z-50 flex flex-col overflow-hidden border bg-background outline-none shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out",
+            // На телефоне шторка только едет, на компьютере — проявляется и чуть растёт.
+            "ease-window data-[state=closed]:duration-180 data-[state=open]:duration-280 sm:data-[state=closed]:duration-150 sm:data-[state=open]:duration-200 sm:data-[state=closed]:fade-out-0 sm:data-[state=open]:fade-in-0",
+            "inset-x-0 bottom-0 max-h-[92dvh] w-full max-w-lg rounded-t-xl max-sm:max-w-none data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+            "sm:inset-x-auto sm:bottom-auto sm:left-[50%] sm:top-[50%] sm:max-h-[85dvh] sm:w-[calc(100%-2rem)] sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95",
+            anchor === "top" && "sm:top-[7vh] sm:translate-y-0",
+            className,
+          )}
+          onEscapeKeyDown={(e) => {
+            // Открыт список «кого упомянуть» — Esc закрывает его, а не окно.
+            if (contentRef.current?.querySelector("[data-mention-list]")) e.preventDefault();
+            onEscapeKeyDown?.(e);
+            if (!e.defaultPrevented && guard.shouldAsk()) {
+              e.preventDefault();
+              guard.ask();
+            }
+          }}
+          onInteractOutside={(e) => {
+            onInteractOutside?.(e);
+            if (!e.defaultPrevented && guard.shouldAsk()) {
+              e.preventDefault();
+              // Фокус ушёл из окна — просто не закрываем; нажали мимо — спросим.
+              if (e.type !== "dismissableLayer.focusOutside") guard.ask();
+            }
+          }}
+          {...props}
+        >
+          <WindowStage window={contentRef}>
+            <UnsavedFormProvider guard={guard}>{children}</UnsavedFormProvider>
+          </WindowStage>
+          <DialogPrimitive.Close asChild>
+            <WindowButton
+              ref={closeRef}
+              onClick={(e) => {
+                if (guard.shouldAsk()) {
+                  e.preventDefault();
+                  guard.ask();
+                }
+              }}
+              className={WINDOW_CLOSE_PLACE}
+            >
+              <WindowCloseIcon />
+            </WindowButton>
+          </DialogPrimitive.Close>
+          <UnsavedChangesDialog guard={guard} close={() => closeRef.current?.click()} />
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    );
+  },
+);
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 /**
@@ -78,9 +127,9 @@ DialogContent.displayName = DialogPrimitive.Content.displayName;
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      // Текст всегда слева — по центру (как в shadcn на мобильных) он
+      // Справа — место крестика. Текст всегда слева — по центру (как в shadcn на мобильных) он
       // отрывался от полей, которые выровнены влево.
-      "flex shrink-0 flex-col space-y-1.5 border-b px-4 py-4 pr-12 text-left sm:px-6",
+      "flex shrink-0 flex-col space-y-1.5 border-b px-4 py-4 pr-14 text-left sm:pl-6",
       className,
     )}
     {...props}
@@ -106,23 +155,47 @@ DialogBody.displayName = "DialogBody";
  */
 const DialogForm = ({
   onSubmit,
+  confirmClose = true,
   className,
   ...props
-}: Omit<React.FormHTMLAttributes<HTMLFormElement>, "onSubmit"> & { onSubmit: () => void }) => (
-  <form
-    noValidate
-    className={cn("flex min-h-0 flex-1 flex-col", className)}
-    onSubmit={(e) => {
-      e.preventDefault();
-      // React ведёт события по дереву компонентов, а не по DOM: submit формы
-      // из вложенного окна (портал) иначе всплыл бы до формы внешнего окна и
-      // отправил бы и её.
-      e.stopPropagation();
-      onSubmit();
-    }}
-    {...props}
-  />
-);
+}: Omit<React.FormHTMLAttributes<HTMLFormElement>, "onSubmit"> & {
+  /**
+   * `form` — сама форма: показать незаполненное (`remindRequired`,
+   * lib/required-fields.ts). `submitter` — нажатая кнопка; null — отправил код
+   * («Сохранить» в вопросе «Сохранить изменения?»).
+   */
+  onSubmit: (form: HTMLFormElement, submitter: HTMLElement | null) => void;
+  /**
+   * Спрашивать «Сохранить изменения?», если форму правили и окно закрывают
+   * крестиком, Esc или нажатием мимо. false — окна выбора и поиска, где
+   * терять нечего.
+   */
+  confirmClose?: boolean;
+}) => {
+  const unsaved = useUnsavedFormHandlers(confirmClose);
+  return (
+    <form
+      noValidate
+      ref={unsaved?.ref}
+      className={cn("flex min-h-0 flex-1 flex-col", className)}
+      onInput={unsaved?.onInput}
+      onChange={unsaved?.onChange}
+      onClick={unsaved?.onClick}
+      onDrop={unsaved?.onDrop}
+      onSubmit={(e) => {
+        e.preventDefault();
+        // React ведёт события по дереву компонентов, а не по DOM: submit формы
+        // из вложенного окна (портал) иначе всплыл бы до формы внешнего окна и
+        // отправил бы и её.
+        e.stopPropagation();
+        // Пустые поля со звёздочкой: назвать их и показать, не сохраняя.
+        if (!checkRequired(e.currentTarget)) return;
+        onSubmit(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+      }}
+      {...props}
+    />
+  );
+};
 DialogForm.displayName = "DialogForm";
 
 /**
@@ -135,7 +208,7 @@ DialogForm.displayName = "DialogForm";
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex shrink-0 flex-wrap justify-end gap-2 border-t px-4 py-3 max-sm:[&>*]:flex-1 sm:px-6 sm:py-4",
+      "flex shrink-0 flex-wrap justify-end gap-2 border-t px-4 py-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] max-sm:[&>*]:flex-1 sm:px-6 sm:py-4",
       className,
     )}
     {...props}

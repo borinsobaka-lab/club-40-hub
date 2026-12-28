@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 
@@ -12,6 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { WORKSPACE_BACKDROP } from "@/lib/backdrop";
+import { FLOATING_STACK_CLASS } from "@/lib/floating-layout";
 import { MAIN_HEADER_GRID } from "@/lib/header-layout";
 import {
   KB_ACTIONS_SLOT,
@@ -93,12 +95,12 @@ export function CardSkeleton({ rows = 3, className }: { rows?: number; className
 export type ControlSkeleton = string | { label: string; icon?: boolean; className?: string };
 
 export function ControlSkeletonView({ control }: { control: ControlSkeleton }) {
-  if (typeof control === "string") return <Skeleton className={cn("h-10", control)} />;
+  if (typeof control === "string") return <Skeleton className={cn("h-10 max-md:h-9", control)} />;
   return (
     <Skeleton
       className={cn(
         // Болванка кнопки — пилюля, как Button; строка-класс выше — поле.
-        "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium",
+        "inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 max-md:h-9 text-sm font-medium",
         control.className,
       )}
     >
@@ -120,6 +122,7 @@ export function ShellSkeleton({
   actions = [],
   kb = false,
   network = false,
+  fill = false,
   children,
 }: {
   title: string;
@@ -129,6 +132,8 @@ export function ShellSkeleton({
   kb?: boolean;
   /** Раздел, общий для сети («Академия»): в шапке только заголовок. */
   network?: boolean;
+  /** Страница высотой по экрану — как `fill` у AdminShell. */
+  fill?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -136,7 +141,7 @@ export function ShellSkeleton({
       {kb ? (
         <header
           className={cn(
-            "flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-2 lg:h-16 lg:gap-3 lg:px-4 lg:py-0",
+            "flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-2 max-md:hidden lg:h-16 lg:gap-3 lg:px-4 lg:py-0",
             KB_HEADER_GRID,
           )}
         >
@@ -163,7 +168,7 @@ export function ShellSkeleton({
       ) : (
         <header
           className={cn(
-            "flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-2 lg:h-16 lg:flex-nowrap lg:gap-3 lg:px-4 lg:py-0",
+            "flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-2 max-md:hidden lg:h-16 lg:flex-nowrap lg:gap-3 lg:px-4 lg:py-0",
             !network && MAIN_HEADER_GRID,
           )}
         >
@@ -194,27 +199,69 @@ export function ShellSkeleton({
         </header>
       )}
       <main
-        className={cn("admin-main flex-1 overflow-auto p-3 sm:p-4 lg:p-6", kb && "bg-background")}
+        className={cn(
+          "admin-main admin-main-sheet flex-1 overflow-auto p-3 sm:p-4 lg:p-6",
+          kb ? "bg-background" : WORKSPACE_BACKDROP,
+        )}
         aria-busy="true"
       >
-        {children}
+        {/* Телефон — серая шапка и белый лист, как у AdminShell (MobileHeader). */}
+        <header className="sticky top-0 z-0 shrink-0 bg-mobile-header pb-3 md:hidden">
+          <div className="flex h-14 items-center gap-1 pr-2 pl-4">
+            <h1 className="min-w-0 truncate text-xl leading-tight font-semibold text-foreground/75">
+              {kb ? "База знаний" : title}
+            </h1>
+            <span className="-ml-1 inline-flex size-8 shrink-0 items-center justify-center">
+              <RefreshCw className="size-4 text-muted-foreground" />
+            </span>
+            {(kb || !network) && <Skeleton className="mr-1 ml-auto size-8 rounded-full" />}
+          </div>
+          {kb && (
+            <div className="flex gap-1 overflow-hidden px-3 pb-3">
+              {Array.from({ length: 3 }, (_, i) => (
+                <Skeleton key={i} className="h-9 w-32 shrink-0 rounded-full" />
+              ))}
+            </div>
+          )}
+          {(kb || !network) && (
+            <div className="px-3 pb-3">
+              <Skeleton className="h-9 w-full" />
+            </div>
+          )}
+        </header>
+        <div
+          className={cn(
+            "admin-sheet md:contents",
+            fill && "admin-sheet-fill",
+            kb
+              ? "max-md:bg-background"
+              : "max-md:soft-backdrop max-md:[--backdrop-base:var(--background)]",
+          )}
+        >
+          {children}
+        </div>
         {/* Плавающие действия — как FloatingActions: тот же контейнер,
             «пилюли» размера .fab-actions button. */}
         {actions.length > 0 && (
-          <div className="fab-actions fixed right-4 bottom-[calc(1rem+var(--mobile-tabbar-h,0px))] z-40 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-3 sm:right-6 sm:bottom-[calc(1.5rem+var(--mobile-tabbar-h,0px))] lg:right-8 lg:bottom-8">
-            {actions.map((a, i) => (
-              <ControlSkeletonView
-                key={i}
-                control={
-                  typeof a === "string"
-                    ? cn("h-12 rounded-full", a)
-                    : {
-                        ...a,
-                        className: cn("h-12 rounded-full px-5 text-[0.9375rem]", a.className),
-                      }
-                }
-              />
-            ))}
+          <div className={FLOATING_STACK_CLASS}>
+            <div className="fab-actions flex flex-wrap items-center justify-end gap-3">
+              {actions.map((a, i) => (
+                <ControlSkeletonView
+                  key={i}
+                  control={
+                    typeof a === "string"
+                      ? cn("h-12 rounded-full max-md:h-11", a)
+                      : {
+                          ...a,
+                          className: cn(
+                            "h-12 rounded-full px-5 text-[0.9375rem] max-md:h-11 max-md:text-sm",
+                            a.className,
+                          ),
+                        }
+                  }
+                />
+              ))}
+            </div>
           </div>
         )}
       </main>
@@ -231,30 +278,60 @@ export function ToolbarSkeleton({
   search = true,
   controls = [],
   children,
+  tabs,
+  sticky = false,
 }: {
   search?: boolean;
   controls?: ControlSkeleton[];
   children?: ReactNode;
+  /** Строка табов первого уровня — как проп `tabs` у TableToolbar. */
+  tabs?: ReactNode;
+  /** На телефоне закреплена под шапкой — как `sticky` у TableToolbar. */
+  sticky?: boolean;
 }) {
-  return (
-    <div className="table-toolbar flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2 sm:px-3">
-      {search && <Skeleton className="toolbar-search h-10 w-full max-w-96" />}
+  const stickyClass = sticky ? "mobile-sticky-bar" : undefined;
+  const hasRow = search || controls.length > 0 || !!children;
+  // На телефоне лишние фильтры за кнопкой — по тем же правилам, что у страницы.
+  const collapsible = controls.length >= (search ? 2 : 3);
+  const toggle = collapsible && (
+    <span className="toolbar-filters-toggle size-9 rounded-full border bg-background sm:hidden" />
+  );
+  const row = hasRow && (
+    <div
+      data-collapsible={collapsible ? "" : undefined}
+      className={cn(
+        "table-toolbar flex flex-wrap items-center gap-2 p-2 sm:px-3",
+        tabs ? "border-t" : cn("rounded-lg border bg-background", stickyClass),
+      )}
+    >
+      {search && <Skeleton className="toolbar-search h-10 w-full max-w-96 max-md:h-9" />}
+      {search && toggle}
       {controls.map((c, i) => (
-        <ControlSkeletonView key={i} control={c} />
+        <Fragment key={i}>
+          <ControlSkeletonView control={c} />
+          {i === 0 && !search && toggle}
+        </Fragment>
       ))}
       {children}
+    </div>
+  );
+  if (!tabs) return row || null;
+  return (
+    <div className={cn("rounded-lg border bg-background", stickyClass)}>
+      <div className="toolbar-tabs overflow-x-auto p-2 sm:px-3">{tabs}</div>
+      {row}
     </div>
   );
 }
 
 /** Подвал пагинации (DataPagination): «строк на странице», счётчик, стрелки. */
 export function PaginationSkeleton() {
-  const arrow = "size-10 shrink-0 rounded-full border bg-background";
+  const arrow = "size-10 max-md:size-9 shrink-0 rounded-full border bg-background";
   return (
     <div className="flex items-center justify-between gap-2 rounded-b-lg border-t bg-background px-2 py-2 sm:gap-3 sm:px-3">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <span className="max-sm:hidden">Строк на странице</span>
-        <Skeleton className="h-10 w-20" />
+        <Skeleton className="h-10 w-20 max-md:h-9" />
       </div>
       <div className="flex items-center gap-2 sm:gap-3">
         <Skeleton className="h-4 w-20" />
@@ -405,7 +482,7 @@ export function RailSkeleton({ items }: { items: number }) {
  */
 export function AppShellSkeleton() {
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-canvas md:bg-sidebar md:py-1.5 md:pr-1.5">
+    <div className="relative flex h-dvh w-full overflow-hidden bg-canvas md:bg-sidebar md:py-1.5 md:pr-1.5">
       <div className="hidden w-[calc(var(--rail-width)+12rem)] shrink-0 md:flex">
         <div className="flex w-(--rail-width) shrink-0 flex-col border-r border-white/10 bg-rail px-1 py-4">
           <div className="my-auto flex w-full flex-col items-center gap-1">

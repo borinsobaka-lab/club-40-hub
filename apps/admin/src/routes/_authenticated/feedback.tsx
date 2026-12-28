@@ -291,8 +291,8 @@ function FeedbackPage() {
         className="space-y-3"
       >
         {/* Табы — на белой плашке, как в «Прочих продажах». */}
-        <TableToolbar>
-          <div className="toolbar-full">
+        <TableToolbar
+          tabs={
             <TabsList>
               <TabsTrigger value="requests">Обращения</TabsTrigger>
               <TabsTrigger value="trainers">
@@ -304,8 +304,8 @@ function FeedbackPage() {
                 )}
               </TabsTrigger>
             </TabsList>
-          </div>
-        </TableToolbar>
+          }
+        />
         <TabsContent value="trainers">
           <TrainerCommentsModeration studios={studios} />
         </TabsContent>
@@ -314,7 +314,7 @@ function FeedbackPage() {
           {loading ? (
             <FeedbackStatsSkeleton />
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="stat-grid sm:grid-cols-3">
               <StatTile label="В этом месяце" value={thisMonth.length} />
               <StatTile
                 label="Не отработано"

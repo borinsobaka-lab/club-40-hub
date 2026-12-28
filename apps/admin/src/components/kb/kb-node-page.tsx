@@ -907,7 +907,7 @@ function NodeMenu({
             <Ellipsis />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-60 p-1">
+        <PopoverContent mobileSheet align="end" className="w-60 p-1">
           {item(
             isFolder
               ? node.parent_id === null
@@ -1643,7 +1643,7 @@ function EditBar({
   return (
     // Белая подложка (раздел на белом) закрывает отступ рабочей области над
     // прилипшей плашкой — иначе в этой полосе был виден прокручиваемый текст.
-    <div className="sticky -top-3 z-30 -mt-3 bg-background pt-3 pb-3 sm:-top-4 sm:-mt-4 sm:pt-4 lg:-top-6 lg:-mt-6 lg:pt-6">
+    <div className="sticky top-0 z-30 -mt-3 bg-background pt-3 pb-3 md:-top-4 sm:-mt-4 sm:pt-4 lg:-top-6 lg:-mt-6 lg:pt-6">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2 shadow-sm sm:px-3">
         <div className="min-w-0 basis-full text-sm sm:basis-0 sm:flex-1">
           <span className="font-medium">Редактирование</span>

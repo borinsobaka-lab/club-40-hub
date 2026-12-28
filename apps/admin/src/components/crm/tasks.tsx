@@ -55,7 +55,7 @@ export function TaskTypeBadge({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[11px] font-medium text-white",
+        "inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-xs font-medium text-white",
         className,
       )}
       style={{ backgroundColor: type.color }}
@@ -296,7 +296,7 @@ export function TaskItem({
           <span className={cn("text-sm break-words", done && "text-muted-foreground line-through")}>
             {task.title}
           </span>
-          {task.auto && <span className="text-[11px] text-muted-foreground">авто</span>}
+          {task.auto && <span className="text-xs text-muted-foreground">авто</span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
           {done ? (

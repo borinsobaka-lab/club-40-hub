@@ -23,6 +23,34 @@
 @import "@fontsource/roboto/600.css";
 @import "@fontsource/roboto/700.css";
 
+/* Появление и исчезновение окон, меню и подсказок (animate-in / animate-out)
+   без filter: у tw-animate-css в кадрах анимации стоит blur(0) — ненужный
+   слой-фильтр на всё окно, на телефоне шторка ехала рывками. Размытие
+   (blur-in, blur-out) поэтому не действует. Имена разные: по ним Radix
+   понимает, что пошла анимация закрытия. */
+@theme inline {
+  --animate-in: window-enter var(--tw-animation-duration, var(--tw-duration, 0.15s))
+    var(--tw-ease, ease) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1)
+    var(--tw-animation-direction, normal) var(--tw-animation-fill-mode, none);
+  --animate-out: window-exit var(--tw-animation-duration, var(--tw-duration, 0.15s))
+    var(--tw-ease, ease) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1)
+    var(--tw-animation-direction, normal) var(--tw-animation-fill-mode, none);
+  @keyframes window-enter {
+    from {
+      opacity: var(--tw-enter-opacity, 1);
+      transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0)
+        scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), 1);
+    }
+  }
+  @keyframes window-exit {
+    to {
+      opacity: var(--tw-exit-opacity, 1);
+      transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0)
+        scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), 1);
+    }
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /*
@@ -39,10 +67,11 @@
  * 2. Register it in @theme inline as --color-<name>: var(--<name>)
  */
 
-@theme inline {
-  /* Шрифт: Roboto везде, системные — только фолбэк на время загрузки. */
-  --font-sans:
-    Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+/* Без inline: телефон меняет ступени текста сам (@media ниже), а inline
+   вшил бы числа прямо в классы. */
+@theme {
+  /* Ход окон и шторок: быстрый старт, мягкая остановка (как у iOS). */
+  --ease-window: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Типографическая шкала: база 14px (плотный рабочий инструмент),
      коэффициент ~1.25 → 14 · 18 · 22 · 28 · 34 · 44.
@@ -65,6 +94,11 @@
   --text-4xl: 2.75rem; /* 44 (было 36) */
   --text-4xl--line-height: 1.15;
   --text-4xl--letter-spacing: -0.025em;
+}
+@theme inline {
+  /* Шрифт: Roboto везде, системные — только фолбэк на время загрузки. */
+  --font-sans:
+    Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 
   --radius-sm: calc((var(--radius) - 4px) * var(--radius-k, 1));
   --radius-md: calc((var(--radius) - 2px) * var(--radius-k, 1));
@@ -73,8 +107,6 @@
   --radius-2xl: calc((var(--radius) + 8px) * var(--radius-k, 1));
   --radius-3xl: calc((var(--radius) + 12px) * var(--radius-k, 1));
   --radius-4xl: calc((var(--radius) + 16px) * var(--radius-k, 1));
-  /* Плавная кривая шторок и подложки нижней панели. */
-  --ease-window: cubic-bezier(0.32, 0.72, 0, 1);
   --animate-gradient-flow: gradient-flow 8s ease infinite;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -119,6 +151,7 @@
   --color-link-hover: var(--link-hover);
   --color-rail: var(--rail);
   --color-canvas: var(--canvas);
+  --color-mobile-header: var(--mobile-header);
   --color-field: var(--field);
   --color-note: var(--note);
   --color-note-soft: var(--note-soft);
@@ -128,6 +161,10 @@
 
 :root {
   --radius: 0.625rem;
+  /* «Вдавленная» кнопка (btn-pressed ниже) и тень плавающих кнопок. */
+  --btn-pressed-gradient: linear-gradient(#0000 0%, #ffffff0d 50%, #ffffff26 100%);
+  --fab-drop: 0 10px 24px -6px rgb(0 0 0 / 0.28), 0 2px 6px -1px rgb(0 0 0 / 0.12);
+  --fab-drop-hover: 0 14px 28px -6px rgb(0 0 0 / 0.32), 0 3px 8px -1px rgb(0 0 0 / 0.14);
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
   --card: oklch(1 0 0);
@@ -200,6 +237,9 @@
      серо-зелёного #eff1ee). Токен отдельный от --background: сменить тон подложки —
      одна строка здесь, разметку трогать не нужно. */
   --canvas: #f5f6f8;
+  /* Серая шапка телефона (components/mobile-header.tsx): на тон темнее
+     канвы — лист с содержимым раздела наезжает на неё при прокрутке. */
+  --mobile-header: color-mix(in oklab, var(--canvas), var(--foreground) 6%);
 
   /* Заливка полей ввода — одна везде (решение владельца 2026-10-11): в
      шапке, в плашке фильтров, в формах диалогов. Тон — muted на 40% поверх
@@ -395,6 +435,16 @@ html.dark.kb-dark .kb-own-checks {
     background-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
   }
 
+  /* Подсказка и значение поля, которые не влезают, — с троеточием в конце, а
+     не обрезанные на полуслове (решение владельца 2026-12-17: поиск в чатах
+     «Чаты, люди, слова в сообще»). В фокусе браузер показывает текст целиком
+     и прокручивает его как обычно. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) {
+    text-overflow: ellipsis;
+  }
+  input::placeholder {
+    text-overflow: ellipsis;
+  }
   input,
   textarea {
     caret-color: var(--color-primary);
@@ -448,6 +498,119 @@ input[type="number"]::-webkit-outer-spin-button {
   margin: 0;
 }
 
+/* ── Размер текста на телефоне (до md) ────────────────────────────────────
+
+   Одна компактная шкала (решение владельца 2026-12-24: крупный текст
+   2026-12-17 — 14/16/17/19 — занимал экран, а кнопки, поля и табы были
+   каждый своего размера): подписи 12,5, всё основное и все контролы
+   (кнопки, поля, табы, сегменты) — 14, чтение (сообщения, статьи) — 15,
+   заголовки — 16 / 18 / 21. Меняются сами токены Tailwind: на страницах
+   размер текста для телефона не задаём (max-md:text-… — не нужен). */
+@media (width < 48rem) {
+  :root {
+    --text-xs: 0.78125rem;
+    --text-xs--line-height: 1.35;
+    --text-sm: 0.875rem;
+    --text-sm--line-height: 1.4;
+    --text-base: 0.9375rem;
+    --text-base--line-height: 1.45;
+    --text-lg: 1rem;
+    --text-lg--line-height: 1.4;
+    --text-xl: 1.125rem;
+    --text-2xl: 1.3125rem;
+    --text-3xl: 1.5rem;
+    --text-4xl: 2rem;
+  }
+}
+
+/* Весь интерфейс на телефоне — на 7 % крупнее (решение владельца 2026-12-24:
+   на iPhone 17 Pro компактный вид оказался мелковат, но прежний крупный не
+   возвращаем). Растёт корневой размер, а с ним всё, что задано в rem: текст,
+   кнопки, поля, иконки, отступы — пропорции прежние. 15/14 — чтобы основной
+   текст (--text-sm) был ровно 15px. Размеры выше и в классах — до этого
+   увеличения. Крупнее или мельче — менять только это число. В пикселях
+   размеры текста, иконок и высоты строк не задаём: они бы не выросли. */
+@media screen and (width < 48rem) {
+  html {
+    font-size: calc(100% * 15 / 14);
+  }
+}
+
+/* Широкие сводки «Аналитики» (Table mobileCards={false}) на телефоне
+   прокручиваются вбок: с основным текстом в экран попадала бы пара колонок. */
+@media (width < 48rem) {
+  table[data-mobile-scroll] {
+    font-size: var(--text-xs);
+  }
+}
+
+/* ── Меню действий на телефоне — лист снизу (решение владельца 2026-12-17) ──
+
+   Меню у пальца обрезалось краем экрана и реакции в него не влезали. До md
+   ContextMenuContent и PopoverContent mobileSheet (метка data-mobile-sheet)
+   встают во всю ширину внизу с затемнением. Место задаёт обёртка Radix
+   инлайн-стилями — поэтому !important; will-change снимаем, иначе затемнение
+   (fixed) считалось бы от обёртки, а не от экрана. */
+@keyframes mobile-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes mobile-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@media (width < 48rem) {
+  [data-radix-popper-content-wrapper]:has(> [data-mobile-sheet]) {
+    position: fixed !important;
+    inset: auto 0 var(--keyboard-inset, 0px) !important;
+    min-width: 0 !important;
+    transform: none !important;
+    will-change: auto !important;
+  }
+  [data-radix-popper-content-wrapper]:has(> [data-mobile-sheet][data-state="open"])::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / 0.4);
+  }
+  [data-mobile-sheet] {
+    position: relative;
+    width: 100%;
+    max-width: none;
+    max-height: calc(var(--app-height, 100dvh) * 0.85);
+    padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    border-width: 1px 0 0;
+    border-radius: 1rem 1rem 0 0;
+    overscroll-behavior: contain;
+    animation: mobile-sheet-in 200ms ease-out;
+  }
+  /* Пункты-кнопки меню «⋯» — высотой под палец, как у контекстного меню. */
+  [data-mobile-sheet] > button {
+    min-height: 2.75rem;
+    padding-inline: 1rem;
+    gap: 0.75rem;
+  }
+  [data-mobile-sheet] > button > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  [data-mobile-sheet][data-state="closed"] {
+    animation: mobile-sheet-out 150ms ease-in forwards;
+  }
+}
+
+/* Окно-шторка до sm: не выше видимой части экрана и над клавиатурой. Safari
+   не ужимает страницу под клавиатуру — кнопки подвала оставались под ней
+   (--app-height, --keyboard-inset — hooks/use-keyboard-viewport.ts). */
+@media (width < 40rem) {
+  [data-dialog-content] {
+    bottom: var(--keyboard-inset, 0px);
+    max-height: calc(var(--app-height, 100dvh) * 0.92);
+  }
+}
+
 /* ── Мобильная вёрстка (до md, 768px) ─────────────────────────────────────
 
    Таблицы → карточки. Таблица на 7–13 колонок на телефоне превращалась в
@@ -473,32 +636,54 @@ input[type="number"]::-webkit-outer-spin-button {
     padding: 0.75rem;
   }
   table[data-mobile-cards] > tbody > tr > td {
-    display: block;
+    display: flow-root;
     position: relative;
     width: auto;
     max-width: none;
-    min-height: 1.75rem;
-    padding: 0.25rem 0 0.25rem 7.75rem;
+    min-height: 1.5rem;
+    padding: 0.125rem 0 0.125rem 7.5rem;
     text-align: left;
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /* Подпись — в своей колонке слева. Длинная переносится, а не обрезается:
+     float внутри flow-root растит строку вместе с ней. */
   table[data-mobile-cards] > tbody > tr > td::before {
     content: attr(data-label);
-    position: absolute;
-    left: 0;
-    top: 0.25rem;
+    float: left;
     width: 7rem;
-    overflow: hidden;
+    margin-left: -7.5rem;
     color: var(--muted-foreground);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 400;
     line-height: 1.25rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
   }
-  /* Пустая ячейка («—» не пишут, ячейки нет смысла показывать). */
-  table[data-mobile-cards] > tbody > tr > td:empty {
+  /* В ячейке поле или список (36px) — подпись по их середине. */
+  table[data-mobile-cards]
+    > tbody
+    > tr
+    > td:has(
+      input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+      [role="combobox"]
+    )::before {
+    padding-top: 0.5rem;
+  }
+  /* Сегменты рядом с подписью не помещаются — подпись над ними. */
+  table[data-mobile-cards] > tbody > tr > td:has([role="radiogroup"]) {
+    padding-left: 0;
+  }
+  table[data-mobile-cards] > tbody > tr > td:has([role="radiogroup"])::before {
+    float: none;
+    display: block;
+    width: auto;
+    margin-left: 0;
+    padding-block: 0.25rem;
+  }
+  /* Нечего показывать: ячейка пустая или только с прочерком (data-blank
+     ставит Table). Полкарточки «—» прятали то, что заполнено. */
+  table[data-mobile-cards] > tbody > tr > td:empty,
+  table[data-mobile-cards] > tbody > tr > td[data-blank]:not(:first-child) {
     display: none;
   }
   /* Колонка без заголовка (обложка, порядок) и заголовок карточки. */
@@ -512,12 +697,54 @@ input[type="number"]::-webkit-outer-spin-button {
   }
   table[data-mobile-cards] > tbody > tr > td:first-child:not([data-full]) {
     padding-right: 2rem;
-    padding-bottom: 0.375rem;
-    font-size: 0.9375rem;
+    padding-bottom: 0.25rem;
+    font-size: var(--text-base);
+  }
+  /* Первая колонка служебная (фото, цвет, ручка порядка), а название — в
+     другой (<TableHead cardTitle>): они одной строкой, как заголовок. */
+  table[data-mobile-cards] > tbody > tr:has(> td[data-title]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  table[data-mobile-cards] > tbody > tr:has(> td[data-title]) > td {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+  table[data-mobile-cards] > tbody > tr:has(> td[data-title]) > td:first-child {
+    flex: 0 0 auto;
+    order: -2;
+    padding: 0 0.75rem 0.25rem 0;
+  }
+  table[data-mobile-cards] > tbody > tr:has(> td[data-title]) > td[data-title] {
+    flex: 1 1 0;
+    order: -1;
+    padding: 0 2rem 0.25rem 0;
+    font-size: var(--text-base);
+    font-weight: 500;
+  }
+  table[data-mobile-cards] > tbody > tr > td[data-title]::before {
+    display: none;
   }
   table[data-mobile-cards] > tbody > tr > td[data-full] {
     padding: 1.5rem 0;
     text-align: center;
+  }
+
+  /* Первая колонка — флажок выбора: он в углу карточки, а заголовок —
+     следующая ячейка, без подписи. */
+  table[data-mobile-cards] > tbody > tr > td:first-child:has(> [role="checkbox"]):not([data-full]) {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    min-height: 0;
+    padding: 0.125rem 0;
+  }
+  table[data-mobile-cards] > tbody > tr > td:first-child:has(> [role="checkbox"]) + td {
+    padding: 0 2rem 0.25rem 1.75rem;
+  }
+  table[data-mobile-cards] > tbody > tr > td:first-child:has(> [role="checkbox"]) + td::before {
+    display: none;
   }
 
   /* Строка с действиями: на телефоне правого клика нет — меню открывается
@@ -538,6 +765,43 @@ input[type="number"]::-webkit-outer-spin-button {
   }
 }
 
+/* Касание мимо мелкого: видимый размер прежний (значок «?», крестик,
+   флажок, переключатель), а нажимается зона не меньше 36×36 вокруг него.
+   Элемент должен быть позиционирован (relative / absolute). */
+@utility tap-area {
+  @media (width < 48rem), (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((100% - 2.25rem) / 2));
+      border-radius: inherit;
+    }
+  }
+}
+/* Обязательное поле не заполнено (lib/required-fields.ts): красные подпись и
+   рамка до первой правки. */
+[data-form-field][data-missing] label:not(:has([role="checkbox"])) {
+  color: var(--destructive);
+}
+[data-form-field][data-missing] [aria-required="true"] {
+  border-color: var(--destructive);
+}
+/* Ряд плиток с числами (StatTile): на телефоне — по две, нечётная последняя
+   во всю ширину. Сколько колонок шире — классами на месте (sm:grid-cols-3). */
+@utility stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  @media (width >= 40rem) {
+    gap: 0.75rem;
+  }
+  @media (width < 40rem) {
+    & > :last-child:nth-child(odd) {
+      grid-column: span 2;
+    }
+  }
+}
+
 /* Плашка фильтров на телефоне: поиск во всю ширину, остальные контролы —
    по два в строку поровну. Фиксированные w-40/w-48 у селектов здесь
    снимаются (правило вне слоёв Tailwind перебивает утилиты). */
@@ -553,18 +817,19 @@ input[type="number"]::-webkit-outer-spin-button {
   .table-toolbar > [role="radiogroup"] {
     flex-basis: 100%;
   }
-  /* Фильтры за кнопкой (TableToolbar, data-collapsible): поиск и кнопка
-     «Фильтры» — одной строкой, остальное — по нажатию. Табы (toolbar-full)
+  /* Фильтры за кнопкой (TableToolbar, data-collapsible): поиск (без него —
+     первый фильтр) и кнопка «Фильтры» — одной строкой, остальное — по
+     нажатию. Табы (toolbar-full)
      видны всегда. */
-  .table-toolbar[data-collapsible] > .toolbar-search {
-    flex-basis: calc(100% - 3rem);
+  .table-toolbar[data-collapsible] > :has(+ .toolbar-filters-toggle) {
+    flex-basis: calc(100% - 2.75rem);
   }
   .table-toolbar[data-collapsible] > .toolbar-filters-toggle {
-    flex: 0 0 2.5rem;
-    width: 2.5rem;
+    flex: 0 0 2.25rem;
+    width: 2.25rem;
   }
   .table-toolbar[data-collapsible]:not([data-open])
-    > :not(.toolbar-search, .toolbar-filters-toggle, .toolbar-full) {
+    > :not(.toolbar-filters-toggle, .toolbar-full):not(:has(+ .toolbar-filters-toggle)) {
     display: none;
   }
   /* Сегменты (SegmentedControl) на всю строку делят её поровну. */
@@ -587,9 +852,16 @@ input[type="number"]::-webkit-outer-spin-button {
   height: 3rem;
   padding-inline: 1.5rem;
   font-size: 0.9375rem;
-  box-shadow:
-    0 10px 24px -6px rgb(0 0 0 / 0.28),
-    0 2px 6px -1px rgb(0 0 0 / 0.12);
+  /* Тёмная кнопка — «вдавленная» (btn-pressed) с тенью плавающей. */
+  --btn-pressed-drop: var(--fab-drop);
+  --btn-pressed-drop-hover: var(--fab-drop-hover);
+  --btn-pressed-drop-active: var(--fab-drop);
+}
+/* Прочие (белые и т. п.) и тёмная тема, где btn-pressed не действует, —
+   просто тень плавающей кнопки. */
+.fab-actions button:not(.btn-pressed, .btn-pressed-always),
+.dark .fab-actions button.btn-pressed {
+  box-shadow: var(--fab-drop);
 }
 .fab-actions button svg {
   width: 1.25rem;
@@ -599,6 +871,20 @@ input[type="number"]::-webkit-outer-spin-button {
 .fab-actions button.size-10 {
   width: 3rem;
   padding-inline: 0;
+}
+/* На телефоне — компактнее: кнопки лежат поверх содержимого. */
+@media (width < 40rem) {
+  .fab-actions div {
+    gap: 0.5rem;
+  }
+  .fab-actions button {
+    height: 2.75rem;
+    padding-inline: 1.125rem;
+    font-size: var(--text-sm);
+  }
+  .fab-actions button.size-10 {
+    width: 2.75rem;
+  }
 }
 /* Полупрозрачная неактивная кнопка просвечивала бы таблицей под собой —
    неактивную красим глухим приглушённым цветом. */
@@ -640,14 +926,135 @@ html.drag-scrolling * {
       0 0 0 1px rgb(255 255 255 / 0.08),
       0 6px 24px rgb(0 0 0 / 0.4);
   }
-  .admin-main {
-    padding-bottom: calc(0.75rem + var(--mobile-tabbar-h));
+  /* Под каркасом — цвет подложки: если каркас на долю пикселя ниже экрана,
+     у полосы навигации Android не видно белого фона body. */
+  html[data-shell] body {
+    background-color: var(--canvas);
   }
 }
-/* Запас снизу у рабочей области, пока на странице есть плавающие действия:
-   конец таблицы и пагинация прокручиваются из-под кнопок. */
+@media (max-width: 767px) {
+  /* Фильтры раздела закреплены под шапкой: плашка во всю ширину, прилипает к верху рабочей
+     области. Отступы — поля .admin-main (p-3, с sm — p-4). Проп `sticky` у
+     TableToolbar. */
+  .mobile-sticky-bar {
+    position: sticky;
+    top: calc(-1 * var(--main-pad, 0.75rem));
+    z-index: 20;
+    margin-top: calc(-1 * var(--main-pad, 0.75rem));
+    margin-inline: calc(-1 * var(--main-pad, 0.75rem));
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+  /* Плашка во всю ширину — её поля вровень с содержимым под ней. */
+  .mobile-sticky-bar.table-toolbar,
+  .mobile-sticky-bar > .table-toolbar,
+  .mobile-sticky-bar > .toolbar-tabs {
+    padding-inline: var(--main-pad, 0.75rem);
+  }
+  .admin-main {
+    --main-pad: 0.75rem;
+  }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .admin-main {
+    --main-pad: 1rem;
+  }
+}
+/* Запас под плавающий угол — --fab-clear: не меньше обычной высоты кнопок
+   (до гидратации) и не меньше измеренной (--fab-stack-h ставит AdminShell:
+   кнопки могли перенестись на вторую строку). Содержимое всегда идёт до
+   края экрана под кнопками, а в конце прокручивается выше них (решение
+   владельца 2026-12-23). */
+.admin-main {
+  --fab-clear: calc(var(--fab-stack-h, 0px) + 2rem + var(--mobile-tabbar-h, 0px));
+  padding-bottom: var(--fab-clear);
+}
 .admin-main:has(.fab-actions) {
-  padding-bottom: calc(6.5rem + var(--mobile-tabbar-h, 0px));
+  --fab-clear: max(
+    5.5rem + var(--mobile-tabbar-h, 0px),
+    var(--fab-stack-h, 0px) + 2.5rem + var(--mobile-tabbar-h, 0px)
+  );
+}
+/* Каркас портала не пружинит (решение владельца 2026-12-17: на телефоне
+   при оттягивании ехали шапка, нижняя панель и фильтры — «как веб-страница»).
+   Документ под каркасом не прокручивается и не тянется; прокрутка и
+   «резинка» — только у рабочей области, до документа не доходят
+   (overscroll contain). На телефоне рабочая область не тянется совсем:
+   шапка раздела (MobileHeader) и закреплённые фильтры лежат внутри её
+   прокрутки, и «резинка» iOS оттягивала их вместе с содержимым. */
+html[data-shell],
+html[data-shell] body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* Окно (Radix) при открытии ставит на body эту переменную — ширину полосы
+   прокрутки. Под каркасом полосы нет и значение всегда 0: стоит заранее —
+   значит, не меняется, и стили всей страницы не пересчитываются. */
+html[data-shell] body {
+  --removed-body-scroll-bar-size: 0px;
+}
+/* Пока открыто окно с подложкой, запрет нажатий на body (его ставит Radix)
+   не нужен: мимо окна нажатия ловит подложка. Он наследуется — вся страница
+   пересчитывалась бы при открытии и ещё раз при закрытии
+   (hooks/use-window-stage.tsx). */
+html[data-window-open] body {
+  pointer-events: auto !important;
+}
+[data-app-shell] main {
+  overscroll-behavior-y: contain;
+}
+@media (max-width: 767px) {
+  [data-app-shell] .admin-main {
+    overscroll-behavior-y: none;
+  }
+}
+@media (min-width: 768px) {
+  .admin-main {
+    --fab-clear: 1rem;
+  }
+  .admin-main:has(.fab-actions) {
+    --fab-clear: max(6.5rem, var(--fab-stack-h, 0px) + 3rem);
+  }
+}
+@media (min-width: 1024px) {
+  .admin-main {
+    --fab-clear: 1.5rem;
+  }
+}
+/* Телефон: серая шапка (MobileHeader) закреплена вверху прокрутки, а
+   содержимое раздела — «лист» .admin-sheet со скруглённым верхом — наезжает
+   на неё (решение владельца 2026-12-19, по образцу ClickUp). Поля рабочей
+   области переходят на лист; у main полей нет, поэтому закреплённые
+   фильтры (.mobile-sticky-bar) прилипают к самому верху (top: 0). */
+@media (max-width: 767px) {
+  .admin-main.admin-main-sheet {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    background: var(--mobile-header);
+  }
+  .admin-sheet {
+    position: relative;
+    z-index: 10;
+    flex: 1 0 auto;
+    /* Как в клиентском приложении (page-shell.tsx): лист чуть заходит на
+       шапку скруглённым краем. */
+    margin-top: -0.75rem;
+    padding: var(--main-pad);
+    padding-bottom: var(--fab-clear);
+    border-radius: 1.5rem 1.5rem 0 0;
+    overflow: clip;
+    box-shadow: 0 -6px 18px -8px rgb(0 0 0 / 0.12);
+  }
+  /* Страница высотой по экрану со своей прокруткой (AdminShell fill). */
+  .admin-sheet.admin-sheet-fill {
+    flex: 1 1 0;
+    min-height: 24rem;
+  }
+  .admin-sheet .mobile-sticky-bar {
+    top: 0;
+  }
 }
 /* Стрелки пагинации — левее плавающих кнопок: пока таблица не докручена до
    конца, кнопки лежали прямо на них. --fab-width ставит FloatingActions.
@@ -1087,5 +1494,108 @@ body[data-sidebar-resizing] {
 
   [class*="rounded"]:not([class*="rounded-full"]):not([class*="rounded-none"]) {
     corner-shape: squircle;
+  }
+}
+
+/* «Вдавленная» тёмная кнопка основного действия (решение владельца
+   2026-12-18, по образцу кнопок sketch.com): поверх заливки кнопки
+   (bg-primary / bg-foreground / bg-sidebar) — градиент светлее книзу,
+   светлый блик сверху и тень внутри снизу. Один вид у всех тёмных акцентных
+   кнопок портала: Button variant="default" (ui/button.tsx), плашка
+   активного таба и сегмента (ui/active-indicator.tsx),
+   плавающие действия страницы (.fab-actions), «Сообщить об ошибке»
+   (BUG_BUTTON_CLASS); второстепенные (outline, secondary, ghost…) — без
+   него.
+   btn-pressed — только на тёмной заливке: в тёмной теме (.dark — заливка
+   --primary светлая) не действует; btn-pressed-always — у кнопки, тёмной в
+   любой теме (цвет меню). Внешняя тень — переменные --btn-pressed-drop
+   (-hover, -active): у плавающих кнопок она крупнее — btn-pressed-float. */
+@utility btn-pressed {
+  &:not(.dark *) {
+    --btn-pressed-inset:
+      inset 0 1px 1px #0000000d, inset 0 1px 4px var(--btn-pressed-shine, #ffffff8c),
+      inset 0 -2px 4px var(--btn-pressed-shade, #000000f0);
+    background-image: var(--btn-pressed-gradient);
+    box-shadow: var(--btn-pressed-inset), var(--btn-pressed-drop, 0 1px 4px #0003);
+    transition-property: color, background-color, box-shadow, filter;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:not(.dark *):hover:not(:disabled) {
+      box-shadow: var(--btn-pressed-inset), var(--btn-pressed-drop-hover, 0 2px 8px #0003);
+    }
+  }
+  &:not(.dark *):active {
+    box-shadow: var(--btn-pressed-inset), var(--btn-pressed-drop-active, 0 1px 2px #0003);
+  }
+}
+@utility btn-pressed-always {
+  --btn-pressed-inset:
+    inset 0 1px 1px #0000000d, inset 0 1px 4px var(--btn-pressed-shine, #ffffff8c),
+    inset 0 -2px 4px var(--btn-pressed-shade, #000000f0);
+  background-image: var(--btn-pressed-gradient);
+  box-shadow: var(--btn-pressed-inset), var(--btn-pressed-drop, 0 1px 4px #0003);
+  transition-property: color, background-color, box-shadow, filter;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      box-shadow: var(--btn-pressed-inset), var(--btn-pressed-drop-hover, 0 2px 8px #0003);
+    }
+  }
+  &:active {
+    box-shadow: var(--btn-pressed-inset), var(--btn-pressed-drop-active, 0 1px 2px #0003);
+  }
+}
+/* Цветная заливка (красная «Удалить», зелёная «Видеозвонок», success):
+   тень снизу мягче и блик слабее — почти чёрная тень образца «пачкала» цвет
+   (решение владельца 2026-12-18). */
+@utility btn-pressed-color {
+  --btn-pressed-shade: #0000004d;
+  --btn-pressed-shine: #ffffff73;
+}
+@utility btn-pressed-float {
+  --btn-pressed-drop: var(--fab-drop);
+  --btn-pressed-drop-hover: var(--fab-drop-hover);
+  --btn-pressed-drop-active: var(--fab-drop);
+}
+
+/* Мягкий градиент сверху (решение владельца 2026-12-17, сначала — страница
+   входа): в палитре свечения активного раздела (rail-glow), пастелью: слева
+   розовый с оранжевым, в середине фиолетовый, справа синий. Книзу плавно
+   уходит в цвет основы (--backdrop-base, по умолчанию белый). Без движения
+   и blur — просто фон; у прокручиваемой области он стоит на месте, а
+   содержимое едет поверх.
+   Где: страница входа и её болванка (белая основа); на всех ширинах (с
+   2026-12-19 — и на телефоне) — фон рабочей области разделов (основа —
+   канва, WORKSPACE_BACKDROP в lib/backdrop.ts: AdminShell, ShellSkeleton)
+   и базы знаний (текст там — на белых плашках KB_PLAQUE), пустой экран
+   чатов (CHAT_BACKDROP, основа — --chat-bg; в самой переписке фон ровный). В тёмной теме
+   градиента нет. */
+@utility soft-backdrop {
+  background-color: var(--backdrop-base, #ffffff);
+  background-image:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--backdrop-base, #ffffff) 0%, transparent) 0%,
+      color-mix(in srgb, var(--backdrop-base, #ffffff) 28%, transparent) 25%,
+      color-mix(in srgb, var(--backdrop-base, #ffffff) 62%, transparent) 50%,
+      color-mix(in srgb, var(--backdrop-base, #ffffff) 88%, transparent) 72%,
+      var(--backdrop-base, #ffffff) 97%
+    ),
+    radial-gradient(70% 75% at 0% 60%, rgb(249 115 22 / 0.2) 0%, rgb(249 115 22 / 0) 100%),
+    linear-gradient(
+      90deg,
+      rgb(236 72 153 / 0.36) 0%,
+      rgb(168 85 247 / 0.32) 45%,
+      rgb(99 102 241 / 0.32) 72%,
+      rgb(59 130 246 / 0.34) 100%
+    );
+  background-repeat: no-repeat;
+  /* Вуаль цвета основы на 2px выше цвета — иначе при дробной высоте внизу
+     видна тонкая цветная линия. */
+  background-size:
+    100% calc(min(45vh, 30rem) + 2px),
+    100% min(45vh, 30rem),
+    100% min(45vh, 30rem);
+  &:where(.dark, .dark *) {
+    background-image: none;
   }
 }

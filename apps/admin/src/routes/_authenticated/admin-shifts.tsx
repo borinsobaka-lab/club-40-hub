@@ -62,6 +62,7 @@ import {
   usePayrollScope,
   type Employee,
 } from "@/lib/staff-directory";
+import { checkRequired } from "@/lib/required-fields";
 import { cn } from "@/lib/utils";
 import { useTableSort } from "@/hooks/use-table-sort";
 import { PeriodStepper } from "@/components/period-stepper";
@@ -659,8 +660,9 @@ function Adjustments({ month, employees }: { month: MonthKey; employees: Employe
     queryClient.invalidateQueries({ queryKey: ["payroll_adjustments"] });
   };
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!checkRequired(e.currentTarget)) return;
     const value = Number(amount.trim().replace(",", "."));
     if (!trainerId) {
       toast.error("Выберите сотрудника");
@@ -722,7 +724,11 @@ function Adjustments({ month, employees }: { month: MonthKey; employees: Employe
         <h2 className="text-lg font-semibold">Корректировки оклада</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">{TIPS.adjustment}</p>
       </div>
-      <form onSubmit={handleSubmit} className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <FormField label="Сотрудник" required className="sm:col-span-2 xl:col-span-1">
           <Select value={trainerId} onValueChange={setTrainerId}>
             <SelectTrigger>
