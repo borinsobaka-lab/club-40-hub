@@ -524,11 +524,9 @@ fn update_marker_path(data_dir: &PathBuf) -> PathBuf {
 
 /// Отметка «сейчас перезапустимся ради обновления».
 ///
-/// Нужна из-за того, как macOS выдаёт доступ к микрофону. Разрешение выдано не
-/// «приложению по имени», а конкретной подписи бандла, и у самодельной подписи
-/// она меняется с каждой сборкой. После обновления система вправе счесть
-/// приложение новым и спросить про микрофон заново — а если сотрудник не
-/// заметит вопроса, смена запишется тишиной. Поэтому первый запуск после
+/// macOS привязывает доступ к микрофону к подписи приложения. Сертификат у
+/// сборок один, и вопрос повторяться не должен; но если система всё же спросит
+/// заново, а сотрудник не заметит, смена запишется тишиной. Поэтому первый запуск после
 /// обновления прямо просит проверить полоску уровня.
 fn write_update_marker(data_dir: &PathBuf, version: &str) {
     let _ = std::fs::create_dir_all(data_dir);
@@ -604,15 +602,27 @@ async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
         let dir = state.data_dir.lock().unwrap().clone();
         dir
     };
-    let update = updater_for(&app)?
+    let mut update = updater_for(&app)?
         .check()
         .await
         .map_err(|e| format!("Не удалось проверить обновления: {e}"))?
         .ok_or("Обновление уже не требуется")?;
+    // Полминуты из updater_for хватает на вопрос «есть ли новая версия», но не
+    // на саму сборку при слабом интернете в клубе.
+    update.timeout = Some(std::time::Duration::from_secs(20 * 60));
+    let bytes = update
+        .download(|_, _| {}, || {})
+        .await
+        .map_err(|e| format!("Не удалось скачать обновление: {e}"))?;
+    // Пока сборка качалась, смену могли начать. Замок сразу отпускаем: главный
+    // поток берёт его в get_status, а он нужен и установке, и перезапуску.
+    if app.state::<AppState>().session.lock().unwrap().is_some() {
+        return Err("Идёт запись — обновитесь после завершения смены".into());
+    }
     // Отметка ставится до установки: после неё приложение перезапустится и
     // сюда уже не вернётся.
     write_update_marker(&data_dir, &update.version);
-    if let Err(e) = update.download_and_install(|_, _| {}, || {}).await {
+    if let Err(e) = update.install(bytes) {
         // Обновление не встало — отметку убираем, иначе в следующий запуск
         // приложение поздравит с обновлением, которого не было.
         let _ = std::fs::remove_file(update_marker_path(&data_dir));
@@ -1083,8 +1093,11 @@ fn main() {
         .expect("error while running tauri application")
         // ⌘Q и «Завершить» из Dock приходят сюда, минуя событие окна.
         .run(|app, event| {
-            if let tauri::RunEvent::ExitRequested { api, .. } = event {
-                if app.state::<AppState>().quitting.load(Ordering::SeqCst) {
+            if let tauri::RunEvent::ExitRequested { code, api, .. } = event {
+                // Перезапуск после обновления — не закрытие, спрашивать нечего.
+                if code == Some(tauri::RESTART_EXIT_CODE)
+                    || app.state::<AppState>().quitting.load(Ordering::SeqCst)
+                {
                     return;
                 }
                 api.prevent_exit();
