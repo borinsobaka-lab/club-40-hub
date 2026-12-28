@@ -217,7 +217,7 @@ def test_pipeline_queue_and_audio(http, world, tmp_path, monkeypatch):
         assert (row["dialogs_total"], row["sales_count"], row["full_rerun"]) == (1, 1, False)
         assert row["speech_duration_s"] == pytest.approx(3.0, abs=0.01)
         assert 7.5 < row["total_duration_s"] < 8.5
-        assert row["cost_usd"] == pytest.approx(3 / 3600 * 0.40 + 0.003, abs=1e-5)
+        assert row["cost_usd"] == pytest.approx(3 / 3600 * 0.20 + 0.003, abs=1e-5)
         assert row["summary"]["top_deviations"] == ["Не спросила цель"]
         assert "$" not in row["status_detail"]
         dialogs = db.execute(
