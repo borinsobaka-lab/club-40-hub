@@ -1614,6 +1614,19 @@ AUTH_SETUP.md.
   `audio_metrics`. Звук и загрузка сборок — по пропуску `audio_ticket`, который
   проверяет сервис. Удалённые файлы стирает из R2 сервис. Тесты —
   `db/audio.test.ts`.
+  **«Руководитель клуба»** (решение владельца 2026-12-28; дашборд админки,
+  /dashboard/manager): `db/migrations/2026-12-28_zzzzzzz_manager_goals.sql` —
+  месяц `manager_months` (`draft` → `approved` → `closed`; `preliminary` —
+  «Предварительный расчёт», `trial` — премию не платим), цели `manager_goals`
+  (показатель портала или факт вручную), задачи `manager_tasks`, журнал
+  `manager_log` (пишут триггеры). Права — сетевые `manager.edit` (ведёт
+  черновик, факты, задачи) и `manager.admin` (утверждает, закрывает, меняет
+  суммы), вне модели прав — владелец клуба (`manager_level`: 0 / 1 / 2);
+  границу держат триггеры `manager_guard_*`. Закрытие — RPC
+  `manager_month_close`: снимок фактов и одна надбавка в `payroll_adjustments`;
+  `manager_month_reopen` убирает её, пока период не выплачен;
+  `manager_month_copy` — новый месяц из прошлого. Оклад, премии и планы — только
+  в базе: репозиторий публичный. Тест — `db/manager-goals.test.ts`.
   Язык клиентов для «Экспорта» (решение владельца 2026-12-10, рассылки и
   прозвон под акцию): `db/migrations/2026-12-10_client_languages.sql` — RPC
   `client_languages(p_studio_ids)` (security definer, клубы сети вызывающего

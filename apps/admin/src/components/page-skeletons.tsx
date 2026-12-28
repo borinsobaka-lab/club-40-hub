@@ -2796,6 +2796,36 @@ export function AnalyticsPartnersPageSkeleton() {
   );
 }
 
+/** «Руководитель клуба» (routes/_authenticated/dashboard/manager.tsx): плитки, цели, задачи. */
+export function DashboardManagerSkeleton() {
+  return (
+    <div className="space-y-5" aria-hidden>
+      <Skeleton className="h-14 rounded-lg" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {["Оклад", "Премия", "Итого сейчас", "До конца месяца"].map((label) => (
+          <StatTile key={label} label={label} loading />
+        ))}
+      </div>
+      <h2 className="text-lg font-semibold">Цели</h2>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-48 rounded-lg" />
+        ))}
+      </div>
+      <h2 className="text-lg font-semibold">Задачи</h2>
+      <Skeleton className="h-40 rounded-lg" />
+    </div>
+  );
+}
+
+export function DashboardManagerPageSkeleton() {
+  return (
+    <ShellSkeleton title={DASHBOARD_TITLES.manager}>
+      <DashboardManagerSkeleton />
+    </ShellSkeleton>
+  );
+}
+
 /** «Руководителю»: три списка проверок (routes/_authenticated/dashboard/control.tsx). */
 export function DashboardControlSkeleton() {
   return (
