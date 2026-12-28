@@ -59,11 +59,11 @@ export const AMENITIES: T[] = [
 export type Dir = { id: string; name: T; focus: T; short: T; text: T; img?: string; big?: string; pos?: string };
 /** Главные шесть (с фото и якорями старого сайта). */
 export const DIRS: Dir[] = [
-  { id: "stretching", img: "classic", big: "t-classic", name: ["Классическая растяжка", "Classic stretching"],
+  { id: "stretching", img: "t-classic", big: "classic", name: ["Классическая растяжка", "Classic stretching"],
     focus: ["Гибкость, координация, осанка", "Flexibility, coordination, posture"],
     short: ["Гибкость всего тела и путь к шпагату в вашем темпе.", "Whole-body flexibility, and the splits at your own pace."],
     text: ["Авторская программа, которая развивает гибкость. Упражнения помогают хорошо растянуться, снять напряжение и улучшить самочувствие. Заниматься можно в любом возрасте и с любым уровнем подготовки.", "Our own programme for building flexibility. The exercises help you stretch well, release tension and feel better. You can start at any age and any fitness level."] },
-  { id: "aero", img: "aero", big: "t-aero", pos: "70% 50%", name: ["Аэростретчинг", "Aero stretching"],
+  { id: "aero", img: "aero", big: "aero", pos: "70% 50%", name: ["Аэростретчинг", "Aero stretching"],
     focus: ["Мягкое вытяжение, снятие стресса", "Gentle traction, stress relief"],
     short: ["Растяжка в гамаках: гамак держит часть веса, мышцы тянутся мягче.", "Stretching in hammocks that carry part of your weight."],
     text: ["Тренировка в гамаках на растяжку мышц всего тела. Гамак берёт на себя часть веса, поэтому мышцы тянутся мягче и глубже, чем на коврике, а позвоночник получает естественное вытяжение. Опыт не нужен.", "A hammock class that stretches the whole body. The hammock carries part of your weight, so muscles stretch more gently and deeply than on a mat, and the spine gets natural traction. No experience needed."] },
@@ -71,11 +71,11 @@ export const DIRS: Dir[] = [
     focus: ["Сила, выносливость, тонус", "Strength, stamina, tone"],
     short: ["Упражнения с резинками и весом, затем глубокая растяжка.", "Bands and weights first, then a deep stretch."],
     text: ["Растяжка и активная работа с отягощениями на одном занятии. Прорабатываем ноги, ягодицы, спину, руки и пресс. Разогретые мышцы лучше тянутся, поэтому и шпагат становится ближе.", "Stretching and active work with weights in one class. We train legs, glutes, back, arms and abs. Warm muscles stretch better, so the splits get closer too."] },
-  { id: "back", img: "back", big: "t-back", name: ["Здоровая спина", "Healthy back"],
+  { id: "back", img: "t-back", big: "back", name: ["Здоровая спина", "Healthy back"],
     focus: ["Восстановление, осанка, контроль", "Recovery, posture, control"],
     short: ["Для тех, кто много сидит: укрепляем спину и снимаем зажимы.", "For people who sit a lot: a stronger back, less tightness."],
     text: ["Программа для мышечного корсета спины. Помогает справиться с последствиями сидячей работы и малоподвижного образа жизни, вернуть осанку и снять напряжение в шее и пояснице.", "A programme for the muscles that support your spine. It helps with the effects of desk work and a sedentary lifestyle, restores posture and eases tension in the neck and lower back."] },
-  { id: "pilates", img: "pilates", big: "t-pilates", name: ["Пилатес", "Pilates"],
+  { id: "pilates", img: "t-pilates", big: "pilates", name: ["Пилатес", "Pilates"],
     focus: ["Кор, баланс, координация", "Core, balance, coordination"],
     short: ["Плавные упражнения на глубокие мышцы и осанку.", "Smooth, controlled work for deep muscles and posture."],
     text: ["Осознанные плавные движения в ритме дыхания. Главный акцент на глубокие мышцы живота и спины, которые отвечают за осанку. Без прыжков и ударов, поэтому тренировка бережна к суставам.", "Mindful, smooth movement in rhythm with your breath. The focus is on the deep abdominal and back muscles that hold your posture. No jumps or impact, so it is kind to your joints."] },

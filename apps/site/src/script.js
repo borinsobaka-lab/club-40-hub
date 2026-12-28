@@ -17,3 +17,18 @@
     f.addEventListener("submit", (e) => e.preventDefault());
   }
 }
+// Стеклянная шапка: тёмная над тёмными блоками (.dk), светлая над светлыми.
+{
+  let wait = 0;
+  const tone = () => {
+    wait = 0;
+    const dark = [...document.querySelectorAll(".dk")].some((el) => {
+      const r = el.getBoundingClientRect();
+      return r.height && r.top < 52 && r.bottom > 44;
+    });
+    for (const h of document.querySelectorAll(".hd")) h.classList.toggle("day", !dark);
+  };
+  const plan = () => { wait ||= requestAnimationFrame(tone); };
+  for (const e of ["scroll", "resize", "hashchange"]) addEventListener(e, plan, { passive: true });
+  tone();
+}

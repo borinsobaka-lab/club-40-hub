@@ -32,7 +32,7 @@ for (const lang of ["ru", "en"] as Lang[]) for (const key of KEYS) {
   const m = META[key];
   save(join(ROOT, "dist", path(key, lang), "index.html"), `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${m.title[i(lang)]}</title>
-<meta name="description" content="${m.desc[i(lang)]}"><meta name="theme-color" content="#2a1026"><link rel="canonical" href="${SITE + path(key, lang)}">
+<meta name="description" content="${m.desc[i(lang)]}"><meta name="theme-color" content="#14060f"><link rel="canonical" href="${SITE + path(key, lang)}">
 <link rel="alternate" hreflang="ru" href="${SITE + path(key, "ru")}"><link rel="alternate" hreflang="en" href="${SITE + path(key, "en")}"><link rel="alternate" hreflang="x-default" href="${SITE + path(key, "en")}">
 <meta property="og:type" content="website"><meta property="og:title" content="${m.title[i(lang)]}"><meta property="og:description" content="${m.desc[i(lang)]}"><meta property="og:image" content="${SITE}/img/og.jpg">
 <link rel="stylesheet" href="/styles.css">${key === "" || key === "studios" ? `<script type="application/ld+json">${business(lang)}</script>` : ""}</head>
@@ -54,7 +54,7 @@ save(join(ROOT, "preview/styles.css"), inline);
 rmSync(join(ROOT, "preview/fonts"), { recursive: true });
 save(join(ROOT, "preview/index.html"), `<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Сайт Lady Stretch</title>
-<meta name="claude:search" content="Предпросмотр нового сайта студий растяжки Lady Stretch в Тбилиси: главная, о нас, тренировки, студии и контакты на русском и английском. Тёмно-сливовый и розовый цвета, крупные фотографии. Website preview for a stretching studio.">
+<meta name="claude:search" content="Предпросмотр нового сайта студий растяжки Lady Stretch в Тбилиси: главная, о нас, тренировки, студии и контакты на русском и английском. Матовое стекло поверх крупных фотографий, закреплённая полупрозрачная шапка, тёмная слива и розовый неон. Website preview for a stretching studio.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="styles.css"></head>
 <body>${views.join("\n")}<script>${src("script.js")}${src("preview.js")}</script></body></html>`);
 console.log("dist/ и preview/ готовы");
