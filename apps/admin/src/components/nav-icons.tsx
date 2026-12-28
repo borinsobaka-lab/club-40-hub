@@ -9,7 +9,7 @@ export type NavIcon = ReturnType<typeof navIcon>;
 
 type NavIconProps = SVGProps<SVGSVGElement> & { active?: boolean };
 
-function navIcon(displayName: string, paths: { outline: ReactNode; active: ReactNode }) {
+export function navIcon(displayName: string, paths: { outline: ReactNode; active: ReactNode }) {
   const Comp = forwardRef<SVGSVGElement, NavIconProps>(function Comp({ active, ...props }, ref) {
     return (
       <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" {...props}>

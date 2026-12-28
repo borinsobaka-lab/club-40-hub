@@ -1,4 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { SoundToggle } from "@/components/sound-toggle";
 import { RailVersion } from "@/components/rail-version";
 import { useAccountSignOut } from "@/hooks/use-account-sign-out";
 import { initials } from "@/lib/format";
@@ -27,7 +28,8 @@ export function AccountAvatar({
 /**
  * Последний пункт рейки, под «Клубами»: аватарка сотрудника и «Выход» под ней — по
  * аватарке видно, кто вошёл, имя — во всплывающей подсказке и в
- * подтверждении. Аватарку ставит владелец в «Доступах». Ниже — версия
+ * подтверждении. Аватарку ставит владелец в «Доступах». Ниже — выключатель
+ * звуков (SoundToggle) и версия
  * админки (RailVersion).
  */
 export function RailAccount() {
@@ -51,6 +53,7 @@ export function RailAccount() {
           Выход
         </span>
       </button>
+      <SoundToggle className="size-7" />
       <RailVersion />
       {confirmDialog}
     </>

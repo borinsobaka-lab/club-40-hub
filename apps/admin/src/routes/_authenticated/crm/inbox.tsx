@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { ChatThread } from "@/components/crm/chat";
 import { WaReopenButton } from "@/components/crm/client-chat-panel";
@@ -55,9 +56,9 @@ function CrmInboxPage() {
   const { c: selectedId } = Route.useSearch();
   const { data: accounts = [] } = useQuery(crmAccountsQuery);
   const { data: studios = [] } = useCrmStudios();
-  const [accountId, setAccountId] = useState("");
-  const [unreadOnly, setUnreadOnly] = useState(false);
-  const [waitingOnly, setWaitingOnly] = useState(false);
+  const [accountId, setAccountId] = useRememberedState("crm-inbox", "accountId", "");
+  const [unreadOnly, setUnreadOnly] = useRememberedState("crm-inbox", "unreadOnly", false);
+  const [waitingOnly, setWaitingOnly] = useRememberedState("crm-inbox", "waitingOnly", false);
   const { data: conversations, isLoading } = useConversations({
     accountId,
     unreadOnly,

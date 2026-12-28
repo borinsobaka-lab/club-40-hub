@@ -19,6 +19,7 @@ import {
   Minimize,
 } from "lucide-react";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { RequireStudio } from "@/components/require-studio";
 import { useActiveStudioId } from "@/hooks/use-active-studio";
@@ -454,12 +455,28 @@ function SchedulePage() {
   // Новое занятие: сначала окно выбора типа, потом форма выбранного типа.
   const [pickerOpen, setPickerOpen] = useState(false);
   const [formKind, setFormKind] = useState<ActivityKind>("group");
-  // Фильтр типов занятий не запоминается: при входе в раздел видны все типы.
-  const [kindFilter, setKindFilter] = useState<ActivityKind[]>(ACTIVITY_KIND_VALUES);
-  // Отменённые занятия по умолчанию скрыты и тоже не запоминаются.
-  const [showCancelled, setShowCancelled] = useState(false);
-  const [filterTrainerId, setFilterTrainerId] = useState<string>(ALL_FILTER_VALUE);
-  const [filterWorkoutId, setFilterWorkoutId] = useState<string>(ALL_FILTER_VALUE);
+  // Фильтры помнятся у каждого клуба свои (hooks/use-remembered-state.ts).
+  const [kindFilter, setKindFilter] = useRememberedState<ActivityKind[]>(
+    `schedule:${studioId ?? ""}`,
+    "kindFilter",
+    ACTIVITY_KIND_VALUES,
+  );
+  // Отменённые занятия по умолчанию скрыты.
+  const [showCancelled, setShowCancelled] = useRememberedState(
+    `schedule:${studioId ?? ""}`,
+    "showCancelled",
+    false,
+  );
+  const [filterTrainerId, setFilterTrainerId] = useRememberedState<string>(
+    `schedule:${studioId ?? ""}`,
+    "filterTrainerId",
+    ALL_FILTER_VALUE,
+  );
+  const [filterWorkoutId, setFilterWorkoutId] = useRememberedState<string>(
+    `schedule:${studioId ?? ""}`,
+    "filterWorkoutId",
+    ALL_FILTER_VALUE,
+  );
   const [copySource, setCopySource] = useState<Entry | null>(null);
   // Полноэкранный просмотр — для скриншота клиенту: только сетка с текущими
   // фильтрами, без копирования, остатка мест и подсказок администратору.
@@ -846,7 +863,9 @@ function SchedulePage() {
         </div>
       }
     >
-      <div className="space-y-3">
+      {/* С md — высотой по экрану: сетка доходит до края под кнопками, запас
+          под них — в конце её прокрутки (page-to-edge, styles.css). */}
+      <div className="page-to-edge space-y-3 md:flex md:h-full md:min-h-[28rem] md:flex-col">
         <RequireStudio studioId={studioId}>
           <TableToolbar>
             <PeriodStepper
@@ -959,7 +978,7 @@ function SchedulePage() {
             className={cn(
               fullscreen
                 ? "fixed inset-0 z-50 flex flex-col gap-2 bg-background p-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4"
-                : "space-y-3",
+                : "space-y-3 md:flex md:min-h-0 md:flex-1 md:flex-col",
             )}
           >
             {fullscreen && (
@@ -1033,12 +1052,20 @@ function SchedulePage() {
               ref={fitBoxRef}
               className={cn(
                 "overflow-auto rounded-lg border bg-background",
-                fullscreen ? "min-h-0 flex-1" : "md:max-h-[calc(100dvh-220px)]",
+                fullscreen
+                  ? "min-h-0 flex-1"
+                  : // Блок кончается вместе с сеткой, под кнопками — фон раздела.
+                    "md:min-h-0 md:flex-1 md:rounded-b-none md:border-0 md:bg-transparent md:pb-(--fab-clear)",
               )}
             >
               <div
                 ref={fitGridRef}
-                className={cn("grid", !isMobile && !fullscreen && "min-w-[1200px]")}
+                className={cn(
+                  "grid",
+                  !isMobile &&
+                    !fullscreen &&
+                    "min-w-[1200px] rounded-b-lg border-x border-b bg-background [&>div:last-child>*]:border-b-0 [&>div:last-child>:first-child]:rounded-bl-lg [&>div:last-child>:last-child]:rounded-br-lg",
+                )}
                 style={{
                   // Полный экран (скриншот клиенту): время крупнее — столбец шире.
                   gridTemplateColumns: `${fullscreen ? (isMobile ? 64 : 80) : isMobile ? 52 : 60}px repeat(${visibleDays.length}, minmax(0, 1fr))`,
@@ -1046,7 +1073,12 @@ function SchedulePage() {
               >
                 {!isMobile && (
                   <>
-                    <div className="sticky top-0 z-20 border-b border-r bg-background" />
+                    <div
+                      className={cn(
+                        "sticky top-0 z-20 border-b border-r bg-background",
+                        !fullscreen && "-ml-px rounded-tl-lg border-t border-l",
+                      )}
+                    />
                     {weekDays.map((d, i) => {
                       const today = d.toDateString() === new Date().toDateString();
                       return (
@@ -1054,6 +1086,8 @@ function SchedulePage() {
                           key={i}
                           className={cn(
                             "sticky top-0 z-20 border-r bg-background text-center",
+                            !fullscreen && "border-t",
+                            !fullscreen && i === 6 && "-mr-px rounded-tr-lg",
                             // Полный экран: дата и день недели крупно (их
                             // должно быть видно на скриншоте), одной строкой —
                             // «20 Oct (Mon)»: шапка ниже, сетке больше места.

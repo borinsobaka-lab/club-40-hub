@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Check, ChevronDown, Pencil, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { playSound } from "@/lib/sounds";
 import { useConfirm } from "@/components/confirm-dialog";
 
 import { EmployeePhoto } from "@/components/employee-photo";
@@ -79,6 +80,7 @@ export function WorkdayPanel({ studio, onClose }: { studio: Studio; onClose: () 
   // Отметка — сразу на экране, до ответа базы; ошибка — назад и тост.
   // Дубль (коллега отметил тот же пункт секундой раньше) — не ошибка.
   const toggle = async (row: WorkdayRow, checked: boolean, result: string | null = null) => {
+    if (checked) void playSound("tick");
     const prev = queryClient.getQueryData<WorkdayData>(key);
     queryClient.setQueryData<WorkdayData>(key, (d) =>
       d

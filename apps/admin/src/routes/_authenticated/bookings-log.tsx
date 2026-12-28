@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { RequireStudio } from "@/components/require-studio";
 import { useActiveStudioId } from "@/hooks/use-active-studio";
@@ -103,7 +104,7 @@ function formatLead(minutes: number) {
 function BookingsLogPage() {
   const studioId = useActiveStudioId();
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<string>(STATUS_ALL);
+  const [status, setStatus] = useRememberedState<string>("bookings-log", "status", STATUS_ALL);
   const sort = useTableSort();
   // Приход фиксируют только в «Расписании» (решение владельца 2026-10-11) —
   // массовой отметки пропусков здесь нет.

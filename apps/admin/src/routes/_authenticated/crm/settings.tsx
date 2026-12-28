@@ -25,7 +25,8 @@ import { CardSkeleton } from "@/components/skeletons";
 import { TableToolbar } from "@/components/table-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
-import { ColorInput } from "@/components/ui/color-input";
+import { ColorGrid } from "@/components/color-grid";
+import { paletteHex, paletteKeyOfHex } from "@/lib/palette";
 import {
   Dialog,
   DialogBody,
@@ -69,17 +70,6 @@ export const Route = createFileRoute("/_authenticated/crm/settings")({
   }),
   component: CrmSettingsPage,
 });
-
-const STAGE_COLORS = [
-  { hex: "#38bdf8", label: "Голубой" },
-  { hex: "#818cf8", label: "Индиго" },
-  { hex: "#a78bfa", label: "Фиолетовый" },
-  { hex: "#f472b6", label: "Розовый" },
-  { hex: "#f59e0b", label: "Янтарный" },
-  { hex: "#facc15", label: "Жёлтый" },
-  { hex: "#34d399", label: "Зелёный" },
-  { hex: "#a3a3a3", label: "Серый" },
-];
 
 type Editing =
   | { kind: "pipeline"; item: CrmPipeline | null }
@@ -562,7 +552,7 @@ function NameForm({
 }) {
   const [name, setName] = useState(editing.item?.name ?? "");
   const [color, setColor] = useState(
-    editing.kind === "stage" ? (editing.item?.color ?? STAGE_COLORS[0].hex) : "",
+    editing.kind === "stage" ? (editing.item?.color ?? paletteHex("sky")!) : "",
   );
   const [saving, setSaving] = useState(false);
   const what =
@@ -604,11 +594,11 @@ function NameForm({
             </FormField>
             {editing.kind === "stage" && (
               <FormField label="Цвет">
-                <ColorInput
-                  value={color}
-                  onChange={setColor}
-                  fallback={STAGE_COLORS[0].hex}
-                  swatches={STAGE_COLORS}
+                <ColorGrid
+                  required
+                  className="max-w-xs"
+                  value={paletteKeyOfHex(color)}
+                  onChange={(key) => setColor(paletteHex(key)!)}
                 />
               </FormField>
             )}

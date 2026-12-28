@@ -15,6 +15,16 @@ import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { KB_THEME_BOOT } from "@/lib/kb/theme";
 import { supabase } from "@/integrations/supabase/client";
+import { UpdateBanner } from "@/components/update-banner";
+import { ADMIN_VERSION } from "@/lib/app-version";
+import { setRunningVersion } from "@/lib/running-version";
+import { installErrorSound } from "@/lib/sounds";
+import { isStaleChunkError } from "@/lib/update-check";
+import { toast } from "sonner";
+
+// Номер версии — компонентам каркаса (lib/running-version.ts): до первой
+// отрисовки, и на сервере, и в браузере.
+setRunningVersion(ADMIN_VERSION);
 
 function NotFoundComponent() {
   return (
@@ -38,6 +48,23 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
+
+  // Кусок прежней сборки уже удалён с сервера — помогает только перезагрузка.
+  if (isStaleChunkError(error)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="max-w-md text-center">
+          <h1 className="text-xl font-semibold text-foreground">Вышла новая версия портала</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Обновите страницу — откроется новая версия.
+          </p>
+          <div className="mt-6">
+            <Button onClick={() => window.location.reload()}>Обновить</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -139,6 +166,9 @@ function RootComponent() {
   // iPhone не приближает страницу при фокусе в поле мельче 16px.
   useEffect(stopInputZoom, []);
 
+  // Звук ошибки — у каждого toast.error портала (lib/sounds.ts).
+  useEffect(() => installErrorSound(toast), []);
+
   // Service worker — только в прод-сборке: в дев-режиме он перехватывал бы
   // переходы и мешал HMR. Сбой регистрации не ломает админку, лишь отключает
   // установку как приложения.
@@ -168,6 +198,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <UpdateBanner />
       <Toaster richColors position="top-right" />
     </QueryClientProvider>
   );

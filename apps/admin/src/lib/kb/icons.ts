@@ -1,8 +1,11 @@
 /**
  * Иконки баз знаний — из того же набора Solar, что рейка и меню
  * (components/nav-icons.tsx). В базе хранится ключ (kb_bases.icon);
- * незнакомый ключ — иконка по умолчанию.
+ * незнакомый ключ — иконка по умолчанию. Выбирают из общего набора
+ * (`MarkIconPicker`); списки здесь — рисунки, которые нужны меню сразу.
  */
+import { markIcon } from "@/components/mark-icon";
+import { MARK_ICONS } from "@/lib/mark-icons";
 import {
   Alarm,
   Bag3,
@@ -78,8 +81,13 @@ export const KB_ICONS: { key: string; label: string; icon: NavIcon }[] = [
 
 export const KB_DEFAULT_ICON = "notebook";
 
+/** Иконка из общего набора (lib/mark-icons.ts), которой нет в списках здесь. */
+function pickedIcon(key: string | null | undefined): NavIcon | null {
+  return MARK_ICONS.some((i) => i.key === key) ? markIcon(key) : null;
+}
+
 export function kbIcon(key: string | null | undefined): NavIcon {
-  return (KB_ICONS.find((i) => i.key === key) ?? KB_ICONS[0]).icon;
+  return KB_ICONS.find((i) => i.key === key)?.icon ?? pickedIcon(key) ?? KB_ICONS[0].icon;
 }
 
 /**
@@ -117,6 +125,10 @@ export const KB_SECTION_DEFAULT_ICON = "folder";
 
 /** Иконка раздела; без своей — папка (раскрытая — открытая папка). */
 export function kbSectionIcon(key: string | null | undefined, open = false): NavIcon {
-  const found = KB_SECTION_ICONS.find((i) => i.key === key && i.key !== KB_SECTION_DEFAULT_ICON);
-  return found ? found.icon : open ? FolderOpen : Folder;
+  if (!key || key === KB_SECTION_DEFAULT_ICON) return open ? FolderOpen : Folder;
+  return (
+    KB_SECTION_ICONS.find((i) => i.key === key)?.icon ??
+    pickedIcon(key) ??
+    (open ? FolderOpen : Folder)
+  );
 }

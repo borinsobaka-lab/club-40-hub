@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { addDays, format, startOfDay } from "date-fns";
 import { Plus, Pencil, Trash2, Eye } from "lucide-react";
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AmoCrmLinkIcon } from "@/components/amocrm-icon";
 import { clientNameClass } from "@/components/client-name-link";
 
@@ -140,8 +141,8 @@ function ClientsPage() {
   const studioId = useActiveStudioId();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [goalFilter, setGoalFilter] = useState<string>("");
-  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [goalFilter, setGoalFilter] = useRememberedState<string>("clients", "goalFilter", "");
+  const [statusFilter, setStatusFilter] = useRememberedState<string>("clients", "statusFilter", "");
   const [regRange, setRegRange] = useState<DateRange | undefined>();
   const [visitRange, setVisitRange] = useState<DateRange | undefined>();
   const [appRange, setAppRange] = useState<DateRange | undefined>();

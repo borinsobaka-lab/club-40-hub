@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { playSound } from "@/lib/sounds";
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { DealDialog } from "@/components/crm/deal-dialog";
 import { DealForm } from "@/components/crm/deal-form";
@@ -41,7 +43,7 @@ import {
   updateDeal,
   usePipelineDeals,
 } from "@/lib/crm/data";
-import { EMPTY_FILTER, filterDeals, groupByStage, nextTaskByDeal } from "@/lib/crm/logic";
+import { filterDeals, groupByStage, nextTaskByDeal } from "@/lib/crm/logic";
 import type { CrmDeal, CrmStage } from "@/lib/crm/types";
 
 type Search = { pipeline?: string; deal?: string };
@@ -68,13 +70,22 @@ function CrmDealsPage() {
   const { data: setup } = useQuery(crmSetupQuery);
   const { data: people = [] } = useQuery(crmPeopleQuery);
   const { data: studios = [] } = useCrmStudios();
-  const [filter, setFilter] = useState(EMPTY_FILTER);
+  const [term, setTerm] = useState("");
+  const [responsible, setResponsible] = useRememberedState("crm-deals", "responsible", "");
+  const [studio, setStudio] = useRememberedState("crm-deals", "studio", "");
+  const [noTasks, setNoTasks] = useRememberedState("crm-deals", "noTasks", false);
+  // Воронка — в адресе; открыли раздел из меню — та же, что в прошлый раз.
+  const [lastPipeline, setLastPipeline] = useRememberedState("crm-deals", "pipeline", "");
+  const filter = useMemo(
+    () => ({ search: term, responsible, studio, noTasks }),
+    [term, responsible, studio, noTasks],
+  );
   const [newStage, setNewStage] = useState<string | null>(null);
   const [losing, setLosing] = useState<{ deal: CrmDeal; stage: CrmStage } | null>(null);
 
   const pipelines = (setup?.pipelines ?? []).filter((p) => !p.is_archived);
   const pipelineId =
-    (search.pipeline && pipelines.some((p) => p.id === search.pipeline) ? search.pipeline : null) ??
+    [search.pipeline, lastPipeline].find((id) => id && pipelines.some((p) => p.id === id)) ??
     pipelines[0]?.id ??
     null;
   const stages = useMemo(
@@ -101,6 +112,7 @@ function CrmDealsPage() {
 
   const move = async (deal: CrmDeal, stage: CrmStage, lossReasonId?: string | null) => {
     try {
+      if (stage.kind === "won") void playSound("success");
       await updateDeal(deal.id, {
         stage_id: stage.id,
         ...(stage.kind === "lost" ? { loss_reason_id: lossReasonId ?? null } : {}),
@@ -128,11 +140,17 @@ function CrmDealsPage() {
         <TableToolbar>
           <ToolbarSearch
             value={filter.search}
-            onChange={(v) => setFilter((f) => ({ ...f, search: v }))}
+            onChange={setTerm}
             placeholder="Сделка, имя, телефон, тег"
           />
           {pipelines.length > 1 && pipelineId && (
-            <Select value={pipelineId} onValueChange={(v) => setSearch({ pipeline: v })}>
+            <Select
+              value={pipelineId}
+              onValueChange={(v) => {
+                setLastPipeline(v);
+                setSearch({ pipeline: v });
+              }}
+            >
               <SelectTrigger aria-label="Воронка" className="w-52">
                 <SelectValue />
               </SelectTrigger>
@@ -150,22 +168,27 @@ function CrmDealsPage() {
             allLabel="Все ответственные"
             noneLabel="Без ответственного"
             value={filter.responsible === NONE ? null : filter.responsible}
-            onChange={(v) => setFilter((f) => ({ ...f, responsible: v === null ? NONE : v }))}
+            onChange={(v) => setResponsible(v === null ? NONE : v)}
           />
           <StudioPick
             className="w-44"
             allLabel="Все клубы"
             studios={studios}
             value={filter.studio === NONE ? null : filter.studio}
-            onChange={(v) => setFilter((f) => ({ ...f, studio: v === null ? NONE : v }))}
+            onChange={(v) => setStudio(v === null ? NONE : v)}
           />
-          <CheckboxOption
-            checked={filter.noTasks}
-            onCheckedChange={(v) => setFilter((f) => ({ ...f, noTasks: v }))}
-          >
+          <CheckboxOption checked={filter.noTasks} onCheckedChange={setNoTasks}>
             Без задач
           </CheckboxOption>
-          <ToolbarReset active={filtered} onReset={() => setFilter(EMPTY_FILTER)} />
+          <ToolbarReset
+            active={filtered}
+            onReset={() => {
+              setTerm("");
+              setResponsible("");
+              setStudio("");
+              setNoTasks(false);
+            }}
+          />
         </TableToolbar>
 
         {!setup || (isLoading && pipelineId) ? (

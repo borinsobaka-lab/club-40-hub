@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { EmptyBlock, KpiGrid, TableCard } from "@/components/analytics/parts";
 import { Diff, PersonFilter, ScoreBar, StudioFilter } from "@/components/audio/parts";
@@ -53,8 +54,8 @@ const localDate = (iso: string) => new Date(`${iso}T00:00:00`);
 function AudioDashboardPage() {
   const [preset, setPreset] = useState<PeriodPreset | "custom">("30");
   const [period, setPeriod] = useState(() => presetPeriod("30", todayISO()));
-  const [studio, setStudio] = useState<string | null>(null);
-  const [trainer, setTrainer] = useState<string | null>(null);
+  const [studio, setStudio] = useRememberedState<string | null>("audio", "studio", null);
+  const [trainer, setTrainer] = useRememberedState<string | null>("audio", "trainer", null);
   const { data, isLoading, isError } = useQuery(audioSummaryQuery({ ...period, studio, trainer }));
   return (
     <AdminShell title="Аудиоаналитика">

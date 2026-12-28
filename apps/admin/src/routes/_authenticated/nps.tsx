@@ -18,6 +18,7 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { useActiveStudioId } from "@/hooks/use-active-studio";
 import { studioIdsKey, useSectionStudios } from "@/hooks/use-section-studios";
@@ -213,9 +214,9 @@ function NpsPage() {
   const queryClient = useQueryClient();
   const { confirm, confirmDialog } = useConfirm();
   const [tab, setTab] = useState<"surveys" | "stats">("surveys");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-  const [clientFilter, setClientFilter] = useState<string>("all");
-  const [studioFilter, setStudioFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useRememberedState<string>("nps", "typeFilter", "all");
+  const [clientFilter, setClientFilter] = useRememberedState<string>("nps", "clientFilter", "all");
+  const [studioFilter, setStudioFilter] = useRememberedState<string>("nps", "studioFilter", "all");
   const [addOpen, setAddOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 

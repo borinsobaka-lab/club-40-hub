@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { playSound } from "@/lib/sounds";
 import { ChartSquare } from "@/components/nav-icons";
 import { kbSectionIcon } from "@/lib/kb/icons";
 import { DropIndicator } from "@/components/kb/drop-indicator";
@@ -150,6 +151,7 @@ export function KbSidebarMenu({ baseId, onNavigate }: { baseId: string; onNaviga
       toast.error(kbErrorText(error.message));
       return;
     }
+    void playSound("success");
     await invalidateKb(qc, baseId);
     toast.success("Статья опубликована");
   };

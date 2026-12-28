@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { useConfirm } from "@/components/confirm-dialog";
 import { MasterName, MassageGate } from "@/components/massage/parts";
@@ -91,7 +92,7 @@ function List({ onEdit }: { onEdit: (r: MassageReview) => void }) {
   const { run, busy } = useMassageAction();
   const { confirm, confirmDialog } = useConfirm();
   const [search, setSearch] = useState("");
-  const [master, setMaster] = useState(ALL);
+  const [master, setMaster] = useRememberedState("massage-reviews", "master", ALL);
   const term = search.trim().toLowerCase();
   const rows = data.filter(
     (r) =>

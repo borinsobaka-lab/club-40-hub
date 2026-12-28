@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Pencil, Phone, Plus, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { playSound } from "@/lib/sounds";
 import { ClientCombobox } from "@/components/client-combobox";
 import { ClientNameLink } from "@/components/client-name-link";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -453,7 +454,7 @@ function StageBar({
           >
             <span
               className="block h-2 rounded-full bg-muted transition-opacity group-hover:opacity-70"
-              style={filled ? { backgroundColor: kind === "won" ? "#16a34a" : s.color } : undefined}
+              style={filled ? { backgroundColor: s.color } : undefined}
             />
           </button>
         );
@@ -1032,6 +1033,7 @@ function NoteInput({ dealId }: { dealId: string }) {
     setSaving(true);
     try {
       await addNote(dealId, body.trim());
+      void playSound("send");
       setBody("");
       await invalidateCrm(qc);
     } catch (e) {

@@ -1,3 +1,4 @@
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { checkRequired } from "@/lib/required-fields";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
@@ -158,7 +159,7 @@ function CashPage() {
     (ids.includes(pickedStudio) && pickedStudio) ||
     (studioId && ids.includes(studioId) ? studioId : ids[0]) ||
     "";
-  const [studioFilter, setStudioFilter] = useState("all");
+  const [studioFilter, setStudioFilter] = useRememberedState("cash", "studioFilter", "all");
   const historyIds = studioFilter === "all" ? idsKey : studioFilter;
   const sort = useTableSort();
 

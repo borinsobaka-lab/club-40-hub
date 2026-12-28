@@ -22,7 +22,7 @@ import type { StatusTone } from "@/components/ui/status-chip-styles";
 import { WorkdayTagChips } from "@/components/workday/workday-tags";
 import type { Studio } from "@/hooks/use-studios";
 import { formatDate, formatNumber } from "@/lib/format";
-import { kbTagColor } from "@/lib/kb/tags";
+import { paletteHex } from "@/lib/palette";
 import { plural } from "@/lib/payroll";
 import { cn } from "@/lib/utils";
 import {
@@ -542,7 +542,8 @@ function Report({ clubs, today, tags }: { clubs: Studio[]; today: string; tags: 
                     <span className="flex min-w-0 items-center gap-2">
                       <span
                         aria-hidden
-                        className={cn("size-2 shrink-0 rounded-full", kbTagColor(t.tag?.color).dot)}
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: paletteHex(t.tag?.color) ?? paletteHex("gray")! }}
                       />
                       <span className="truncate">{t.tag?.name}</span>
                     </span>

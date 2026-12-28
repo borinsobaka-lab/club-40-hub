@@ -5,7 +5,8 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { KB_BASES_KEY } from "@/lib/kb/data";
-import { KB_DEFAULT_ICON, KB_ICONS } from "@/lib/kb/icons";
+import { MarkIconPicker } from "@/components/mark-icon-picker";
+import { KB_DEFAULT_ICON, kbIcon } from "@/lib/kb/icons";
 import type { KbBase } from "@/lib/kb/types";
 import { DEFAULT_BRAND_COLOR } from "@/lib/studio-formats";
 import { Button } from "@/components/ui/button";
@@ -21,13 +22,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 const TIPS = {
   railTitle:
@@ -48,6 +42,7 @@ export function KbBaseForm({ base, onDone }: { base: KbBase | null; onDone: () =
   const [title, setTitle] = useState(base?.title ?? "");
   const [railTitle, setRailTitle] = useState(base?.rail_title ?? "");
   const [icon, setIcon] = useState(base?.icon ?? KB_DEFAULT_ICON);
+  const BaseIcon = kbIcon(icon);
   const [description, setDescription] = useState(base?.description ?? "");
   const [color, setColor] = useState(base?.brand_color ?? "");
   const [protect, setProtect] = useState(base?.protect_content ?? false);
@@ -119,21 +114,11 @@ export function KbBaseForm({ base, onDone }: { base: KbBase | null; onDone: () =
                 />
               </FormField>
               <FormField label="Иконка">
-                <Select value={icon} onValueChange={setIcon}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {KB_ICONS.map((i) => (
-                      <SelectItem key={i.key} value={i.key} textValue={i.label}>
-                        <span className="flex items-center gap-2">
-                          <i.icon className="size-4 text-muted-foreground" />
-                          {i.label}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <MarkIconPicker
+                  value={icon}
+                  onChange={setIcon}
+                  preview={<BaseIcon active className="size-6" />}
+                />
               </FormField>
             </div>
             <FormField label="Описание" tip={TIPS.description}>

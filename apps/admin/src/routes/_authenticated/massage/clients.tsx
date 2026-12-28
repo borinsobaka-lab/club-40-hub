@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Send } from "lucide-react";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { DataPagination, usePagination } from "@/components/data-pagination";
 import { BookingDialog, type BookingTarget } from "@/components/massage/booking-dialog";
@@ -89,7 +90,7 @@ function Clients({ onBooking }: { onBooking: (t: BookingTarget) => void }) {
   const access = useAdminAccess();
   const { run, busy } = useMassageAction();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useRememberedState<Filter>("massage-clients", "filter", "all");
   const [openKey, setOpenKey] = useState<string | null>(null);
   const { date: today, minutes } = tbilisiNow();
   const since = addDays(today, -GONE_DAYS);

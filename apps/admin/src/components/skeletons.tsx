@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 
+import { HelpButton } from "@/components/help/help-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RailVersion } from "@/components/rail-version";
 import {
@@ -179,6 +180,7 @@ export function ShellSkeleton({
             <span className="inline-flex size-10 shrink-0 items-center justify-center">
               <RefreshCw className="h-5 w-5" />
             </span>
+            <HelpButton compact={!network} />
           </div>
           {!network && (
             <>
@@ -214,7 +216,10 @@ export function ShellSkeleton({
             <span className="-ml-1 inline-flex size-8 shrink-0 items-center justify-center">
               <RefreshCw className="size-4 text-muted-foreground" />
             </span>
-            {(kb || !network) && <Skeleton className="mr-1 ml-auto size-8 rounded-full" />}
+            <div className="ml-auto flex items-center gap-0.5">
+              <HelpButton compact />
+              {(kb || !network) && <Skeleton className="mr-1 size-8 rounded-full" />}
+            </div>
           </div>
           {kb && (
             <div className="flex gap-1 overflow-hidden px-3 pb-3">

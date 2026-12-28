@@ -13,6 +13,7 @@ import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Cat, Moon, RefreshCw, Sun } from "lucide-react";
+import { HelpButton } from "@/components/help/help-button";
 import { StudioSwitcher } from "@/components/studio-switcher";
 import { MOBILE_HEADER_ICON, MobileHeader } from "@/components/mobile-header";
 import { Button } from "@/components/ui/button";
@@ -189,17 +190,22 @@ export function AdminShell({
           >
             {kbDarkTheme ? <Sun /> : <Moon />}
           </button>
-        ) : !network ? (
-          <button
-            type="button"
-            className={cn(MOBILE_HEADER_ICON, "text-violet-500")}
-            aria-label="Kate — AI ассистент"
-            onClick={() => setKateOpen(true)}
-            onFocus={() => void loadKateChat()}
-          >
-            <Cat />
-          </button>
-        ) : null
+        ) : (
+          <>
+            <HelpButton compact />
+            {!network && (
+              <button
+                type="button"
+                className={cn(MOBILE_HEADER_ICON, "text-violet-500")}
+                aria-label="Kate — AI ассистент"
+                onClick={() => setKateOpen(true)}
+                onFocus={() => void loadKateChat()}
+              >
+                <Cat />
+              </button>
+            )}
+          </>
+        )
       }
       below={
         kb ? (
@@ -303,6 +309,7 @@ export function AdminShell({
                 {title}
               </h1>
               {refreshButton}
+              <HelpButton compact={!network} />
             </div>
 
             {!network && (

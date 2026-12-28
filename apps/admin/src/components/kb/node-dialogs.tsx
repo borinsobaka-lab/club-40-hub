@@ -27,7 +27,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useKbTemplates } from "@/lib/kb/data";
-import { KB_SECTION_DEFAULT_ICON, KB_SECTION_ICONS, kbSectionIcon } from "@/lib/kb/icons";
+import { MarkIconPicker } from "@/components/mark-icon-picker";
+import { KB_SECTION_DEFAULT_ICON, kbSectionIcon } from "@/lib/kb/icons";
 import { ancestorsOf, canNestIn, childrenOf, indexTree, isWithin } from "@/lib/kb/tree";
 import type { KbHeading } from "@/lib/kb/document";
 import type { KbKind, KbTreeNode } from "@/lib/kb/types";
@@ -96,7 +97,7 @@ export function KbNodeTitleForm({
     title: string,
     description: string,
     parentId: string | null,
-    /** Иконка раздела (ключ KB_SECTION_ICONS); null — обычная папка. */
+    /** Иконка раздела (ключ общего набора, lib/mark-icons.ts); null — обычная папка. */
     icon: string | null,
     /** Шаблон новой статьи; null — пустая. */
     templateId: string | null,
@@ -117,6 +118,7 @@ export function KbNodeTitleForm({
   const [saving, setSaving] = useState(false);
   const isFolder = kind === "folder";
   // Раздел — папка на верхнем уровне базы: новая — по «Где создать».
+  const SectionIcon = kbSectionIcon(icon);
   const isSection = isFolder && (node ? node.parent_id === null : parentId === null);
 
   const save = async () => {
@@ -253,21 +255,11 @@ export function KbNodeTitleForm({
                 label="Иконка"
                 tip="Видна у раздела в меню базы, на её главной и в окнах выбора папки. Вложенные папки и статьи — без иконок."
               >
-                <Select value={icon} onValueChange={setIcon}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {KB_SECTION_ICONS.map((i) => (
-                      <SelectItem key={i.key} value={i.key} textValue={i.label}>
-                        <span className="flex items-center gap-2">
-                          <i.icon className="size-4 text-muted-foreground" />
-                          {i.label}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <MarkIconPicker
+                  value={icon}
+                  onChange={setIcon}
+                  preview={<SectionIcon active className="size-6" />}
+                />
               </FormField>
             )}
             {isFolder && (

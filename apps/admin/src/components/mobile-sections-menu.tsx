@@ -8,14 +8,15 @@
  * нажатие на раздел в нижней панели (components/mobile-nav.tsx).
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { CountBadge } from "@/components/ui/status-chip";
 import { AccountAvatar } from "@/components/rail-account";
 import { useAccountSignOut } from "@/hooks/use-account-sign-out";
 import { railBadgeLabel, useRailEntries } from "@/hooks/use-rail-entries";
 import type { RailSectionKey } from "@/lib/nav-sections";
-import { ADMIN_VERSION } from "@/lib/app-version";
+import { SoundToggle } from "@/components/sound-toggle";
+import { runningVersion } from "@/lib/running-version";
 import { MenuSkeleton } from "@/components/skeletons";
 import { cn } from "@/lib/utils";
 
@@ -52,14 +53,14 @@ export function MobileSectionsMenu({
         <AccountAvatar name={name} src={src} className="size-11" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold text-white">{name || "Сотрудник"}</span>
-          <span className="block text-xs text-white/55">Версия админки {ADMIN_VERSION}</span>
+          <span className="block text-xs text-white/55">Версия {runningVersion()}</span>
         </span>
+        <SoundToggle className="size-10 bg-white/[0.08]" />
         <button
           type="button"
           onClick={signOut}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white/[0.08] px-4 text-sm font-medium text-white/85 outline-none select-none focus-visible:ring-2 focus-visible:ring-white/40 active:bg-white/15 [-webkit-tap-highlight-color:transparent]"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white/[0.08] px-3 text-sm font-medium text-white/85 outline-none select-none focus-visible:ring-2 focus-visible:ring-white/40 active:bg-white/15 [-webkit-tap-highlight-color:transparent]"
         >
-          <LogOut aria-hidden className="size-4" />
           Выйти
         </button>
       </div>

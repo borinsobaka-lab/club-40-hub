@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { UserPlus } from "lucide-react";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { PersonLine, RoleChip, UserStatusChip } from "@/components/access/parts";
 import { NewUserDialog } from "@/components/access/user-dialogs";
@@ -75,11 +76,15 @@ function AccessUsersPage() {
   const { data: units } = useQuery(orgUnitsQuery);
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
-  const [studio, setStudio] = useState(ALL);
-  const [role, setRole] = useState(ALL);
-  const [unit, setUnit] = useState(ALL);
-  const [status, setStatus] = useState<UserStatusKey | typeof ALL>(ALL);
-  const [type, setType] = useState(ALL);
+  const [studio, setStudio] = useRememberedState("access", "studio", ALL);
+  const [role, setRole] = useRememberedState("access", "role", ALL);
+  const [unit, setUnit] = useRememberedState("access", "unit", ALL);
+  const [status, setStatus] = useRememberedState<UserStatusKey | typeof ALL>(
+    "access",
+    "status",
+    ALL,
+  );
+  const [type, setType] = useRememberedState("access", "type", ALL);
   const today = todayISO();
   const canAdd = hasRight(access, "users.manage");
 

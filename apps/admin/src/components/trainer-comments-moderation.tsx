@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Ban, Check, Loader2, MessageSquare, Trash2, Undo2 } from "lucide-react";
 
 import type { Studio } from "@/hooks/use-studios";
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { useTrainerComments, type TrainerComment } from "@/hooks/use-trainer-comments";
 import { useTableSort } from "@/hooks/use-table-sort";
 import { supabase } from "@/integrations/supabase/client";
@@ -94,9 +95,21 @@ export function TrainerCommentsModeration({ studios }: { studios: Studio[] | nul
   const reload = () => queryClient.invalidateQueries({ queryKey: ["client-trainer-comments"] });
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [studioFilter, setStudioFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [trainerFilter, setTrainerFilter] = useState("all");
+  const [studioFilter, setStudioFilter] = useRememberedState(
+    "trainer-comments",
+    "studioFilter",
+    "all",
+  );
+  const [statusFilter, setStatusFilter] = useRememberedState(
+    "trainer-comments",
+    "statusFilter",
+    "all",
+  );
+  const [trainerFilter, setTrainerFilter] = useRememberedState(
+    "trainer-comments",
+    "trainerFilter",
+    "all",
+  );
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
   const trainers = useMemo(() => {

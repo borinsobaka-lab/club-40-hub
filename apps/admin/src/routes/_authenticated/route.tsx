@@ -25,6 +25,7 @@ import { canOpenPath, firstAllowedUrl } from "@/lib/nav-sections";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 import { usePreloadSections } from "@/hooks/use-preload-sections";
 import { useRootFlag } from "@/hooks/use-root-flag";
+import { setFiltersUser } from "@/lib/remembered-filters";
 
 /**
  * Кто уже прошёл полную проверку в этой вкладке. beforeLoad выполняется на
@@ -46,6 +47,9 @@ export const Route = createFileRoute("/_authenticated")({
       // После входа — обратно сюда: ссылку на статью прислали тому, кто не вошёл.
       throw redirect({ to: "/auth", search: { redirect: location.href } });
     }
+
+    // Фильтры страниц помнятся у каждого вошедшего свои (lib/remembered-filters.ts).
+    setFiltersUser(sessionUser.id);
 
     // Меню, права и профиль нужны любой странице — грузим их сразу и
     // параллельно с проверкой, а не после неё по очереди.

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { PersonFilter, ScoreBar, StudioFilter } from "@/components/audio/parts";
 import { ShiftActions } from "@/components/audio/shift-actions";
@@ -49,11 +50,10 @@ const STATUSES = [
 ];
 
 function AudioShiftsPage() {
-  const [filter, setFilter] = useState({
-    studio: null as string | null,
-    trainer: null as string | null,
-    status: ALL,
-  });
+  const [studio, setStudio] = useRememberedState<string | null>("audio-shifts", "studio", null);
+  const [trainer, setTrainer] = useRememberedState<string | null>("audio-shifts", "trainer", null);
+  const [state, setState] = useRememberedState<string>("audio-shifts", "status", ALL);
+  const filter = { studio, trainer, status: state };
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const { data: status } = useQuery(audioStatusQuery);
@@ -66,7 +66,9 @@ function AudioShiftsPage() {
     }),
   );
   const change = (patch: Partial<typeof filter>) => {
-    setFilter({ ...filter, ...patch });
+    if (patch.studio !== undefined) setStudio(patch.studio);
+    if (patch.trainer !== undefined) setTrainer(patch.trainer);
+    if (patch.status !== undefined) setState(patch.status);
     setPage(1);
   };
   const filtered = !!filter.studio || !!filter.trainer || filter.status !== ALL;

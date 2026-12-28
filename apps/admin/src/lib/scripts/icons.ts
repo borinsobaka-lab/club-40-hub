@@ -1,7 +1,10 @@
 /**
  * Иконки разделов «Скриптов LS» в меню — ключи те же, что в «Аудиоаналитике»
- * (scripts_sections.icon), картинки — Solar из nav-icons.
+ * (scripts_sections.icon), картинки — Solar из nav-icons. Выбирают с 2026-12-28 из
+ * общего набора (lib/mark-icons.ts), прежние ключи показываются по-прежнему.
  */
+import { markIcon } from "@/components/mark-icon";
+import { MARK_ICONS } from "@/lib/mark-icons";
 import {
   Alarm,
   Bell,
@@ -58,6 +61,7 @@ export const CALL_SECTION_ICON = "phone-calling-rounded";
 export function sectionIcon(key: string | undefined): NavIcon {
   return (
     SECTION_ICONS.find((i) => i.key === key)?.Icon ??
+    (MARK_ICONS.some((i) => i.key === key) ? markIcon(key) : undefined) ??
     SECTION_ICONS.find((i) => i.key === DEFAULT_SECTION_ICON)!.Icon
   );
 }

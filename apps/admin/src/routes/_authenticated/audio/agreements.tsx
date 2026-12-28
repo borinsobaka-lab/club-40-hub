@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
+import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { AgreementList } from "@/components/audio/agreements";
 import { PersonFilter } from "@/components/audio/parts";
@@ -20,7 +21,11 @@ export const Route = createFileRoute("/_authenticated/audio/agreements")({
 
 function AudioAgreementsPage() {
   const [status, setStatus] = useState<"open" | "closed">("open");
-  const [trainer, setTrainer] = useState<string | null>(null);
+  const [trainer, setTrainer] = useRememberedState<string | null>(
+    "audio-agreements",
+    "trainer",
+    null,
+  );
   const { data = [], isLoading } = useQuery(audioAgreementsQuery(status, trainer));
   return (
     <AdminShell title="Договорённости">
