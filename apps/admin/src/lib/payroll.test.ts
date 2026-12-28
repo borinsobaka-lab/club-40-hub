@@ -3,9 +3,12 @@ import { describe, expect, test } from "bun:test";
 import {
   addMonths,
   defaultPeriod,
+  movedPayDates,
   monthDays,
   monthLabel,
   payDate,
+  payDateChange,
+  payDateLimits,
   payoutPeriods,
   payrollBounds,
   periodLabel,
@@ -102,6 +105,104 @@ describe("периоды прогрессивной ставки: выплаты
       month: "2027-01",
       period: "advance",
     });
+  });
+});
+
+describe("перенос дня выплаты: 26 декабря → 29 декабря", () => {
+  const moves = movedPayDates(
+    [
+      {
+        format: "progressive",
+        planned_on: "2026-12-26",
+        pay_on: "2026-12-29",
+        changed_by_name: null,
+      },
+      { format: "classic", planned_on: "2027-01-01", pay_on: "2027-01-05", changed_by_name: null },
+    ],
+    "progressive",
+  );
+  const dec = { month: "2026-12", period: "main" } as const;
+
+  test("период удлиняется, следующий начинается со дня выплаты", () => {
+    expect(payDate("2026-12", "main", "progressive", moves)).toBe("2026-12-29");
+    expect(periodRange("2026-12", "main", "progressive", moves)).toEqual({
+      from: "2026-12-11",
+      to: "2026-12-28",
+    });
+    expect(periodRange("2027-01", "advance", "progressive", moves)).toEqual({
+      from: "2026-12-29",
+      to: "2027-01-10",
+    });
+    expect(payrollBounds("2026-12", "progressive", moves)).toEqual({
+      from: "2026-11-26",
+      to: "2026-12-28",
+    });
+    expect(periodLabel("2026-12", "main", "progressive", moves)).toBe("11–28 дек");
+  });
+
+  test("остальные выплаты — по графику", () => {
+    expect(periodRange("2026-12", "advance", "progressive", moves)).toEqual(
+      periodRange("2026-12", "advance", "progressive"),
+    );
+    expect(periodRange("2027-01", "main", "progressive", moves)).toEqual({
+      from: "2027-01-11",
+      to: "2027-01-25",
+    });
+    expect(payDate("2027-12", "main", "progressive", moves)).toBe("2027-12-26");
+  });
+
+  test("по умолчанию до 29-го включительно открыт период этой выплаты", () => {
+    expect(defaultPeriod("2026-12-28", "progressive", moves)).toEqual(dec);
+    expect(defaultPeriod("2026-12-29", "progressive", moves)).toEqual(dec);
+    expect(defaultPeriod("2026-12-30", "progressive", moves)).toEqual({
+      month: "2027-01",
+      period: "advance",
+    });
+  });
+
+  test("предупреждение: было и станет", () => {
+    expect(payDateChange(dec, "progressive", new Map())).toEqual({
+      payOn: "2026-12-26",
+      range: { from: "2026-12-11", to: "2026-12-25" },
+      next: { payOn: "2027-01-11", range: { from: "2026-12-26", to: "2027-01-10" } },
+    });
+    expect(payDateChange(dec, "progressive", new Map(), "2026-12-29")).toEqual({
+      payOn: "2026-12-29",
+      range: { from: "2026-12-11", to: "2026-12-28" },
+      next: { payOn: "2027-01-11", range: { from: "2026-12-29", to: "2027-01-10" } },
+    });
+    // Вернуть по графику.
+    expect(payDateChange(dec, "progressive", moves, "2026-12-26").range.to).toBe("2026-12-25");
+  });
+
+  test("перенести можно на дни между соседними выплатами", () => {
+    expect(payDateLimits(dec, "progressive", moves)).toEqual({
+      min: "2026-12-12",
+      max: "2027-01-10",
+    });
+    // Соседняя перенесена — предел считается от неё.
+    expect(payDateLimits({ month: "2027-01", period: "advance" }, "progressive", moves).min).toBe(
+      "2026-12-30",
+    );
+  });
+
+  test("классическая: основная часть с выплатой 5 января", () => {
+    const classic = new Map([["2027-01-01", "2027-01-05"]]);
+    expect(periodRange("2026-12", "main", "classic", classic)).toEqual({
+      from: "2026-12-20",
+      to: "2027-01-04",
+    });
+    expect(periodRange("2027-01", "advance", "classic", classic)).toEqual({
+      from: "2027-01-05",
+      to: "2027-01-19",
+    });
+    expect(periodLabel("2026-12", "main", "classic", classic)).toBe("Основная 20 дек – 4 янв");
+    expect(periodLabel("2027-01", "advance", "classic", classic)).toBe("Аванс 5–19");
+    expect(periodLabel("2026-12", "month", "classic", classic)).toBe("Оба периода");
+    expect(periodLabel("2026-12", "month", "classic")).toBe("Весь месяц");
+    // Период целиком в следующем месяце подписан своим месяцем.
+    const early = new Map([["2027-02-11", "2027-02-05"]]);
+    expect(periodTitle("2027-02", "main", "progressive", early)).toBe("Февраль 5–25, 2027");
   });
 });
 

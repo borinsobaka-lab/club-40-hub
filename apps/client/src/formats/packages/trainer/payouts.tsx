@@ -236,6 +236,11 @@ function Summary({ data }: { data: Payouts | AdminPayouts }) {
   const admin = asAdmin(data);
   const percent = t.number(data.sales_percent, { maximumFractionDigits: 2 });
   const payDay = t.date(localDay(data.pay_on), { day: "numeric", month: "long" });
+  // Выплату перенесли в админке («Зарплаты» → «Перенести выплату»).
+  const movedFrom =
+    !data.paid && data.planned_on && data.planned_on !== data.pay_on
+      ? t.date(localDay(data.planned_on), { day: "numeric", month: "long" })
+      : null;
   const inDays = payoutIn(data.today, data.pay_on, t);
   const rows: { label: string; amount: number }[] = [];
   const rates = data.rates;
@@ -331,6 +336,12 @@ function Summary({ data }: { data: Payouts | AdminPayouts }) {
           </div>
         )}
       </div>
+
+      {movedFrom && (
+        <div className="mt-1 text-xs font-medium">
+          {t("Выплата перенесена: {from} → {to}", { from: movedFrom, to: payDay })}
+        </div>
+      )}
 
       {data.paid && (
         <div className="mt-1 text-xs text-muted-foreground">

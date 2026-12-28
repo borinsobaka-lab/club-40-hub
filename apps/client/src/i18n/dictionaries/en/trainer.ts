@@ -92,6 +92,7 @@ const dict: Dictionary = {
   "Вместе с: {names}": "With: {names}",
   "Впереди {n} смена|Впереди {n} смены|Впереди {n} смен": "{n} shift ahead|{n} shifts ahead",
   "Бонус с продаж: {percent} % от {amount}": "Sales bonus: {percent}% of {amount}",
+  "Выплата перенесена: {from} → {to}": "Payout moved: {from} → {to}",
   "Выплаты 11-го и 26-го числа": "Paid on the 11th and 26th",
   "Выплаты 20-го и 1-го числа": "Paid on the 20th and 1st",
   "смена — {amount}": "shift — {amount}",

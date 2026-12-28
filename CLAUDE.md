@@ -78,7 +78,8 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
   тренерах `db/client-trainer-comments.test.ts` и пуша «Освободилось место»
   листа ожидания `db/waitlist-push.test.ts`, CRM `db/crm.test.ts`,
   результатов диагностики тела `db/body-diagnostics.test.ts`, схемы
-  MCP-сервера `db/mcp.test.ts`
+  MCP-сервера `db/mcp.test.ts`, переноса дня выплаты зарплаты
+  `db/payroll-pay-dates.test.ts`
   (`TEST_SCHEMA_DATABASE_URL` — база с полной схемой; собирает её
   `bash db/test/build-schema.sh <url>`: заглушки Supabase, старые db/\*.sql,
   все миграции). Без переменных пропускаются; сценарии откатываются.
@@ -444,6 +445,19 @@ AUTH_SETUP.md.
   день × `shift` / `sale` (поступило и бонус 5 %) / `trial_bonus`; вместе с
   `lessons` и `adjustments` (дата, причина) приложение показывает, сколько
   в какой день и за что начислено, на любой ставке.
+  **Перенос дня выплаты** (решение владельца 2026-12-28, Новый год):
+  `db/migrations/2026-12-28_payroll_pay_dates.sql` — `payroll_pay_dates`
+  (формат × день по графику → новый день; нет строки — по графику; пишет
+  только RPC `payroll_set_pay_date`, раздел «Сотрудники»). День выплаты —
+  граница периодов: период — со дня прошлой выплаты по день накануне своей,
+  поэтому перенос меняет эту выплату и начало следующей; один на все клубы и
+  всех сотрудников формата, остальные выплаты — по графику. Отмеченный
+  «выплачено» период не переносится; отметка из админки — только за
+  действующий период (`payroll_payouts_period_guard`). Дни —
+  `payroll_planned_pay_day` / `payroll_pay_day` (по номеру выплаты);
+  актуальные определения `trainer_payout_period` и `staff_payouts_for`
+  (+ `planned_on`) — здесь. То же правило в админке — `periodRange` в
+  `lib/payroll.ts`. Тесты — `db/payroll-pay-dates.test.ts`.
   Занятия сотрудника по одному для админки (2026-11-24, карточка тренера в
   «Зарплатах»): `db/migrations/2026-11-24_zzz_payroll_lessons.sql` — RPC
   `payroll_lessons(_trainer_id, _from, _to)` (строки `payroll_lesson_rows` +

@@ -12,6 +12,8 @@
  * Выплаты дважды в месяц. Классическая ставка: 20-го — аванс за 1–19, 1-го
  * числа следующего месяца — основная часть за 20–конец месяца.
  * Прогрессивная (PayFormat): 11-го — за 26–10, 26-го — за 11–25.
+ * День одной выплаты можно перенести (MovedPayDates) — он граница периодов:
+ * период идёт со дня прошлой выплаты по день накануне своей.
  */
 
 /**
@@ -168,28 +170,126 @@ export const PROGRESSIVE_PAY_DAYS = [11, 26] as const;
 
 const [P_FIRST, P_SECOND] = PROGRESSIVE_PAY_DAYS;
 
+/** Перенос выплаты — строка payroll_pay_dates (2026-12-28_payroll_pay_dates.sql). */
+export type PayDateMove = {
+  format: PayFormat;
+  /** День выплаты по графику. */
+  planned_on: string;
+  /** Новый день выплаты. */
+  pay_on: string;
+  changed_by_name: string | null;
+};
+
+/** Перенесённые выплаты одного формата: день по графику → новый день. */
+export type MovedPayDates = ReadonlyMap<string, string>;
+
+export const NO_MOVES: MovedPayDates = new Map();
+
+export function movedPayDates(moves: PayDateMove[], format: PayFormat): MovedPayDates {
+  return new Map(moves.filter((m) => m.format === format).map((m) => [m.planned_on, m.pay_on]));
+}
+
+/** Одна выплата: аванс или основная часть месяца (у прогрессивной — 11-го / 26-го). */
+export type PayoutKey = { month: MonthKey; period: Exclude<PeriodKey, "month"> };
+
+export function nextPayout({ month, period }: PayoutKey): PayoutKey {
+  return period === "advance"
+    ? { month, period: "main" }
+    : { month: addMonths(month, 1), period: "advance" };
+}
+
+export function prevPayout({ month, period }: PayoutKey): PayoutKey {
+  return period === "main"
+    ? { month, period: "advance" }
+    : { month: addMonths(month, -1), period: "main" };
+}
+
+export function addDays(dateISO: string, delta: number): string {
+  const [y, m, d] = dateISO.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+}
+
+/**
+ * День выплаты по графику. Классическая: аванс — 20-го этого месяца,
+ * основная — 1-го следующего. Прогрессивная: 11-го и 26-го.
+ */
+export function plannedPayDate({ month, period }: PayoutKey, format: PayFormat): string {
+  if (format === "progressive") return `${month}-${pad(period === "advance" ? P_FIRST : P_SECOND)}`;
+  if (period === "advance") return `${month}-${pad(ADVANCE_LAST_DAY + 1)}`;
+  return `${addMonths(month, 1)}-01`;
+}
+
+const payoutDate = (p: PayoutKey, format: PayFormat, moves: MovedPayDates) => {
+  const planned = plannedPayDate(p, format);
+  return moves.get(planned) ?? planned;
+};
+
+/** День выплаты с учётом переноса; у «всего месяца» выплат две — null. */
+export function payDate(
+  month: MonthKey,
+  period: PeriodKey,
+  format: PayFormat = "classic",
+  moves: MovedPayDates = NO_MOVES,
+): string | null {
+  return period === "month" ? null : payoutDate({ month, period }, format, moves);
+}
+
+/** Период: со дня прошлой выплаты по день накануне своей. */
 export function periodRange(
   month: MonthKey,
   period: PeriodKey,
   format: PayFormat = "classic",
+  moves: MovedPayDates = NO_MOVES,
 ): { from: string; to: string } {
-  if (format === "progressive") {
-    const start = `${addMonths(month, -1)}-${pad(P_SECOND)}`;
-    const mid = `${month}-${pad(P_FIRST - 1)}`;
-    if (period === "advance") return { from: start, to: mid };
-    const end = `${month}-${pad(P_SECOND - 1)}`;
-    if (period === "main") return { from: `${month}-${pad(P_FIRST)}`, to: end };
-    return { from: start, to: end };
-  }
-  const { from, to } = monthBounds(month);
-  if (period === "advance") return { from, to: `${month}-${pad(ADVANCE_LAST_DAY)}` };
-  if (period === "main") return { from: `${month}-${pad(ADVANCE_LAST_DAY + 1)}`, to };
-  return { from, to };
+  const first: PayoutKey = { month, period: period === "main" ? "main" : "advance" };
+  const last: PayoutKey = { month, period: period === "advance" ? "advance" : "main" };
+  return {
+    from: payoutDate(prevPayout(first), format, moves),
+    to: addDays(payoutDate(last, format, moves), -1),
+  };
+}
+
+/** Что изменит перенос выплаты: её период и следующий — было и станет. */
+export type PayDateChange = {
+  payOn: string;
+  range: { from: string; to: string };
+  next: { payOn: string; range: { from: string; to: string } };
+};
+
+export function payDateChange(
+  payout: PayoutKey,
+  format: PayFormat,
+  moves: MovedPayDates,
+  /** Новый день выплаты; без него — как сейчас. */
+  payOn: string = payoutDate(payout, format, moves),
+): PayDateChange {
+  const after = new Map(moves).set(plannedPayDate(payout, format), payOn);
+  const next = nextPayout(payout);
+  return {
+    payOn,
+    range: periodRange(payout.month, payout.period, format, after),
+    next: {
+      payOn: payoutDate(next, format, after),
+      range: periodRange(next.month, next.period, format, after),
+    },
+  };
+}
+
+/** На какие дни можно перенести выплату — строго между соседними. */
+export function payDateLimits(payout: PayoutKey, format: PayFormat, moves: MovedPayDates) {
+  return {
+    min: addDays(payoutDate(prevPayout(payout), format, moves), 1),
+    max: addDays(payoutDate(nextPayout(payout), format, moves), -1),
+  };
 }
 
 /** Даты, за которые нужны строки расчёта, чтобы показать любой период месяца. */
-export function payrollBounds(month: MonthKey, format: PayFormat = "classic") {
-  return periodRange(month, "month", format);
+export function payrollBounds(
+  month: MonthKey,
+  format: PayFormat = "classic",
+  moves: MovedPayDates = NO_MOVES,
+) {
+  return periodRange(month, "month", format, moves);
 }
 
 const DAY_MONTH = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
@@ -207,12 +307,22 @@ export function periodLabel(
   month: MonthKey,
   period: PeriodKey,
   format: PayFormat = "classic",
+  moves: MovedPayDates = NO_MOVES,
 ): string {
-  if (format === "progressive")
-    return period === "month" ? "Оба периода" : rangeLabel(periodRange(month, period, format));
-  if (period === "advance") return `Аванс 1–${ADVANCE_LAST_DAY}`;
-  if (period === "main") return `Основная ${ADVANCE_LAST_DAY + 1}–${daysInMonth(month)}`;
-  return "Весь месяц";
+  const range = periodRange(month, period, format, moves);
+  if (period === "month") {
+    const whole = monthBounds(month);
+    return range.from === whole.from && range.to === whole.to ? "Весь месяц" : "Оба периода";
+  }
+  if (format === "progressive") return rangeLabel(range);
+  return `${period === "advance" ? "Аванс" : "Основная"} ${daysLabel(range, month)}`;
+}
+
+/** «1–19» — дни своего месяца; вышел за месяц (выплату перенесли) — «20 дек – 2 янв». */
+function daysLabel(r: { from: string; to: string }, month: MonthKey): string {
+  return monthOf(r.from) === month && monthOf(r.to) === month
+    ? `${Number(r.from.slice(8))}–${Number(r.to.slice(8))}`
+    : rangeLabel(r);
 }
 
 /** «Октябрь 1–19, 2026» — как в шапке карточки сотрудника; через месяц — «26 октября – 10 ноября 2026». */
@@ -220,47 +330,28 @@ export function periodTitle(
   month: MonthKey,
   period: PeriodKey,
   format: PayFormat = "classic",
+  moves: MovedPayDates = NO_MOVES,
 ): string {
-  const { from, to } = periodRange(month, period, format);
+  const { from, to } = periodRange(month, period, format, moves);
   if (monthOf(from) !== monthOf(to))
     return `${DAY_MONTH_LONG.format(asDate(from))} – ${DAY_MONTH_LONG.format(asDate(to))} ${to.slice(0, 4)}`;
-  return `${monthName(month)} ${Number(from.slice(8))}–${Number(to.slice(8))}, ${month.slice(0, 4)}`;
+  return `${monthName(monthOf(from))} ${Number(from.slice(8))}–${Number(to.slice(8))}, ${from.slice(0, 4)}`;
 }
 
 /**
- * День выплаты. Классическая: аванс — 20-го этого месяца, основная — 1-го
- * следующего. Прогрессивная: 11-го и 26-го.
- */
-export function payDate(
-  month: MonthKey,
-  period: PeriodKey,
-  format: PayFormat = "classic",
-): string | null {
-  if (period === "month") return null;
-  if (format === "progressive") return `${month}-${pad(period === "advance" ? P_FIRST : P_SECOND)}`;
-  if (period === "advance") return `${month}-${pad(ADVANCE_LAST_DAY + 1)}`;
-  return `${addMonths(month, 1)}-01`;
-}
-
-/**
- * Период, который открывать по умолчанию, — ближайшая выплата. Классическая:
- * 1-го числа — основная за прошлый месяц, со 2-го по 20-е — аванс, дальше —
- * основная. Прогрессивная: по 11-е — период до 10-го, по 26-е — 11–25,
- * дальше — первый период следующего месяца (он уже идёт).
+ * Период, который открывать по умолчанию, — ближайшая выплата (в день выплаты
+ * — она же). Классическая: 1-го числа — основная за прошлый месяц, со 2-го по
+ * 20-е — аванс, дальше — основная. Прогрессивная: по 11-е — период до 10-го,
+ * по 26-е — 11–25, дальше — первый период следующего месяца (он уже идёт).
  */
 export function defaultPeriod(
   todayISO: string,
   format: PayFormat = "classic",
-): { month: MonthKey; period: PeriodKey } {
-  const month = monthOf(todayISO);
-  const day = Number(todayISO.slice(8, 10));
-  if (format === "progressive") {
-    if (day <= P_FIRST) return { month, period: "advance" };
-    if (day <= P_SECOND) return { month, period: "main" };
-    return { month: addMonths(month, 1), period: "advance" };
-  }
-  if (day === 1) return { month: addMonths(month, -1), period: "main" };
-  return { month, period: day <= ADVANCE_LAST_DAY + 1 ? "advance" : "main" };
+  moves: MovedPayDates = NO_MOVES,
+): PayoutKey {
+  let payout: PayoutKey = { month: addMonths(monthOf(todayISO), -1), period: "advance" };
+  while (payoutDate(payout, format, moves) < todayISO) payout = nextPayout(payout);
+  return payout;
 }
 
 /** Части, из которых складывается период (выплаты отмечаются по ним). */
@@ -268,10 +359,11 @@ export function payoutPeriods(
   month: MonthKey,
   period: PeriodKey,
   format: PayFormat = "classic",
+  moves: MovedPayDates = NO_MOVES,
 ): { from: string; to: string }[] {
   return period === "month"
-    ? [periodRange(month, "advance", format), periodRange(month, "main", format)]
-    : [periodRange(month, period, format)];
+    ? [periodRange(month, "advance", format, moves), periodRange(month, "main", format, moves)]
+    : [periodRange(month, period, format, moves)];
 }
 
 // --- Сводка ---------------------------------------------------------------------
