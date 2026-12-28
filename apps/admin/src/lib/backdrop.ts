@@ -5,3 +5,9 @@
  * Классы — строкой целиком, чтобы их видел Tailwind.
  */
 export const WORKSPACE_BACKDROP = "soft-backdrop [--backdrop-base:var(--canvas)]";
+
+/**
+ * Белая плашка базы знаний: на градиенте рабочей области шапка раздела, текст
+ * статьи и оглавление лежат на ней, текста прямо на фоне нет.
+ */
+export const KB_PLAQUE = "rounded-lg border bg-background";

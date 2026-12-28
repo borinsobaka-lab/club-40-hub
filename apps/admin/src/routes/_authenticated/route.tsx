@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileTabBar } from "@/components/mobile-nav";
+import { InstallBanner } from "@/components/install/install-banner";
 import { AdminShell } from "@/components/admin-shell";
 import { StudioBranding } from "@/components/studio-branding";
 import { AppShellSkeleton, RoutePendingSkeleton } from "@/components/skeletons";
@@ -271,6 +272,8 @@ function AuthenticatedLayout() {
       >
         <AppSidebar />
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas md:rounded-xl">
+          {/* Телефон, портал открыт в браузере: «Установите портал». */}
+          <InstallBanner />
           <div className="flex min-h-0 flex-1 flex-col">
             <AccessGate />
           </div>

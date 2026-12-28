@@ -28,7 +28,7 @@ function RailItem({
           "relative isolate inline-flex shrink-0 text-white",
           active
             ? "rail-glow"
-            : "before:absolute before:-inset-1 before:-z-10 before:rounded-full before:bg-current before:opacity-0 before:blur-[6px] before:transition-opacity before:duration-200 group-hover/rail:before:opacity-45",
+            : "before:absolute before:-inset-1 before:-z-10 before:rounded-full before:bg-current before:opacity-0 before:blur-[6px] before:transition-opacity before:duration-200 group-hover/rail:before:opacity-45 pointer-coarse:before:hidden",
         )}
       >
         <section.icon active={active} className="size-5" />
@@ -52,7 +52,7 @@ function RailItem({
     </>
   );
   const itemClass =
-    "flex w-full flex-col items-center gap-1 rounded-lg py-2 outline-none focus-visible:ring-2 focus-visible:ring-white/40";
+    "flex w-full flex-col items-center gap-1 rounded-lg py-2 outline-none focus-visible:ring-2 focus-visible:ring-white/40 active:bg-white/10";
 
   if (!section.url) {
     return (

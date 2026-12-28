@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { KB_PLAQUE } from "@/lib/backdrop";
 import { KbContent } from "@/components/kb/kb-content";
 import { preloadKbEditor, preloadKbEditorWhenIdle } from "@/lib/kb/editor-chunk";
 import { playSound } from "@/lib/sounds";
@@ -381,7 +382,7 @@ function TaggedArticles({
     : [];
   return (
     <section>
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className={cn("mb-2 flex flex-wrap items-center gap-2 py-2 pr-2 pl-4", KB_PLAQUE)}>
         <h3 className="min-w-0 text-base font-semibold">
           {tag ? (
             <>
@@ -646,9 +647,9 @@ function FolderView({
         ) : null
       }
     >
-      {/* Раздел на белом (решение владельца 2026-10-25): шапка без карточки — вровень со списком. */}
+      {/* Шапка — белой плашкой на градиенте (2026-12-28, как в LadyFitPro). */}
       <div className="mx-auto max-w-3xl">
-        <header className="flex items-start gap-4 pt-2 pb-5 sm:pb-6">
+        <header className={cn("mb-3 flex items-start gap-4 p-4 md:p-5", KB_PLAQUE)}>
           <span
             className={cn(
               "flex size-11 shrink-0 items-center justify-center rounded-lg",
@@ -1245,15 +1246,17 @@ function ArticleView({
                 onPublish={() => void publish(autosave.flush)}
               />
             )}
-            {/* Текст — прямо на белом, без карточки; отступы прежние: слева от
+            {/* Текст — на белой плашке поверх градиента; отступ слева от
                 текста — место под ручку блока редактора (-mx-[54px] ниже). */}
             <KbProtectedArea
               enabled={protectOn && !editing}
               canCopy={canEdit}
-              className="px-5 py-5 sm:px-10 sm:py-8"
+              className={cn("px-5 py-5 sm:px-10 sm:py-8", KB_PLAQUE)}
             >
-              <header className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
+              {/* На телефоне крошки, название и автор — во всю ширину, кнопки
+                  статьи — справа в строке статуса; с sm — справа сверху. */}
+              <header className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
+                <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-1">
                   <Crumbs baseId={baseId} baseTitle={baseTitle} index={index} nodeId={node.id} />
                   {editing ? (
                     <TitleInput
@@ -1265,28 +1268,30 @@ function ArticleView({
                       {node.title || "Без названия"}
                     </h2>
                   )}
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                    {/* Одной строкой (решение владельца 2026-10-25): статус
+                </div>
+                <div className="col-start-1 mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 self-center text-sm text-muted-foreground sm:self-start">
+                  {/* Одной строкой (решение владельца 2026-10-25): статус
                         (редактору), теги, чек-лист; автор — строкой ниже. */}
-                    {canEdit && <KbStatusBadge status={node.status} />}
-                    {!editing && <KbArticleTags baseId={baseId} nodeId={node.id} />}
-                    {!editing && checkItems.length > 0 && (
-                      <span title="Отметки чек-листа — ваши, их видите только вы">
-                        Чек-лист: {doneCount} из {checkItems.length}
-                      </span>
-                    )}
-                    {protectOn && (
-                      <span
-                        className="inline-flex items-center gap-1"
-                        title="Копирование и печать закрыты, поверх текста — водяной знак с почтой и датой"
-                      >
-                        <ShieldCheck className="size-3.5" />
-                        Защищено
-                      </span>
-                    )}
-                    {canEdit && hasDraft && node.status === "published" && <KbDraftBadge />}
-                    {!node.published_at && <span>Ещё не опубликована</span>}
-                  </div>
+                  {canEdit && <KbStatusBadge status={node.status} />}
+                  {!editing && <KbArticleTags baseId={baseId} nodeId={node.id} />}
+                  {!editing && checkItems.length > 0 && (
+                    <span title="Отметки чек-листа — ваши, их видите только вы">
+                      Чек-лист: {doneCount} из {checkItems.length}
+                    </span>
+                  )}
+                  {protectOn && (
+                    <span
+                      className="inline-flex items-center gap-1"
+                      title="Копирование и печать закрыты, поверх текста — водяной знак с почтой и датой"
+                    >
+                      <ShieldCheck className="size-3.5" />
+                      Защищено
+                    </span>
+                  )}
+                  {canEdit && hasDraft && node.status === "published" && <KbDraftBadge />}
+                  {!node.published_at && <span>Ещё не опубликована</span>}
+                </div>
+                <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-1">
                   {editing && <KbArticleTagsEditor baseId={baseId} nodeId={node.id} />}
                   {node.published_at && (
                     <ArticleAuthor
@@ -1296,22 +1301,24 @@ function ArticleView({
                     />
                   )}
                 </div>
-                <FavoriteButton baseId={baseId} nodeId={node.id} />
-                <CopyLinkButton baseId={baseId} nodeId={node.id} />
-                {canEdit && (
-                  <NodeMenu
-                    baseId={baseId}
-                    node={node}
-                    hasChildren={childrenOf(index, node.id).length > 0}
-                    onAddChild={() => setDialog("child")}
-                    onRename={() => setDialog("rename")}
-                    onMove={() => setDialog("move")}
-                    onVersions={() => setDialog("versions")}
-                    onSaveTemplate={() => setDialog("template")}
-                    onProtect={() => setDialog("protect")}
-                    onSettings={() => setDialog("settings")}
-                  />
-                )}
+                <div className="col-start-2 row-start-2 mt-2 flex items-center gap-3 self-center sm:row-span-3 sm:row-start-1 sm:mt-0 sm:self-start">
+                  <FavoriteButton baseId={baseId} nodeId={node.id} />
+                  <CopyLinkButton baseId={baseId} nodeId={node.id} />
+                  {canEdit && (
+                    <NodeMenu
+                      baseId={baseId}
+                      node={node}
+                      hasChildren={childrenOf(index, node.id).length > 0}
+                      onAddChild={() => setDialog("child")}
+                      onRename={() => setDialog("rename")}
+                      onMove={() => setDialog("move")}
+                      onVersions={() => setDialog("versions")}
+                      onSaveTemplate={() => setDialog("template")}
+                      onProtect={() => setDialog("protect")}
+                      onSettings={() => setDialog("settings")}
+                    />
+                  )}
+                </div>
               </header>
 
               {canEdit && !editing && (hasDraft || node.status !== "published") && (
@@ -1562,7 +1569,7 @@ function ArticleAuthor({
       )}
       <div className="min-w-0 leading-snug text-muted-foreground">
         {fullName && (
-          <p className="truncate">
+          <p className="break-words">
             Автор:{" "}
             <PersonButton
               userId={userId}
@@ -1643,9 +1650,9 @@ function EditBar({
   onPublish: () => void;
 }) {
   return (
-    // Белая подложка (раздел на белом) закрывает отступ рабочей области над
-    // прилипшей плашкой — иначе в этой полосе был виден прокручиваемый текст.
-    <div className="sticky top-0 z-30 -mt-3 bg-background pt-3 pb-3 md:-top-4 sm:-mt-4 sm:pt-4 lg:-top-6 lg:-mt-6 lg:pt-6">
+    // Фон — градиент, подложки нет: плашка прилипает вплотную к верху рабочей
+    // области (с md top = минус её отступ; на телефоне отступа у неё нет).
+    <div className="sticky top-0 z-30 pb-3 md:-top-4 lg:-top-6">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2 shadow-sm sm:px-3">
         <div className="min-w-0 basis-full text-sm sm:basis-0 sm:flex-1">
           <span className="font-medium">Редактирование</span>
@@ -1818,7 +1825,7 @@ function Toc({ headings }: { headings: KbHeading[] }) {
     <aside ref={ref} className="hidden w-56 shrink-0 xl:block">
       <nav
         aria-label="Оглавление"
-        className="sidebar-scroll sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto pt-9"
+        className="sidebar-scroll sticky top-0 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border bg-background p-4"
       >
         <p className="mb-2 text-sm font-medium text-muted-foreground">Содержание</p>
         <ul className="space-y-1 border-l">
