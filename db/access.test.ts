@@ -187,6 +187,23 @@ describe.skipIf(!url)("доступы и роли (база)", () => {
     });
   });
 
+  test("подразделы дашборда: старшему тренеру — только выданные", async () => {
+    await scenario(async (tx) => {
+      const s1 = await studio(tx);
+      const lena = await portal(tx, "Лена", s1);
+      const role = await newRole(tx, "Старший тренер", [
+        "studio.tier=trainer", "club.dashboard-classes", "club.dashboard-clients", "coach.edit"]);
+      await tx`insert into access_assignments (role_id, subject_type, user_id, scope_type, scope_ids)
+               values (${role}, 'user', ${lena}, 'studios', ${[s1]}::uuid[])`;
+      await tx`select access_flush()`;
+      const [{ s }] = await tx`select sections s from admin_studio_permissions
+                                where user_id = ${lena} and studio_id = ${s1}`;
+      expect((s as string[]).sort()).toEqual(["dashboard-classes", "dashboard-clients"]);
+      const [{ n }] = await tx`select count(*)::int n from access_permissions where key = 'club.dashboard'`;
+      expect(n).toBe(0);
+    });
+  });
+
   test("подразделение с подчинёнными и только руководители; перенос ветки", async () => {
     await scenario(async (tx) => {
       const s1 = await studio(tx);
@@ -208,7 +225,8 @@ describe.skipIf(!url)("доступы и роли (база)", () => {
       const [{ s }] = await tx`select sections s from admin_studio_permissions
                                 where user_id = ${sonya} and studio_id = ${s1}`;
       expect((s as string[]).sort()).toEqual(
-        ["client-memberships", "clients", "dashboard", "feedback", "nps", "requests", "schedule"],
+        ["client-memberships", "clients", "dashboard-classes", "dashboard-clients", "dashboard-control",
+         "dashboard-marketing", "dashboard-overview", "dashboard-sales", "feedback", "nps", "requests", "schedule"],
       );
 
       // Цикл в дереве не даёт база.

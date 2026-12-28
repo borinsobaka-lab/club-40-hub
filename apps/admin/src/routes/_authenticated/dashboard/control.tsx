@@ -91,6 +91,7 @@ export const Route = createFileRoute("/_authenticated/dashboard/control")({
 function ControlPage() {
   return (
     <DashboardShell
+      section="dashboard-control"
       title={DASHBOARD_TITLES.control}
       skeleton={<DashboardControlSkeleton />}
       withPeriod={false}

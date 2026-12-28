@@ -3,11 +3,12 @@ import { describe, expect, test } from "bun:test";
 import {
   canOpenClubSection,
   canOpenRail,
+  DASHBOARD_SECTION_KEYS,
   dashboardStudioIds,
   sectionStudioIds,
   type AdminAccess,
 } from "./admin-access";
-import { canOpenPath, firstAllowedUrl, railSectionKey } from "./nav-sections";
+import { canOpenPath, DASHBOARD_ITEMS, firstAllowedUrl, railSectionKey } from "./nav-sections";
 import { boardStudioIds, firstNameOf } from "@/lib/manager/boards";
 
 const A = "studio-a";
@@ -159,7 +160,7 @@ describe("права в админке", () => {
       ...NETWORK,
       rail: ["club"],
       studios: {
-        [A]: { owner: false, sections: ["dashboard"] },
+        [A]: { owner: false, sections: ["dashboard-control", "dashboard-overview"] },
         [B]: { owner: false, sections: ["cash"] },
       },
     };
@@ -175,12 +176,46 @@ describe("права в админке", () => {
   });
 });
 
+describe("подразделы дашборда по одному", () => {
+  const trainer: AdminAccess = {
+    ...NETWORK,
+    rail: ["club"],
+    studios: {
+      [A]: { owner: false, sections: ["dashboard-classes"] },
+      [B]: { owner: false, sections: ["dashboard-clients"] },
+    },
+    rights: ["coach.edit"],
+  };
+  test("открыты только выданные — из любого клуба", () => {
+    const open = DASHBOARD_ITEMS.map((i) => i.url).filter((u) => canOpenPath(trainer, A, u));
+    expect(open).toEqual(["/dashboard/coach", "/dashboard/clients", "/dashboard/classes"]);
+  });
+  test("в подразделе — клубы, где он открыт; «Лиза» — по всем клубам", () => {
+    expect(sectionStudioIds(trainer, "dashboard-classes")).toEqual([A]);
+    expect(sectionStudioIds(trainer, "dashboard-clients")).toEqual([B]);
+    expect(boardStudioIds(trainer, "coach")).toEqual([A, B]);
+  });
+  test("открыт только один подраздел — на него и ведёт вход", () => {
+    const one: AdminAccess = {
+      ...trainer,
+      studios: { [A]: { owner: false, sections: ["dashboard-classes"] } },
+      rights: [],
+    };
+    expect(firstAllowedUrl(one, A)).toBe("/dashboard/classes");
+  });
+  test("у каждого права есть страница меню", () => {
+    expect(DASHBOARD_ITEMS.flatMap((i) => i.section ?? []).sort()).toEqual(
+      [...DASHBOARD_SECTION_KEYS].sort(),
+    );
+  });
+});
+
 describe("«Настя» (цели руководителя)", () => {
   test("страница — только с правом manager.*, остальной дашборд — как был", () => {
     const staff: AdminAccess = {
       ...NETWORK,
       rail: ["club"],
-      studios: { [A]: { owner: false, sections: ["dashboard"] } },
+      studios: { [A]: { owner: false, sections: ["dashboard-control", "dashboard-overview"] } },
     };
     expect(canOpenPath(staff, A, "/dashboard/control")).toBe(true);
     expect(canOpenPath(staff, A, "/dashboard/manager")).toBe(false);
@@ -188,7 +223,16 @@ describe("«Настя» (цели руководителя)", () => {
     expect(canOpenPath({ ...staff, rights: ["manager.admin"] }, A, "/dashboard/manager")).toBe(
       true,
     );
-    // Право без дашборда ни в одном клубе страницу не открывает: считать не по чему.
+    // Остальной дашборд для него не нужен: показатели — по всем клубам сотрудника.
+    const only: AdminAccess = {
+      ...staff,
+      studios: { [A]: { owner: false, sections: [] } },
+      rights: ["manager.edit"],
+    };
+    expect(canOpenPath(only, A, "/dashboard/manager")).toBe(true);
+    expect(canOpenPath(only, A, "/dashboard/control")).toBe(false);
+    expect(boardStudioIds(only, "manager")).toEqual([A]);
+    // Без клубов страница закрыта: считать не по чему.
     expect(
       canOpenPath({ ...staff, studios: {}, rights: ["manager.edit"] }, A, "/dashboard/manager"),
     ).toBe(false);

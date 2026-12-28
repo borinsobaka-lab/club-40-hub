@@ -60,14 +60,15 @@ import {
 import {
   canOpenClubSection,
   canOpenRail,
-  dashboardStudioIds,
+  sectionStudioIds,
   type AdminAccess,
   type ClubSectionKey,
+  type DashboardSectionKey,
 } from "@/lib/admin-access";
 import type { AccessRight } from "@/lib/access/logic";
 import { anVisible } from "@/lib/analytics/types";
 import { DASHBOARD_TITLES } from "@/lib/dashboard-stats";
-import { BOARDS, BOARD_KEYS, boardOfUrl, canOpenBoard } from "@/lib/manager/boards";
+import { BOARDS, boardOfUrl, canOpenBoard } from "@/lib/manager/boards";
 
 export type RailSectionKey =
   | "dashboard"
@@ -181,40 +182,60 @@ export const CLUB_GROUPS: NavGroup<ClubNavItem>[] = [
   },
 ];
 
-/**
- * Дашборд — раздел рейки над «Клубом»: на одной странице показатели всех
- * студий сотрудника по очереди. Право на него по-прежнему отмечается в
- * каждой студии (ключ dashboard в разделах клуба): студия попадает на
- * дашборд, только если он ей открыт.
- */
-export const DASHBOARD_ITEM: ClubNavItem = {
-  title: "Дашборд",
-  url: "/dashboard",
-  icon: Widget5,
-  section: "dashboard",
-};
-
 /** «Руководителю» — первая страница дашборда: на неё ведёт «Дашборд» в рейке. */
 export const DASHBOARD_CONTROL_URL = "/dashboard/control";
 
 /**
  * Меню раздела «Дашборд»: подразделы показателей. Как и сам дашборд, они
- * над клубами — на каждой странице все клубы сотрудника, где открыт дашборд.
+ * над клубами — на каждой странице клубы сотрудника, где открыт этот
+ * подраздел (решение владельца 2026-12-29: доступ — к каждому отдельно,
+ * `section`). Без `section` — раздел сотрудника со своим сетевым правом.
  */
-export const DASHBOARD_ITEMS: NavItem[] = [
+export const DASHBOARD_ITEMS: (NavItem & { section?: DashboardSectionKey })[] = [
   // Сводка руководителя (2026-11-10, lib/dashboard-control.ts) — первой:
   // с неё начинается дашборд (решение владельца 2026-12-16).
-  { title: DASHBOARD_TITLES.control, url: DASHBOARD_CONTROL_URL, icon: Crown },
+  {
+    title: DASHBOARD_TITLES.control,
+    url: DASHBOARD_CONTROL_URL,
+    icon: Crown,
+    section: "dashboard-control",
+  },
   // Цели и премия руководителя (2026-12-28) и старшего тренера
   // (2026-12-29) — по правам manager.* и coach.*. В меню вместо иконки —
   // аватарка сотрудника (AppSidebar), иконка — пока он не выбран.
   { title: BOARDS.manager.title, url: BOARDS.manager.url, icon: Flag },
   { title: BOARDS.coach.title, url: BOARDS.coach.url, icon: SquareAcademicCap },
-  { title: DASHBOARD_TITLES.overview, url: DASHBOARD_ITEM.url, icon: PieChart2, exact: true },
-  { title: DASHBOARD_TITLES.sales, url: "/dashboard/sales", icon: GraphUp },
-  { title: DASHBOARD_TITLES.clients, url: "/dashboard/clients", icon: UsersGroupRounded },
-  { title: DASHBOARD_TITLES.classes, url: "/dashboard/classes", icon: Dumbbell },
-  { title: DASHBOARD_TITLES.marketing, url: "/dashboard/marketing", icon: Target },
+  {
+    title: DASHBOARD_TITLES.overview,
+    url: "/dashboard",
+    icon: PieChart2,
+    exact: true,
+    section: "dashboard-overview",
+  },
+  {
+    title: DASHBOARD_TITLES.sales,
+    url: "/dashboard/sales",
+    icon: GraphUp,
+    section: "dashboard-sales",
+  },
+  {
+    title: DASHBOARD_TITLES.clients,
+    url: "/dashboard/clients",
+    icon: UsersGroupRounded,
+    section: "dashboard-clients",
+  },
+  {
+    title: DASHBOARD_TITLES.classes,
+    url: "/dashboard/classes",
+    icon: Dumbbell,
+    section: "dashboard-classes",
+  },
+  {
+    title: DASHBOARD_TITLES.marketing,
+    url: "/dashboard/marketing",
+    icon: Target,
+    section: "dashboard-marketing",
+  },
 ];
 
 /**
@@ -310,12 +331,6 @@ export const AUDIO_SETUP_ITEMS: NavItem[] = [
 ];
 const AUDIO_RIGHTS = ["audio.own", "audio.view", "audio.manage"] as const;
 export const AUDIO_ITEMS: NavItem[] = [...AUDIO_WORK_ITEMS, ...AUDIO_SETUP_ITEMS];
-
-/** Разделы студии в форме «Доступов»: дашборд и меню клуба. */
-export const STUDIO_SECTION_GROUPS: NavGroup<ClubNavItem>[] = [
-  { key: "dashboard", label: "Дашборд", items: [DASHBOARD_ITEM] },
-  ...CLUB_GROUPS,
-];
 
 /**
  * Меню раздела «Мобильное приложение»: приложение общее для всех студий,
@@ -613,11 +628,13 @@ export function canOpenPath(
     return access.kbAdmin || !!access.kb?.[baseId];
   }
   if (section === "academy") return hasAcademyRight(access, academyNeed(pathname));
-  // Дашборд над студиями: открыт, если открыт хоть в одной студии. «Настя»
-  // и «Лиза» — по своим правам; «Лизе» остальной дашборд не нужен.
+  // Дашборд над студиями: подраздел открыт, если открыт хоть в одной студии.
+  // «Настя» и «Лиза» — по своим правам, остальной дашборд им не нужен.
   if (section === "dashboard") {
     const board = boardOfUrl(pathname);
-    return board ? canOpenBoard(access, board) : dashboardStudioIds(access).length > 0;
+    if (board) return canOpenBoard(access, board);
+    const key = DASHBOARD_ITEMS.find((i) => matches(pathname, i.url) && !i.exact)?.section;
+    return sectionStudioIds(access, key ?? "dashboard-overview").length > 0;
   }
   if (section === "analytics")
     return ANALYTICS_DATA_ITEMS.some((i) => matches(pathname, i.url))
@@ -687,8 +704,8 @@ export function firstAllowedUrl(access: AdminAccess, studioId: string | null): s
   const urls = [
     ...CLUB_GROUPS.flatMap((g) => g.items.map((i) => i.url)),
     STAFF_NAV_ITEM.url,
+    ...DASHBOARD_ITEMS.map((i) => i.url),
     ...SECTIONS.flatMap((s) => (s.url && s.key !== "club" ? [s.url] : [])),
-    ...BOARD_KEYS.map((k) => BOARDS[k].url),
     SCRIPTS_URL,
     ...MANAGE_URLS,
   ];

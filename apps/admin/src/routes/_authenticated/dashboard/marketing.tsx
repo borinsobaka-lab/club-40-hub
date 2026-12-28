@@ -66,7 +66,11 @@ export const Route = createFileRoute("/_authenticated/dashboard/marketing")({
 
 function MarketingPage() {
   return (
-    <DashboardShell title={DASHBOARD_TITLES.marketing} skeleton={<DashboardMarketingSkeleton />}>
+    <DashboardShell
+      section="dashboard-marketing"
+      title={DASHBOARD_TITLES.marketing}
+      skeleton={<DashboardMarketingSkeleton />}
+    >
       {(view) => <MarketingBody {...view} />}
     </DashboardShell>
   );

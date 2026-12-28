@@ -52,7 +52,11 @@ const LTV_DETAILS: DetailsSpec = {
 
 function ClientsPage() {
   return (
-    <DashboardShell title={DASHBOARD_TITLES.clients} skeleton={<DashboardClientsSkeleton />}>
+    <DashboardShell
+      section="dashboard-clients"
+      title={DASHBOARD_TITLES.clients}
+      skeleton={<DashboardClientsSkeleton />}
+    >
       {(view) => <ClientsBody {...view} />}
     </DashboardShell>
   );

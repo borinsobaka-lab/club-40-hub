@@ -73,7 +73,11 @@ export const Route = createFileRoute("/_authenticated/dashboard/classes")({
 
 function ClassesPage() {
   return (
-    <DashboardShell title={DASHBOARD_TITLES.classes} skeleton={<DashboardClassesSkeleton />}>
+    <DashboardShell
+      section="dashboard-classes"
+      title={DASHBOARD_TITLES.classes}
+      skeleton={<DashboardClassesSkeleton />}
+    >
       {(view) => <ClassesBody {...view} />}
     </DashboardShell>
   );

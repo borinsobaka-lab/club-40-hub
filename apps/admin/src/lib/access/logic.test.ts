@@ -66,6 +66,21 @@ describe("пользователи и роли — логика", () => {
     expect(userStatus({ ...base, status: "blocked" }, "2026-10-25")).toBe("blocked");
   });
 
+  test("сводка роли: подразделы дашборда — отдельно от разделов клуба", () => {
+    const cat = [
+      ...catalog,
+      def("club.dashboard-sales", "dashboard", "studio", ["on"], 52),
+      def("club.dashboard-classes", "dashboard", "studio", ["on"], 54),
+    ];
+    let perms = setPerm(setPerm([], "club.schedule", "on"), "club.dashboard-classes", "on");
+    expect(roleSummary(perms, cat)).toEqual([
+      "разделов клуба: 1",
+      "Дашборд: club.dashboard-classes",
+    ]);
+    perms = setPerm(perms, "club.dashboard-sales", "on");
+    expect(roleSummary(perms, cat)).toEqual(["разделов клуба: 1", "весь дашборд"]);
+  });
+
   test("матрица прав: поставить, снять, уровень, база знаний по id", () => {
     let perms: RolePerm[] = [];
     perms = setPerm(perms, "studio.tier", "admin");

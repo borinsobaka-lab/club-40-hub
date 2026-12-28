@@ -11,7 +11,7 @@ import { useActiveStudioId } from "@/hooks/use-active-studio";
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { isCurrentMonth, useDashboardFilters } from "@/hooks/use-dashboard-filters";
 import { useStudios, type Studio } from "@/hooks/use-studios";
-import { dashboardStudioIds } from "@/lib/admin-access";
+import { sectionStudioIds, type DashboardSectionKey } from "@/lib/admin-access";
 import { defaultClubId, resolveClubIds } from "@/lib/dashboard-clubs";
 import { previousPeriod, toISO, type Period } from "@/lib/dashboard-data";
 import { DASHBOARD_FILTERS } from "@/lib/dashboard-stats";
@@ -40,17 +40,20 @@ export type DashboardView = {
  * Дашборд — над клубами: сверху плашка фильтров «Период» и «Клубы» (общие
  * для всех подразделов, hooks/use-dashboard-filters.ts), ниже — показатели,
  * суммарно по выбранным клубам. В фильтре — клубы, где у сотрудника есть
- * роль и открыт раздел «Дашборд» («Доступы»); данные всё равно ограничивает
+ * роль и открыт этот подраздел («Роли»); данные всё равно ограничивает
  * RLS по клубу.
  */
 export function DashboardShell({
   title,
+  section,
   skeleton,
   withPeriod = true,
   allClubsByDefault = false,
   children,
 }: {
   title: string;
+  /** Право на подраздел: в фильтре — клубы, где он открыт. */
+  section: DashboardSectionKey;
   /**
    * Фильтр «Период»: без него — подраздел «на сейчас» («Руководителю»),
    * период ему не нужен и сбросом не считается.
@@ -71,7 +74,7 @@ export function DashboardShell({
   const { filters, setRange, setClubIds, reset } = useDashboardFilters();
   const fetching = useIsFetching({ queryKey: ["dashboard"] }) > 0;
 
-  const allowed = access ? new Set(dashboardStudioIds(access)) : null;
+  const allowed = access ? new Set(sectionStudioIds(access, section)) : null;
   const clubs = allowed ? (studios ?? []).filter((s) => allowed.has(s.id)) : [];
 
   if (isLoading || !access)
@@ -84,7 +87,7 @@ export function DashboardShell({
     return (
       <AdminShell title={title}>
         <div className="rounded-lg border bg-background p-8 text-center text-sm text-muted-foreground">
-          Нет клубов, где вам открыт дашборд.
+          Нет клубов, где вам открыт этот раздел дашборда.
         </div>
       </AdminShell>
     );
