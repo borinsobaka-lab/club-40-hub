@@ -51,7 +51,7 @@ const TRAINER_LINK: LinkConfig = {
   label: "Тренер",
   tip: TRAINER_LINK_TIP,
   none: "Не тренер",
-  outside: "Тренер не из клубов сети",
+  outside: "Тренер неактивен или не из клубов сети",
   loadError: "Не удалось загрузить тренера пользователя",
   listError: "Не удалось загрузить тренеров",
   setToast: "Пользователь отмечен как тренер",
@@ -64,7 +64,7 @@ const ADMIN_LINK: LinkConfig = {
   label: "Администратор",
   tip: ADMIN_LINK_TIP,
   none: "Не администратор",
-  outside: "Администратор не из клубов сети",
+  outside: "Администратор неактивен или не из клубов сети",
   loadError: "Не удалось загрузить администратора пользователя",
   listError: "Не удалось загрузить администраторов",
   setToast: "Пользователь отмечен как администратор",
@@ -127,6 +127,7 @@ function StaffLinkField({
           .select("id, full_name, photo_url, role, trainer_studios!inner(studio_id)")
           .in("trainer_studios.studio_id", networkIds!)
           .in("role", cfg.roles)
+          .is("deactivated_at", null)
           .order("full_name"),
       );
       // Тренер в нескольких клубах приходит строкой на клуб.
@@ -169,7 +170,7 @@ function StaffLinkField({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NONE}>{cfg.none}</SelectItem>
-          {/* Указанный сотрудник мог уйти из клубов сети — всё равно показываем. */}
+          {/* Указанный сотрудник мог уйти из клубов сети или стать неактивным — всё равно показываем. */}
           {link && !trainers.some((t) => t.id === link) && (
             <SelectItem value={link}>{cfg.outside}</SelectItem>
           )}

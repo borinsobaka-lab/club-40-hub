@@ -28,6 +28,7 @@ import { PAY_FORMATS, formatPay, plural, type PayFormat } from "@/lib/payroll";
 import {
   TRAINER_ROLES,
   payFormatOf,
+  isActiveEmployee,
   useEmployees,
   usePayRates,
   type Employee,
@@ -89,7 +90,8 @@ type RatePatch = Partial<Omit<PayRates, "trainer_id">>;
 
 function PayRatesPage() {
   const queryClient = useQueryClient();
-  const { data: employees = [], isLoading: loading } = useEmployees();
+  const { data: allEmployees = [], isLoading: loading } = useEmployees();
+  const employees = allEmployees.filter(isActiveEmployee);
   const { data: rates = [], isLoading: ratesLoading } = usePayRates();
   const byEmployee = new Map(rates.map((r) => [r.trainer_id, r]));
   // Ставка — сумма, если сотрудник её сейчас получает; выключенные — в конце.

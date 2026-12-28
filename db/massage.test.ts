@@ -1031,6 +1031,11 @@ describe.skipIf(!url)("Массаж (база)", () => {
       await tx`update trainers set role = 'masseur' where id = ${linked}`;
       await tx`update massage_specialists set inactive = false where id = 'sp1'`;
       expect(await hidden()).toEqual([]);
+      // Деактивировали сотрудника — его карточка массажиста клиентов не принимает.
+      await tx`update trainers set deactivated_at = now() where id = ${linked}`;
+      expect(await hidden()).toEqual([linked]);
+      const [sp] = await tx`select inactive from massage_specialists where id = 'sp1'`;
+      expect(sp.inactive).toBe(true);
     }));
 
   test("приложение: каталог, свободное время, запись, подарочный, отмена и пуши", () =>

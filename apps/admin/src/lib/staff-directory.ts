@@ -63,6 +63,8 @@ export type Employee = {
   translations: ContentTranslations;
   /** Ссылка на внешний сервис чаевых — кнопка «Поблагодарить тренера» в приложении. */
   tip_url: string | null;
+  /** Когда деактивирован (бывший сотрудник); null — работает. */
+  deactivated_at: string | null;
   /**
    * Рейтинг до сотых и число отзывов: прежний сервис (rating_base_*) +
    * оценки клиентов в приложении (trainer_reviews). Итог считает база —
@@ -80,7 +82,7 @@ export type Employee = {
 };
 
 const EMPLOYEE_SELECT =
-  "id, full_name, role, photo_url, telegram, bio, translations, tip_url, rating_avg, rating_count, rating_base_avg, rating_base_count, trainer_studios(studio_id, studio:studios(name)), bank_details:trainer_bank_details(bank, account_number, account_holder)";
+  "id, full_name, role, photo_url, telegram, bio, translations, tip_url, deactivated_at, rating_avg, rating_count, rating_base_avg, rating_base_count, trainer_studios(studio_id, studio:studios(name)), bank_details:trainer_bank_details(bank, account_number, account_holder)";
 
 /** Все сотрудники справочника — общий кэш обеих страниц раздела. */
 export function useEmployees() {
@@ -92,6 +94,15 @@ export function useEmployees() {
   });
 }
 
+/**
+ * Работает ли сотрудник. Неактивные — бывшие (решение владельца 2026-12-28,
+ * trainers.deactivated_at): видны только в «Сотрудники» → «Неактивные» и там,
+ * где уже есть их работа (прошлые занятия, смены, продажи, зарплаты); в
+ * выпадающие списки не попадают — новый запрос к trainers для выбора пишется
+ * с `.is("deactivated_at", null)`.
+ */
+export const isActiveEmployee = (e: Pick<Employee, "deactivated_at">) => !e.deactivated_at;
+
 export function bankOf(e: Pick<Employee, "bank_details"> | null): BankDetails | null {
   const b = e?.bank_details;
   return (Array.isArray(b) ? b[0] : b) ?? null;
@@ -99,7 +110,8 @@ export function bankOf(e: Pick<Employee, "bank_details"> | null): BankDetails | 
 
 /**
  * Клубы текущего сотрудника — зарплаты считаются по ним (студия есть, если в
- * ней есть роль), и сотрудники справочника, привязанные хоть к одному из них.
+ * ней есть роль), и сотрудники справочника, привязанные хоть к одному из них —
+ * вместе с неактивными: по ним подписаны прошлые смены и выплаты.
  */
 export function usePayrollScope() {
   const { data: studios = [], isLoading: studiosLoading } = useStudios();

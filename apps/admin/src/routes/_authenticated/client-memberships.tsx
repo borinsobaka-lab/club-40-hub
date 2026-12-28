@@ -466,6 +466,7 @@ function ClientMembershipsPage() {
           .from("trainers")
           .select(STUDIO_STAFF_COLS)
           .in("trainer_studios.studio_id", sellerStudioIds!)
+          .is("deactivated_at", null)
           .order("full_name"),
       ),
     select: (rows) => rows.filter((r) => isAdminRole(r.role)),

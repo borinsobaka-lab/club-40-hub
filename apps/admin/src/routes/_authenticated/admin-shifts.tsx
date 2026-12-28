@@ -59,6 +59,7 @@ import {
   isAdminRole,
   usePayRates,
   usePayrollAdjustments,
+  isActiveEmployee,
   usePayrollScope,
   type Employee,
 } from "@/lib/staff-directory";
@@ -134,6 +135,7 @@ function AdminShiftsPage() {
   const candidatesFor = (studioId: string) =>
     employees.filter(
       (e) =>
+        isActiveEmployee(e) &&
         e.trainer_studios.some((s) => s.studio_id === studioId) &&
         (isAdminRole(e.role) || shiftRate.has(e.id)),
     );
@@ -637,11 +639,13 @@ function Adjustments({ month, employees }: { month: MonthKey; employees: Employe
   });
   const adjustments = sort.apply(all.filter((a) => employeeById.has(a.trainer_id)));
   // Администраторы — первыми: корректировки чаще всего про смены.
-  const sortedEmployees = [...employees].sort(
-    (a, b) =>
-      Number(isAdminRole(b.role)) - Number(isAdminRole(a.role)) ||
-      a.full_name.localeCompare(b.full_name, "ru"),
-  );
+  const sortedEmployees = employees
+    .filter(isActiveEmployee)
+    .sort(
+      (a, b) =>
+        Number(isAdminRole(b.role)) - Number(isAdminRole(a.role)) ||
+        a.full_name.localeCompare(b.full_name, "ru"),
+    );
 
   const [trainerId, setTrainerId] = useState("");
   const [kind, setKind] = useState<AdjustmentKind>("deduction");

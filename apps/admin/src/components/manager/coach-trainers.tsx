@@ -121,14 +121,17 @@ export function CoachTrainers({ month, clubs, today }: BoardExtraProps) {
           {monthTitle(shown).toLowerCase()}
         </span>
       </h2>
-      <MetricTable
-        nameLabel="Тренер"
-        columns={COLUMNS}
-        rows={rows}
-        loading={query.isLoading || visits.isLoading}
-        error={query.isError}
-        emptyText="Занятий в этом месяце ещё не было"
-      />
+      {/* Таблица без своего фона — на белой карточке, как в дашборде. */}
+      <div className="overflow-hidden rounded-lg border bg-background p-2 sm:p-3">
+        <MetricTable
+          nameLabel="Тренер"
+          columns={COLUMNS}
+          rows={rows}
+          loading={query.isLoading || visits.isLoading}
+          error={query.isError}
+          emptyText="Занятий в этом месяце ещё не было"
+        />
+      </div>
     </section>
   );
 }

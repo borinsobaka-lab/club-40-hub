@@ -184,6 +184,49 @@ describe.skipIf(!url)("тренер в приложении (база)", () => {
     });
   });
 
+  test("неактивный тренер: режим тренера закрыт, вернули — открыт; занятия на месте", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      await link(tx, s);
+      const e = await entry(tx, s, 5);
+      const me = async () => {
+        await as(tx, s.trainerUser);
+        const [{ me }] = await tx`select trainer_app_me() as me`;
+        const denied = await failure(tx, () => tx`select * from trainer_entry_clients(${e})`);
+        const [{ hidden }] = await tx`select massage_hidden_masseurs() as hidden`;
+        await asServer(tx);
+        const push = await tx`select * from app_trainer_user(${s.trainer})`;
+        return { me: me?.trainer_id ?? null, denied: !!denied, hidden, push: push.length };
+      };
+      expect(await me()).toEqual({ me: s.trainer, denied: false, hidden: [], push: 1 });
+      await tx`update trainers set deactivated_at = now() where id = ${s.trainer}`;
+      expect(await me()).toEqual({ me: null, denied: true, hidden: [s.trainer], push: 0 });
+      expect(
+        (await tx`select 1 from schedule_entry_trainers where trainer_id = ${s.trainer}`).length,
+      ).toBe(1);
+      await tx`update trainers set deactivated_at = null where id = ${s.trainer}`;
+      expect(await me()).toEqual({ me: s.trainer, denied: false, hidden: [], push: 1 });
+    });
+  });
+
+  test("неактивный администратор: «Мои смены» закрыты, в списке записи смены его нет", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      const [{ id: boss }] =
+        await tx`insert into trainers (full_name, role) values ('Мари Админ', 'admin') returning id`;
+      await tx`insert into trainer_studios (trainer_id, studio_id) values (${boss}, ${s.studio})`;
+      await tx`insert into app_admin_links (client_id, trainer_id) values (${s.trainerCard}, ${boss})`;
+      const state = async () => {
+        const [{ of }] = await tx`select app_admin_of(${s.trainerUser}) as of`;
+        const staff = await tx`select id from audio_app_staff() where id = ${boss}`;
+        return [of, staff.length];
+      };
+      expect(await state()).toEqual([boss, 1]);
+      await tx`update trainers set deactivated_at = now() where id = ${boss}`;
+      expect(await state()).toEqual([null, 0]);
+    });
+  });
+
   test("моё расписание: персональные, диагностики и прочая активность — с клиентами", async () => {
     await scenario(async (tx) => {
       const s = await seed(tx);

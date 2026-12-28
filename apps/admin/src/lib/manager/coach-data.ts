@@ -47,10 +47,12 @@ export const coachMeetingsQuery = queryOptions({
 export const coachTrainersQuery = queryOptions({
   queryKey: ["trainers", "coach"],
   queryFn: () =>
-    unwrap<{ id: string; full_name: string; photo_url: string | null }[]>(
+    unwrap<
+      { id: string; full_name: string; photo_url: string | null; deactivated_at: string | null }[]
+    >(
       supabase
         .from("trainers")
-        .select("id, full_name, photo_url")
+        .select("id, full_name, photo_url, deactivated_at")
         .eq("role", "trainer")
         .order("full_name"),
     ),

@@ -240,6 +240,17 @@ AUTH_SETUP.md.
   — без паролей, без карточек клиентов (актуальный `handle_new_user` —
   `2026-10-11_zzzzzzzzz_client_signin_only.sql`; `db/client_app_fixes.sql`
   вручную не перезапускать — вернёт регистрацию без карточки).
+  Неактивные (бывшие) сотрудники (решение владельца 2026-12-28):
+  `db/migrations/2026-12-28_zzzzzzzzzzzz_staff_deactivation.sql` —
+  `trainers.deactivated_at` (null — работает): карточка, ставки, занятия,
+  смены, продажи и выплаты остаются, из списков для выбора админка убирает
+  сама (`.is("deactivated_at", null)`). Режим сотрудника в приложении и пуши
+  ему закрыты (`app_trainer_of`, `app_admin_of`, `app_masseur_of`,
+  `app_trainer_user`), в «Студии» приложения его нет — `massage_hidden_masseurs`
+  отдаёт и неактивных; массажисту при деактивации выключается приём клиентов.
+  Актуальные определения этих функций, `audio_app_staff`, `audio_directory`
+  и вью `mcp.staff` (+ `is_active`) — здесь. Вход на портал — отдельно
+  («Пользователи»). Тесты — `db/trainer-app.test.ts`, `db/massage.test.ts`.
   Справочник сотрудников над студиями: `db/migrations/2026-10-10_staff_directory.sql`
   — `trainers` (тренеры и администраторы, `role`) без `studio_id`, студии —
   `trainer_studios`; реквизиты `trainer_bank_details` и зарплатные ставки

@@ -387,18 +387,20 @@ export function createAssistantTools(
     // студии. Банковские реквизиты и ставки ассистенту не отдаём.
     list_trainers: tool({
       description:
-        "Сотрудники клуба: имя, роль (trainer — тренер, admin — администратор, senior_admin — руководитель студии, masseur — массажист), специализация, рейтинг из приложения.",
-      inputSchema: z.object({ limit: limit(200, 100) }),
-      execute: async ({ limit }) =>
-        listResult(
-          supabase
-            .from("trainers")
-            .select(
-              "id, full_name, role, specialization, rating_avg, rating_count, telegram, created_at, trainer_studios!inner(studio_id)",
-            )
-            .eq("trainer_studios.studio_id", studioId)
-            .limit(limit),
-        ),
+        "Сотрудники клуба: имя, роль (trainer — тренер, admin — администратор, senior_admin — руководитель студии, masseur — массажист), специализация, рейтинг из приложения. Только работающие; бывшие (неактивные) — с inactive: true.",
+      inputSchema: z.object({ limit: limit(200, 100), inactive: z.boolean().default(false) }),
+      execute: async ({ limit, inactive }) => {
+        const query = supabase
+          .from("trainers")
+          .select(
+            "id, full_name, role, specialization, rating_avg, rating_count, telegram, created_at, trainer_studios!inner(studio_id)",
+          )
+          .eq("trainer_studios.studio_id", studioId)
+          .limit(limit);
+        return listResult(
+          inactive ? query.not("deactivated_at", "is", null) : query.is("deactivated_at", null),
+        );
+      },
     }),
 
     // ====== ТРЕНИРОВКИ (шаблоны) ======
@@ -1254,8 +1256,9 @@ export function createAssistantTools(
             .in("studio_id", await clientStudioIds()),
           trainers: supabase
             .from("trainer_studios")
-            .select("trainer_id", head)
-            .eq("studio_id", studioId),
+            .select("trainer_id, trainer:trainers!inner(id)", head)
+            .eq("studio_id", studioId)
+            .is("trainer.deactivated_at", null),
           workouts: byStudio("workouts"),
           membership_plans: byStudio("memberships"),
           active_client_memberships: byStudio("client_memberships").eq("status", "active"),

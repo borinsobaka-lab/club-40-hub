@@ -225,7 +225,9 @@ function VisitDialog({
   clubs: Studio[];
   onClose: () => void;
 }) {
-  const { data: trainers = [] } = useQuery(coachTrainersQuery);
+  const { data: allTrainers = [] } = useQuery(coachTrainersQuery);
+  // Неактивного выбрать нельзя, но в прежней записи он остаётся подписан.
+  const trainers = allTrainers.filter((t) => !t.deactivated_at || t.id === visit?.trainer_id);
   const [day, setDay] = useState(visit?.visited_on ?? todayISO());
   const [trainer, setTrainer] = useState(visit?.trainer_id ?? "");
   const [studio, setStudio] = useState(visit?.studio_id ?? NONE);

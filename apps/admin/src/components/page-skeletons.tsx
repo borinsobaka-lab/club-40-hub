@@ -1429,7 +1429,11 @@ export function TrainersPageSkeleton() {
       title="Сотрудники"
       actions={[{ label: "Добавить сотрудника" }]}
       toolbar={null}
-      tabs={<StaffTabsSkeleton active="/trainers" />}
+      tabs={
+        <StaffTabsSkeleton active="/trainers">
+          <TabsSkeleton labels={["Активные", "Неактивные"]} active={0} />
+        </StaffTabsSkeleton>
+      }
       headers={[
         { label: "Фото", className: "w-[80px]" },
         "Имя",

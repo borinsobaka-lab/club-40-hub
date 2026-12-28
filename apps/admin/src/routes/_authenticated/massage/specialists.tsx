@@ -204,9 +204,15 @@ function SpecialistForm({ row, onClose }: { row: MassageSpecialist | null; onClo
   const { data: trainers = [] } = useQuery({
     queryKey: [MASSAGE_KEY, "trainers"],
     queryFn: () =>
-      unwrap<{ id: string; full_name: string }[]>(
-        supabase.from("trainers").select("id, full_name").eq("role", "masseur").order("full_name"),
+      unwrap<{ id: string; full_name: string; deactivated_at: string | null }[]>(
+        supabase
+          .from("trainers")
+          .select("id, full_name, deactivated_at")
+          .eq("role", "masseur")
+          .order("full_name"),
       ),
+    // Неактивного выбрать нельзя, но уже связанный остаётся подписан.
+    select: (rows) => rows.filter((t) => !t.deactivated_at || t.id === row?.trainer_id),
     meta: { errorMessage: "Не удалось загрузить сотрудников" },
   });
 
