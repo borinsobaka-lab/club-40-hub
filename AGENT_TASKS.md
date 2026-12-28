@@ -57,6 +57,37 @@ Hetzner Cloud. **Ничего не удаляй**, ключи и пароли н
 Каждая часть начинается с проверки «сделано ли уже»: сделано — переходи дальше.
 Части выполняй по порядку.
 
+## Состояние на 2026-12-28 (отчёт агента)
+
+- Сделано: часть 2 (DNS), часть 4 (Prefix `recordings/`), ресурс
+  `audio-analytics` в Coolify создан и собирается, но остановлен: вместо
+  значений переменных — заглушки `VSTAVIT`.
+- Пароли и ключи агент вводить не может — это делает владелец: пароль роли
+  (в терминале контейнера базы `psql -U postgres -c '\password audio_worker'`)
+  и переменные. Прежняя панель — https://coolify.eventbase.online, ресурс
+  `audio-analytics-backend`.
+- Прежняя база — на другом сервере, наружу закрыта (порт не открывать);
+  бакет `audio-analytics` пуст. Поэтому `LEGACY_DATABASE_URL` пока не
+  заполнять, а часть 6 не делать: сначала узнать, есть ли что переносить.
+  Терминал контейнера `api` прежнего сервиса (только чтение, ключей не
+  печатает):
+
+  ```bash
+  python -c "
+  import os, boto3, psycopg2
+  u = os.environ['DATABASE_URL'].replace('+asyncpg', '').split('?')[0]
+  c = psycopg2.connect(u).cursor()
+  c.execute('select count(*), min(date), max(date) from day_recordings')
+  print('Смены:', *c.fetchone())
+  for t in ('dialogs', 'agreements', 'analysis_metrics'):
+      c.execute('select count(*) from ' + t)
+      print(t + ':', c.fetchone()[0])
+  b = os.environ['S3_BUCKET']
+  s = boto3.client('s3', endpoint_url=os.environ['S3_ENDPOINT_URL'], aws_access_key_id=os.environ['S3_ACCESS_KEY_ID'], aws_secret_access_key=os.environ['S3_SECRET_ACCESS_KEY'], region_name='auto')
+  print('Бакет:', b, '| файлов (до 1000):', s.list_objects_v2(Bucket=b).get('KeyCount'))
+  "
+  ```
+
 ## Правила
 
 - **Прежний сервис не трогать:** не выключать, не менять его переменные, не
