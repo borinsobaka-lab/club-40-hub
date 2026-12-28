@@ -270,7 +270,7 @@ export function DiagnosticsTab() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const queryClient = useQueryClient();
-  const homeSettings = useClubSettings("home");
+  const homeSettings = useClubSettings();
   const mine = useQuery(packMyMembershipsQuery(userId));
   const bookings = useQuery(homeBookingsQuery(userId));
   const open = useQuery(myOpenRequestsQuery(userId));

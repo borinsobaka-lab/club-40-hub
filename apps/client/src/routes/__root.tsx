@@ -18,7 +18,7 @@ import { resetPageScrollPosition } from "@/lib/page-scroll";
 import appCss from "../styles.css?url";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useClientStudio, type Studio } from "@/hooks/use-studios";
-import { useViewedStudioId } from "@/hooks/use-viewed-studio";
+import { useViewedStudios } from "@/hooks/use-viewed-studio";
 import { APP_FORMAT, FORMAT_APP_URL } from "@/lib/app-format";
 import { APP_THEME_COLOR, DEFAULT_APP_INSTALL, fetchAppInstall } from "@/lib/app-install";
 import { clientCardQuery } from "@/lib/client-card";
@@ -420,7 +420,7 @@ function usePrefetchScreens(ready: boolean) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { studioId, studioReady } = useViewedStudioId();
+  const { studioIds, studioReady } = useViewedStudios();
   const userId = user?.id ?? null;
 
   useEffect(() => {
@@ -439,7 +439,7 @@ function usePrefetchScreens(ready: boolean) {
       }
       if (!IS_PACKAGES) return;
       const today = startOfDay(new Date());
-      queryClient.prefetchQuery(packScheduleQuery(studioId, today));
+      queryClient.prefetchQuery(packScheduleQuery(studioIds, today));
       queryClient.prefetchQuery(packMyBookingsQuery(userId, today));
       queryClient.prefetchQuery(packCatalogQuery());
       queryClient.prefetchQuery(packMyMembershipsQuery(userId));
@@ -448,9 +448,9 @@ function usePrefetchScreens(ready: boolean) {
       // список тренеров и карточка тренера открывались целиком, а не
       // достраивались по частям.
       queryClient.prefetchQuery(myTrainerReviewsQuery(userId));
-      if (studioId) {
+      if (studioIds.length > 0) {
         void queryClient
-          .fetchQuery(studioStaffQuery(studioId))
+          .fetchQuery(studioStaffQuery(studioIds))
           .then((staff) => {
             for (const role of ["trainer", "masseur"] as const) {
               const ids = staff.filter((s) => staffRole(s) === role).map((s) => s.id);
@@ -480,7 +480,7 @@ function usePrefetchScreens(ready: boolean) {
       if (timer !== null) window.clearTimeout(timer);
       if (idleId !== null) window.cancelIdleCallback(idleId);
     };
-  }, [ready, userId, studioId, studioReady, router, queryClient]);
+  }, [ready, userId, studioIds, studioReady, router, queryClient]);
 }
 
 /**

@@ -28,14 +28,16 @@ import { homeBookingsQuery, type MyBooking } from "@/lib/home-queries";
 import { PageShell } from "@/components/page-shell";
 import { FadeImg } from "@/components/fade-img";
 import { SnowDrift, Snowfall, isSnowSeason } from "@/components/snowfall";
-import { useClubSettings } from "@/hooks/use-club-settings";
-import { useFormatStudios, useViewedStudioId } from "@/hooks/use-viewed-studio";
+import { useClubSettings, useStudioContacts } from "@/hooks/use-club-settings";
+import { useStudioNames, useViewedStudios } from "@/hooks/use-viewed-studio";
 import { useNotifications } from "@/lib/notifications";
 import { PushBanner } from "@/components/push-prompt";
 import { OverduePaymentBanner } from "@/components/overdue-payment-banner";
 import { NewYearPromoStrip } from "@/components/new-year-promo";
 import { InstagramNoticePlate } from "@/components/instagram-notice";
 import { APP_BRAND, IS_PACKAGES } from "@/lib/terms";
+import { ContactAction } from "@/components/contact-chooser";
+import { mergeSameContent, partialStudios } from "@/lib/studio-selection";
 import { isDiagnostic, packEntryToDrawerData, type PackEntry } from "@/formats/packages/entries";
 import { PackWorkoutCard } from "@/formats/packages/workout-card";
 import { StudioSwitcher } from "@/formats/packages/studio-switcher";
@@ -101,6 +103,11 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
+/** Студия записи (в подписочном её в запросе нет). */
+function bookingStudioId(b: MyBooking) {
+  return (b.entry as unknown as Partial<PackEntry> | null)?.studio_id ?? null;
+}
+
 function firstNameOnly(value: string | null | undefined) {
   return value?.trim().split(/\s+/)[0] || "";
 }
@@ -111,6 +118,7 @@ type News = {
   description: string | null;
   image_url: string | null;
   position: number;
+  studio_ids?: string[] | null;
   translations?: ContentTranslations | null;
 };
 
@@ -122,8 +130,19 @@ type Service = {
   button_text: string | null;
   button_url: string | null;
   position: number;
+  studio_ids?: string[] | null;
   translations?: ContentTranslations | null;
 };
+
+/** Новость или услуга не для всех отмеченных студий — чья она. */
+function OnlyInStudios({ names }: { names: string }) {
+  if (!names) return null;
+  return (
+    <div className="mb-1 max-w-full self-start truncate rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold leading-tight text-zinc-900">
+      {names}
+    </div>
+  );
+}
 
 function HomePage() {
   const { user } = useAuth();
@@ -140,21 +159,15 @@ function HomePage() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   // Зимнее оформление (снег и сугроб) — с декабря по февраль.
   const snow = useMemo(() => isSnowSeason(), []);
-  // Кнопки «Написать/Позвонить/Фидбэк» — смотримой студии; срок отмены записи
-  // — своей.
-  const clubSettings = useClubSettings();
-  const homeSettings = useClubSettings("home");
+  // «Написать/Позвонить» — выбранных студий (контакты разные — спрашиваем,
+  // куда); срок отмены записи — своей студии.
+  const contacts = useStudioContacts();
+  const homeSettings = useClubSettings();
   const { unread } = useNotifications();
-  // Новости и услуги — смотримой студии (переключатель пакетного приложения;
-  // в подписочном — всегда своя).
-  const { studioId, studioReady, homeStudioId } = useViewedStudioId();
-  // Пакетное: абонемент действует во всех студиях сети — у записи в другую
-  // студию на карточке её название.
-  const { data: formatStudios = [] } = useFormatStudios();
-  const guestStudioName = (id: string) =>
-    homeStudioId && id !== homeStudioId
-      ? (loc(formatStudios.find((s) => s.id === id))?.name ?? null)
-      : null;
+  // Новости и услуги — выбранных студий (переключатель пакетного приложения,
+  // можно отметить несколько; в подписочном — всегда своя).
+  const { studioIds, studioReady, homeStudioId, multiple } = useViewedStudios();
+  const { nameOf, joined } = useStudioNames();
   const userId = user?.id ?? null;
   // Тренер (2026-11-05): над «Тренировками» — «Моё расписание».
   const { data: trainerMe } = useQuery({
@@ -191,6 +204,13 @@ function HomePage() {
         (a, b) => new Date(a.entry!.starts_at).getTime() - new Date(b.entry!.starts_at).getTime(),
       );
   }, [userId, bookingsQuery.data]);
+
+  // Название студии на карточке записи: выбрано несколько студий, записи в
+  // разных студиях или не в своей (абонемент действует во всех студиях сети).
+  const labelBookings =
+    multiple || new Set((myBookings ?? []).map((b) => bookingStudioId(b))).size > 1;
+  const bookingStudioName = (id: string) =>
+    labelBookings || (homeStudioId && id !== homeStudioId) ? nameOf(id) : null;
 
   const groupedBookings = useMemo(() => {
     if (!myBookings) return null;
@@ -251,17 +271,21 @@ function HomePage() {
   const avatarUrl = client?.photo_url ?? null;
 
   // Новости — тех студий, что выбраны у новости в админке (studio_ids);
+  // клиент отметил несколько студий — новости любой из них, одинаковые — раз
+  // (mergeSameContent), не для всех отмеченных — с названием студии;
   // клиент без карточки (студия неизвестна) видит все.
   const newsQuery = useQuery({
-    queryKey: ["news", studioId],
+    queryKey: ["news", studioIds.join(",")],
     queryFn: async (): Promise<News[]> => {
-      let q = supabase.from("news").select("id,title,description,image_url,position,translations");
-      if (studioId) q = q.contains("studio_ids", [studioId]);
+      let q = supabase
+        .from("news")
+        .select("id,title,description,image_url,position,studio_ids,translations");
+      if (studioIds.length > 0) q = q.overlaps("studio_ids", studioIds);
       const { data, error } = await q
         .order("position", { ascending: true })
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data as News[] | null) ?? [];
+      return mergeSameContent((data as unknown as News[] | null) ?? []);
     },
     enabled: studioReady,
     // Контент из админки меняется редко — не перезапрашивать при каждом
@@ -273,17 +297,19 @@ function HomePage() {
 
   // Услуги — по студиям, как и новости.
   const servicesQuery = useQuery({
-    queryKey: ["services", studioId],
+    queryKey: ["services", studioIds.join(",")],
     queryFn: async (): Promise<Service[]> => {
       let q = untypedDb
         .from("services")
-        .select("id,title,description,image_url,button_text,button_url,position,translations");
-      if (studioId) q = q.contains("studio_ids", [studioId]);
+        .select(
+          "id,title,description,image_url,button_text,button_url,position,studio_ids,translations",
+        );
+      if (studioIds.length > 0) q = q.overlaps("studio_ids", studioIds);
       const { data, error } = await q
         .order("position", { ascending: true })
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data as Service[] | null) ?? [];
+      return mergeSameContent((data as Service[] | null) ?? []);
     },
     enabled: studioReady,
     staleTime: 10 * 60_000,
@@ -407,6 +433,7 @@ function HomePage() {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
                       <div className="absolute inset-0 flex flex-col justify-end p-2.5">
+                        <OnlyInStudios names={joined(partialStudios(n.studio_ids, studioIds))} />
                         <div className="text-white text-xs font-semibold leading-tight">
                           {n.title}
                         </div>
@@ -426,30 +453,28 @@ function HomePage() {
           {/* Быстрые действия. «Фидбэк» — своя форма обратной связи в шторке
               снизу (components/feedback-form.tsx, решение владельца
               2026-10-15), есть всегда;
-              «Написать» и «Позвонить» — ссылки студии, без ссылки кнопки нет. */}
-          {/* Пакетное: под кнопками — выбранная студия с переключателем. */}
+              «Написать» и «Позвонить» — ссылки выбранных студий: без ссылки
+              кнопки нет, разные — шторка «Куда…» (ContactAction). */}
+          {/* Пакетное: под кнопками — выбранные студии с переключателем. */}
           <section className="px-4 my-3">
             <div className="relative rounded-2xl bg-white/10 p-1.5">
               {/* Зимой на плашке — небольшой сугроб. */}
               {snow && <SnowDrift />}
               <div className="flex items-stretch justify-between gap-2">
-                {[
-                  { icon: ChatSquare, label: t("Написать"), href: clubSettings.write_url },
-                  { icon: Phone, label: t("Позвонить"), href: clubSettings.call_url },
-                ]
-                  .filter((item) => !!item.href)
-                  .map((item) => (
-                    <a
-                      key={item.label}
-                      href={item.href!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={QUICK_ACTION_CLASS}
-                    >
-                      <item.icon className="h-5 w-5 text-white" />
-                      <span className="text-[11px] font-semibold text-white/80">{item.label}</span>
-                    </a>
-                  ))}
+                <ContactAction
+                  icon={ChatSquare}
+                  label={t("Написать")}
+                  question={t("Куда написать?")}
+                  contacts={contacts.write}
+                  className={QUICK_ACTION_CLASS}
+                />
+                <ContactAction
+                  icon={Phone}
+                  label={t("Позвонить")}
+                  question={t("Куда позвонить?")}
+                  contacts={contacts.call}
+                  className={QUICK_ACTION_CLASS}
+                />
                 <button
                   type="button"
                   onClick={() => setFeedbackOpen(true)}
@@ -528,7 +553,7 @@ function HomePage() {
                               key={b.entry_id}
                               entry={pe}
                               isBooked
-                              studioName={guestStudioName(pe.studio_id)}
+                              studioName={bookingStudioName(pe.studio_id)}
                               onOpen={() => setOpenEntry(packEntryToDrawerData(pe, t))}
                             />
                           );
@@ -630,6 +655,7 @@ function HomePage() {
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                       <div className="absolute inset-0 flex flex-col justify-end p-3">
+                        <OnlyInStudios names={joined(partialStudios(s.studio_ids, studioIds))} />
                         <div className="text-white text-sm font-semibold leading-tight">
                           {s.title}
                         </div>

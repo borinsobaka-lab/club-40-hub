@@ -32,6 +32,7 @@ import {
   bookedLabel,
 } from "./entries";
 import { startsIn, startsInParts } from "./starts-in";
+import { StudioLabel } from "./studio-label";
 
 /**
  * Текущее время с шагом в полминуты — для «начинается через». На сервере и
@@ -96,7 +97,7 @@ export function PackWorkoutCard({
   entry: PackEntry;
   isBooked: boolean;
   isWaitlisted?: boolean;
-  /** Студия занятия — у записи в другую студию сети (главная). */
+  /** Студия занятия — выбрано несколько студий или запись не в свою. */
   studioName?: string | null;
   /** «Моё расписание» тренера (2026-11-05): сколько записано вместо свободных мест. */
   showBooked?: boolean;
@@ -154,11 +155,7 @@ export function PackWorkoutCard({
           <div className="break-words font-semibold leading-snug">
             {entryName(entry, loc(entry.workout)?.name, t)}
           </div>
-          {studioName && (
-            <div className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
-              {studioName}
-            </div>
-          )}
+          {studioName && <StudioLabel name={studioName} className="mt-1" />}
           {meSubstitute && (
             <div className="mt-1.5">
               <SubstitutionChip />

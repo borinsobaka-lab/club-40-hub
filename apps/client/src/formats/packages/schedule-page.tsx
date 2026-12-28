@@ -18,8 +18,8 @@ import { UnderlineTabs } from "@/components/underline-tabs";
 import { WorkoutDrawer, type WorkoutDrawerData } from "@/components/workout-drawer";
 import { RescheduleOfferDialog } from "@/components/reschedule-offer-dialog";
 import { useClubSettings } from "@/hooks/use-club-settings";
-import { useBookingClosed } from "@/hooks/use-booking-closed";
-import { useFormatStudios, useViewedStudioId } from "@/hooks/use-viewed-studio";
+import { useClosedStudios } from "@/hooks/use-booking-closed";
+import { useStudioNames, useViewedStudios } from "@/hooks/use-viewed-studio";
 import { msg, useLocalize, useT, type Translator } from "@/i18n";
 import { useAuth } from "@/hooks/use-auth";
 import { ScheduleListSkeleton } from "@/components/content-skeletons";
@@ -50,13 +50,14 @@ import {
 
 /**
  * «Расписание» пакетного приложения (до 2026-10-11 — «Бронь», общий экран с
- * подписочным). Студия — смотримая (переключатель на главной и под
- * заголовком расписания); записаться можно в любую студию сети, в том числе
+ * подписочным). Студии — выбранные (переключатель на главной и под
+ * заголовком расписания): отмечено несколько — их занятия вместе, у каждой
+ * карточки подписана студия (решение владельца 2026-12-28); записаться можно в любую студию сети, в том числе
  * без действующего абонемента (2026-10-19: абонемент выберут в студии).
  * Вкладки «Персональные» и «Диагностика» — заявки администратору и свои
  * диагностики (schedule-requests.tsx). Фильтры — по тренировкам и по тренерам
  * (у пакетных тренировок нет типа, прежний фильтр по типу был пустым).
- * «Закрытая запись» студии (2026-11-11, `useBookingClosed`) — расписание
+ * «Закрытая запись» студии (2026-11-11, `useClosedStudios`) — расписание
  * видно, карточки не нажимаются, подпись «Запись пока закрыта».
  */
 
@@ -95,12 +96,11 @@ export function PackagesSchedulePage() {
   const [workoutFilter, setWorkoutFilter] = useState<string | null>(null);
   const [trainerFilter, setTrainerFilter] = useState<string | null>(null);
   const [filterSheet, setFilterSheet] = useState<FilterKind | null>(null);
-  const clubSettings = useClubSettings("home");
+  const clubSettings = useClubSettings();
   const { user } = useAuth();
-  const { studioId, studioReady, isHome } = useViewedStudioId();
-  const { data: studios = [] } = useFormatStudios();
-  const viewedStudioName = loc(studios.find((s) => s.id === studioId))?.name ?? null;
-  const bookingClosed = useBookingClosed(studioId);
+  const { studioIds, studioReady, homeStudioId, multiple } = useViewedStudios();
+  const { nameOf } = useStudioNames();
+  const closedStudios = useClosedStudios(studioIds);
   const tabs = useMemo(() => TABS.map((x) => ({ ...x, label: t(x.label) })), [t]);
   const daysContainerRef = useRef<HTMLDivElement>(null);
   const dayBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -119,16 +119,16 @@ export function PackagesSchedulePage() {
     [days.length],
   );
 
-  // Другая студия — другие тренировки и тренеры: фильтры сбрасываем.
+  // Другие студии — другие тренировки и тренеры: фильтры сбрасываем.
   useEffect(() => {
     setWorkoutFilter(null);
     setTrainerFilter(null);
-  }, [studioId]);
+  }, [studioIds]);
 
   // Занятия и свои записи — из кэша React Query (src/formats/packages/queries.ts):
   // повторный переход на «Расписание» открывается сразу, свежие данные — фоном.
   const queryClient = useQueryClient();
-  const scheduleQuery = packScheduleQuery(studioId, today, studioReady);
+  const scheduleQuery = packScheduleQuery(studioIds, today, studioReady);
   const myBookingsQuery = packMyBookingsQuery(user?.id ?? null, today);
   const schedule = useQuery(scheduleQuery);
   const myBookings = useQuery(myBookingsQuery);
@@ -278,9 +278,14 @@ export function PackagesSchedulePage() {
         );
         // Абонемент действует во всех пакетных студиях — запись в другую
         // студию спишется с него же; называем студию, чтобы не перепутать адрес.
+        const entryStudioId = entries.find((e) => e.id === entryId)?.studio_id;
+        const studioName =
+          multiple || (homeStudioId && entryStudioId !== homeStudioId)
+            ? nameOf(entryStudioId)
+            : null;
         toast.success(
-          !isHome && viewedStudioName
-            ? t("Вы записаны на тренировку в студии «{name}»", { name: viewedStudioName })
+          studioName
+            ? t("Вы записаны на тренировку в студии «{name}»", { name: studioName })
             : t("Вы записаны на тренировку"),
           noMembershipNote,
         );
@@ -368,8 +373,9 @@ export function PackagesSchedulePage() {
   const openEntryRow = openEntry ? entries.find((x) => x.id === openEntry.id) : undefined;
   // «Закрытая запись»: свободных мест не показываем и в окне тренировки (оно
   // открывается только у своей записи, сделанной до закрытия).
+  const openEntryClosed = !!openEntry?.studioId && closedStudios.includes(openEntry.studioId);
   const hideSpots = (d: WorkoutDrawerData | null) =>
-    bookingClosed && d ? { ...d, spotsLabel: null, spotsLeft: null } : d;
+    openEntryClosed && d ? { ...d, spotsLabel: null, spotsLeft: null } : d;
 
   return (
     <PageShell
@@ -532,7 +538,8 @@ export function PackagesSchedulePage() {
                             entry={c}
                             isBooked={bookedIds.has(c.id)}
                             isWaitlisted={waitlistedIds.has(c.id)}
-                            bookingClosed={bookingClosed}
+                            studioName={multiple ? nameOf(c.studio_id) : null}
+                            bookingClosed={closedStudios.includes(c.studio_id)}
                             onOpen={() => setOpenEntry(packEntryToDrawerData(c, t))}
                           />
                         )}
@@ -569,14 +576,14 @@ export function PackagesSchedulePage() {
         isFull={openEntryRow ? packEntryToDrawerData(openEntryRow, t).spotsLeft === 0 : false}
         isPending={openEntry ? pendingId === openEntry.id : false}
         cancelMinutes={clubSettings.cancel_booking_minutes}
-        bookingNote={bookingClosed ? t("Запись пока закрыта") : null}
+        bookingNote={openEntryClosed ? t("Запись пока закрыта") : null}
         onBook={() => {
           if (openEntry) toggleBooking(openEntry.id);
         }}
         onBookFromWaitlist={
           openEntry &&
           openEntryRow &&
-          !bookingClosed &&
+          !openEntryClosed &&
           waitlistedIds.has(openEntry.id) &&
           spotsLeft(openEntryRow) !== 0
             ? () => toggleBooking(openEntry.id, true)

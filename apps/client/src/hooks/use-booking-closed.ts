@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { untypedDb } from "@/lib/untyped-db";
 
+const NONE: string[] = [];
+
 /**
  * «Закрытая запись» студии (решение владельца 2026-11-11, оба приложения):
  * расписание и тренировки видны, но записаться нельзя — карточки не
@@ -14,20 +16,25 @@ import { untypedDb } from "@/lib/untyped-db";
  * выйдет раньше миграции, упадёт только он (запись считается открытой), а
  * выбор студии и расписание продолжат работать.
  */
-export function useBookingClosed(studioId: string | null): boolean {
+export function useClosedStudios(studioIds: string[]): string[] {
   const { data } = useQuery({
-    queryKey: ["studio-booking-closed", studioId],
-    queryFn: async (): Promise<boolean> => {
+    queryKey: ["studio-booking-closed", studioIds.join(",")],
+    queryFn: async (): Promise<string[]> => {
       const { data, error } = await untypedDb
         .from("studios")
-        .select("booking_closed")
-        .eq("id", studioId!)
-        .maybeSingle();
-      if (error) return false;
-      return (data as { booking_closed?: boolean } | null)?.booking_closed === true;
+        .select("id")
+        .in("id", studioIds)
+        .eq("booking_closed", true);
+      if (error) return [];
+      return ((data as { id: string }[] | null) ?? []).map((s) => s.id);
     },
-    enabled: !!studioId,
+    enabled: studioIds.length > 0,
     staleTime: 60_000,
   });
-  return data ?? false;
+  return data ?? NONE;
+}
+
+/** То же для одной студии (подписочное расписание). */
+export function useBookingClosed(studioId: string | null): boolean {
+  return useClosedStudios(studioId ? [studioId] : NONE).length > 0;
 }
