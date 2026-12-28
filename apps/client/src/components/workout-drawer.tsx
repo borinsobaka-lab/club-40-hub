@@ -21,7 +21,7 @@ import {
   SquircleAvatarFallback,
   SquircleAvatarImage,
 } from "@/components/ui/squircle-avatar";
-import { googleCalendarUrl, outlookLiveUrl, downloadICS, type CalendarEvent } from "@/lib/calendar";
+import type { CalendarEvent } from "@/lib/calendar";
 import {
   Dialog,
   DialogContent,
@@ -31,12 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  AppleCalendarIcon,
-  GoogleCalendarIcon,
-  IcsFileIcon,
-  OutlookIcon,
-} from "@/components/calendar-icons";
+import { CalendarPicker } from "@/components/calendar-picker";
 import { SubstitutionChip } from "@/formats/packages/workout-card";
 import { FormattedText } from "@/lib/formatted-text";
 import { TrainerDrawer } from "@/formats/packages/trainer-drawer";
@@ -176,42 +171,6 @@ export function WorkoutDrawer({
           description: data.description,
         }
       : null;
-
-  const openExternal = (url: string) => {
-    window.open(url, "_blank", "noopener,noreferrer");
-    setCalendarPickerOpen(false);
-  };
-
-  const calendarOptions = calendarEvent
-    ? [
-        {
-          label: t("Google Календарь"),
-          Icon: GoogleCalendarIcon,
-          onClick: () => openExternal(googleCalendarUrl(calendarEvent)),
-        },
-        {
-          label: t("Apple Календарь"),
-          Icon: AppleCalendarIcon,
-          onClick: () => {
-            downloadICS(calendarEvent);
-            setCalendarPickerOpen(false);
-          },
-        },
-        {
-          label: "Outlook",
-          Icon: OutlookIcon,
-          onClick: () => openExternal(outlookLiveUrl(calendarEvent)),
-        },
-        {
-          label: t("Другой (.ics файл)"),
-          Icon: IcsFileIcon,
-          onClick: () => {
-            downloadICS(calendarEvent);
-            setCalendarPickerOpen(false);
-          },
-        },
-      ]
-    : [];
 
   return (
     <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground>
@@ -414,7 +373,14 @@ export function WorkoutDrawer({
         </DrawerPrimitive.Content>
       </DrawerPrimitive.Portal>
 
-      {isPack && <TrainerDrawer nested trainerId={trainerId} onClose={() => setTrainerId(null)} />}
+      {isPack && (
+        <TrainerDrawer
+          nested
+          trainerId={trainerId}
+          onClose={() => setTrainerId(null)}
+          onLeave={() => onOpenChange(false)}
+        />
+      )}
 
       {/* Отмена записи (решение владельца 2026-10-21): только подтверждение,
           без вопроса о причине; после отмены экран предлагает выбрать другое
@@ -458,29 +424,11 @@ export function WorkoutDrawer({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={calendarPickerOpen} onOpenChange={setCalendarPickerOpen}>
-        <DialogContent className="max-w-sm rounded-2xl">
-          <DialogHeader>
-            <DialogTitle>{t("Выберите календарь")}</DialogTitle>
-          </DialogHeader>
-          <div className="mt-2 flex flex-col gap-2">
-            {calendarOptions.map((opt) => (
-              <button
-                key={opt.label}
-                type="button"
-                onClick={opt.onClick}
-                className={cn(
-                  buttonVariants(),
-                  "relative w-full bg-muted px-4 text-foreground hover:bg-muted/80 [&_svg]:size-6",
-                )}
-              >
-                <opt.Icon className="h-6 w-6 absolute left-4 top-1/2 -translate-y-1/2" />
-                <span className="w-full text-center">{opt.label}</span>
-              </button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <CalendarPicker
+        event={calendarEvent}
+        open={calendarPickerOpen}
+        onOpenChange={setCalendarPickerOpen}
+      />
     </DrawerPrimitive.Root>
   );
 }

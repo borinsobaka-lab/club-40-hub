@@ -22,6 +22,7 @@ import { useViewedStudios } from "@/hooks/use-viewed-studio";
 import { APP_FORMAT, FORMAT_APP_URL } from "@/lib/app-format";
 import { APP_THEME_COLOR, DEFAULT_APP_INSTALL, fetchAppInstall } from "@/lib/app-install";
 import { clientCardQuery } from "@/lib/client-card";
+import { myMassageQuery } from "@/formats/packages/massage/queries";
 import { homeBookingsQuery } from "@/lib/home-queries";
 import { APP_BRAND, IS_PACKAGES } from "@/lib/terms";
 import { PRIVACY_POLICY_INFO } from "@/lib/legal";
@@ -427,6 +428,7 @@ function usePrefetchScreens(ready: boolean) {
     if (!userId) return;
     queryClient.prefetchQuery(clientCardQuery(userId));
     queryClient.prefetchQuery(homeBookingsQuery(userId));
+    if (IS_PACKAGES) queryClient.prefetchQuery(myMassageQuery(userId));
   }, [userId, queryClient]);
 
   useEffect(() => {

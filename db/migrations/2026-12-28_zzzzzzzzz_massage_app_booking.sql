@@ -144,7 +144,10 @@ returns jsonb language sql stable security definer set search_path = public as $
     'startsAt', public.massage_starts_at(b.date, b.start_time),
     'endsAt', public.massage_starts_at(b.date, b.end_time),
     'service', (select s.name from public.massage_services s where s.id = b.service_id),
-    'firstName', sp.first_name, 'lastName', sp.last_name, 'avatar', sp.avatar,
+    'firstName', sp.first_name, 'lastName', sp.last_name, 'trainerId', sp.trainer_id,
+    'photo', (select t.photo_url from public.trainers t where t.id = sp.trainer_id),
+    -- Картинка внутри строки (data:) — сотни килобайт: списку записей не нужна.
+    'avatar', case when sp.avatar not like 'data:%' then sp.avatar end,
     'price', b.price,
     'kind', case when b.gift then 'gift' when b.membership then 'membership' when b.trial then 'trial' else 'self' end,
     'clientPaid', case when b.client_paid_at is not null then coalesce(b.client_paid_amount, b.price) end,

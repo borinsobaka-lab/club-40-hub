@@ -30,6 +30,12 @@ import {
 } from "@/i18n";
 
 export const Route = createFileRoute("/schedule")({
+  // Пакетное: открытая вкладка и массажист записи на массаж — в адресе, на них
+  // ведут карточка массажиста и пуши (/schedule?tab=massage).
+  validateSearch: (s: Record<string, unknown>): { tab?: string; master?: string } => ({
+    ...(typeof s.tab === "string" ? { tab: s.tab } : {}),
+    ...(typeof s.master === "string" ? { master: s.master } : {}),
+  }),
   head: ({ match }) => {
     const t = getTranslator(match.context.locale);
     return {

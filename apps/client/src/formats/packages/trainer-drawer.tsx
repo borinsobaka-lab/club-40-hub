@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Drawer as DrawerPrimitive } from "vaul";
 
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,6 @@ import { FormattedText } from "@/lib/formatted-text";
 import { mediaUrl } from "@/lib/media";
 import { trainerInitials } from "./entries";
 import {
-  MASSAGE_BOOKING_URL,
   STAFF_ROLE_TEXT,
   staffHasRating,
   staffRole,
@@ -36,8 +36,9 @@ import { useAuth } from "@/hooks/use-auth";
  * «Оставить комментарий» (2026-11-14, trainer-comments.tsx; вкладки — там
  * же, где оценка, и только вошедшему; иначе — просто биография). У администратора
  * (2026-10-12) — без рейтинга и оценки: только описание и чаевые; массажист
- * — как тренер, плюс закреплённая внизу «Записаться на массаж» (2026-10-15,
- * MASSAGE_BOOKING_URL). Открывается из вкладок «Студии» и из окна тренировки (там —
+ * — как тренер, плюс закреплённая внизу «Записаться на массаж» (с
+ * 2026-12-28 — запись в приложении, «Запись» → «Массаж», сразу к этому
+ * массажисту). Открывается из вкладок «Студии» и из окна тренировки (там —
  * вложенной шторкой, nested, поверх окна).
  *
  * Данные — trainerCardQuery по id; из списка тренеров приходят сразу
@@ -53,11 +54,17 @@ export function TrainerDrawer({
   initial,
   onClose,
   nested = false,
+  onBookMassage,
+  onLeave,
 }: {
   trainerId: string | null;
   initial?: StudioTrainer | null;
   onClose: () => void;
   nested?: boolean;
+  /** Из самой записи на массаж: выбрать этого массажиста; null — кнопки нет. */
+  onBookMassage?: (() => void) | null;
+  /** Ушли в запись на массаж — закрыть и окно под карточкой. */
+  onLeave?: () => void;
 }) {
   const t = useT();
   // Пока шторка закрывается (анимация), в ней остаётся последний тренер.
@@ -122,13 +129,26 @@ export function TrainerDrawer({
               </>
             )}
           </div>
-          {masseur && (
+          {masseur && onBookMassage !== null && (
             <div className="shrink-0 border-t border-border bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              <Button asChild className="w-full">
-                <a href={MASSAGE_BOOKING_URL} target="_blank" rel="noopener noreferrer">
+              {onBookMassage ? (
+                <Button className="w-full" onClick={onBookMassage}>
                   {t("Записаться на массаж")}
-                </a>
-              </Button>
+                </Button>
+              ) : (
+                <Button asChild className="w-full">
+                  <Link
+                    to="/schedule"
+                    search={{ tab: "massage", master: trainer.id }}
+                    onClick={() => {
+                      onClose();
+                      onLeave?.();
+                    }}
+                  >
+                    {t("Записаться на массаж")}
+                  </Link>
+                </Button>
+              )}
             </div>
           )}
         </DrawerPrimitive.Content>
