@@ -10,7 +10,13 @@
  */
 import { plural } from "@/lib/payroll";
 
-export type TriggerGroup = "classes" | "memberships" | "payments" | "engagement" | "massage" | "trainers";
+export type TriggerGroup =
+  | "classes"
+  | "memberships"
+  | "payments"
+  | "engagement"
+  | "massage"
+  | "trainers";
 
 export const TRIGGER_GROUPS: { key: TriggerGroup; title: string }[] = [
   { key: "classes", title: "Занятия" },
