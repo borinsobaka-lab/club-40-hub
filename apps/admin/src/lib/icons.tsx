@@ -99,7 +99,7 @@ import {
   LoaderCircle as Loader2Art,
   Lock as LockArt,
   LogIn as LogInArt,
-  Logout01Icon as LogOutArt,
+  LogOut as LogOutArt,
   Mail as MailArt,
   MapPin as MapPinArt,
   ArrowExpandIcon as MaximizeArt,
@@ -139,6 +139,7 @@ import {
   Square as SquareArt,
   Star as StarArt,
   Sun as SunArt,
+  Tag as TagArt,
   Ticket as TicketArt,
   Trash2 as Trash2Art,
   TrendingDown as TrendingDownArt,
@@ -294,6 +295,7 @@ export const Smile = icon(SmileArt, "Smile");
 export const Square = icon(SquareArt, "Square");
 export const Star = icon(StarArt, "Star");
 export const Sun = icon(SunArt, "Sun");
+export const Tag = icon(TagArt, "Tag");
 export const Ticket = icon(TicketArt, "Ticket");
 export const Trash2 = icon(Trash2Art, "Trash2");
 export const TrendingDown = icon(TrendingDownArt, "TrendingDown");

@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
-import { setActiveStudioId, useActiveStudioId } from "@/hooks/use-active-studio";
+import { useActiveStudioId } from "@/hooks/use-active-studio";
 import { useStudios, type Studio } from "@/hooks/use-studios";
+import { useAdminAccess } from "@/hooks/use-admin-access";
+import { hasRight } from "@/lib/admin-access";
 import { unwrap } from "@/lib/query";
+import type { WorkdayClubDay, WorkdayReport } from "@/lib/workday/team";
 import {
   groupWorkday,
   tbilisiNow,
@@ -13,6 +16,7 @@ import {
   type WorkdayData,
   type WorkdayItem,
   type WorkdaySection,
+  type WorkdayTag,
 } from "@/lib/workday/logic";
 
 /** Ключ кэша: ["workday", studioId, day]. После правки — invalidate ["workday"]. */
@@ -37,14 +41,14 @@ export function useWorkday(studioId: string | null, day: string) {
           supabase
             .from("workday_items")
             .select(
-              "id, studio_id, section_id, title, details, details_expanded, start_time, due_time, sort_order",
+              "id, studio_id, section_id, title, details, details_expanded, start_time, due_time, sort_order, tag_ids, requires_result, result_hint",
             )
             .eq("studio_id", studioId!),
         ),
         unwrap<WorkdayCheck[]>(
           supabase
             .from("workday_checks")
-            .select("item_id, day, checked_by, checked_by_name, checked_at")
+            .select("item_id, day, checked_by, checked_by_name, checked_at, result")
             .eq("studio_id", studioId!)
             .eq("day", day),
         ),
@@ -86,20 +90,90 @@ export function useTbilisiClock() {
   return now;
 }
 
+/** Теги пунктов — общие для всех клубов. */
+export function useWorkdayTags(enabled = true) {
+  return useQuery({
+    queryKey: [WORKDAY_KEY, "tags"],
+    queryFn: () =>
+      unwrap<WorkdayTag[]>(supabase.from("workday_tags").select("id, name, color").order("name")),
+    enabled,
+    staleTime: 5 * 60_000,
+    meta: { errorMessage: "Не удалось загрузить теги рабочего дня" },
+  });
+}
+
+/**
+ * Кому открыт «Рабочий день» (решение владельца 2026-12-28; то же правило в
+ * базе — auth_workday_studio_ids / auth_workday_edit_studio_ids): пока клуб не
+ * открыли сотрудникам (workday_settings.staff_visible) — только
+ * суперадминистратору. Открыли — видят и отмечают сотрудники клуба, правит и
+ * смотрит анализ ещё владелец клуба.
+ */
+export function useWorkdayAccess(): {
+  isSuper: boolean;
+  canView: (studio: Studio) => boolean;
+  canManage: (studio: Studio) => boolean;
+  staffVisible: (studioId: string) => boolean;
+} {
+  const access = useAdminAccess();
+  const isSuper = hasRight(access, "portal.admin");
+  const { data = [] } = useQuery({
+    queryKey: [WORKDAY_KEY, "settings"],
+    queryFn: () =>
+      unwrap<{ studio_id: string; staff_visible: boolean }[]>(
+        supabase.from("workday_settings").select("studio_id, staff_visible"),
+      ),
+    staleTime: 5 * 60_000,
+    meta: { errorMessage: "Не удалось загрузить настройки рабочего дня" },
+  });
+  const staffVisible = (id: string) => data.some((s) => s.studio_id === id && s.staff_visible);
+  return {
+    isSuper,
+    staffVisible,
+    canView: (s) => isSuper || staffVisible(s.id),
+    canManage: (s) => isSuper || (staffVisible(s.id) && s.roles.includes("owner")),
+  };
+}
+
 /**
  * Клуб «Рабочего дня» — клуб из шапки (выбор клуба справа): пункты у каждого
  * клуба свои и меняются вместе с ним (решение владельца 2026-10-26). В окне
- * клуб только подписан после даты (2026-11-03), меняют его в шапке.
+ * клуб только подписан после даты (2026-11-03), меняют его в шапке. null —
+ * клуба нет или раздел в нём закрыт.
  */
-export function useWorkdayStudio(): {
-  studios: Studio[];
-  studio: Studio | null;
-  setStudioId: (id: string) => void;
-} {
-  const { data: studios = [] } = useStudios();
+export function useWorkdayStudio(): { studios: Studio[]; studio: Studio | null } {
+  const { data: all = [] } = useStudios();
   const activeId = useActiveStudioId();
-  const studio = studios.find((s) => s.id === activeId) ?? studios[0] ?? null;
-  return { studios, studio, setStudioId: setActiveStudioId };
+  const { canView } = useWorkdayAccess();
+  const active = all.find((s) => s.id === activeId) ?? all[0] ?? null;
+  return { studios: all.filter(canView), studio: active && canView(active) ? active : null };
+}
+
+/** День по клубам для «Руководителю»: кто на смене, пункты с состоянием. */
+export function useWorkdayTeamDay(studioIds: string[], day: string, today: string) {
+  return useQuery({
+    queryKey: [WORKDAY_KEY, "team", "day", studioIds.join(","), day],
+    queryFn: () =>
+      unwrap<WorkdayClubDay[]>(supabase.rpc("workday_day", { p_studios: studioIds, p_day: day })),
+    enabled: studioIds.length > 0,
+    refetchInterval: day === today ? 60_000 : false,
+    refetchOnWindowFocus: true,
+    meta: { errorMessage: "Не удалось загрузить рабочий день клубов" },
+  });
+}
+
+/** Анализ за период: дни × клуб, теги, пункты. */
+export function useWorkdayReport(studioIds: string[], from: string, to: string) {
+  return useQuery({
+    queryKey: [WORKDAY_KEY, "team", "report", studioIds.join(","), from, to],
+    queryFn: () =>
+      unwrap<WorkdayReport>(
+        supabase.rpc("workday_report", { p_studios: studioIds, p_from: from, p_to: to }),
+      ),
+    enabled: studioIds.length > 0,
+    staleTime: 60_000,
+    meta: { errorMessage: "Не удалось загрузить анализ администраторов" },
+  });
 }
 
 /** Блоки, пункты и итог дня выбранного клуба — общий расчёт кнопки и панели. */

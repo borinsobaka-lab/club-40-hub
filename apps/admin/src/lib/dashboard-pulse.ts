@@ -12,7 +12,6 @@ import {
   type SaleRecord,
 } from "@/lib/dashboard-analytics";
 import { trialOutcomes } from "@/lib/dashboard-marketing";
-import { groupWorkday, workdaySummary, type WorkdayData } from "@/lib/workday/logic";
 
 /**
  * Сводка «Руководителю» (решение владельца 2026-12-16): показатели над
@@ -24,8 +23,8 @@ import { groupWorkday, workdaySummary, type WorkdayData } from "@/lib/workday/lo
  * продления / возвращения), продления (кто из закончивших продлил),
  * пробные → покупка, активные клиенты и долг.
  *
- * «Работа администраторов» — сейчас: «Рабочий день» сегодня, посещения без
- * отметки, клиенты без комментария (списки ниже), заявки и обращения без
+ * «Работа администраторов» — сейчас: посещения без отметки (пункты «Рабочего
+ * дня» — отдельным блоком выше, components/dashboard/workday-team.tsx), клиенты без комментария (списки ниже), заявки и обращения без
  * ответа. У каждой плитки тон: зелёный — всё хорошо, жёлтый — присмотреться,
  * красный — проблема.
  *
@@ -189,43 +188,6 @@ export const RENEWAL_TONE = { good: 60, bad: 40 } as const;
 /** Пробные → покупка: от 40 % — хорошо, ниже 20 % — плохо. */
 export const TRIAL_TONE = { good: 40, bad: 20 } as const;
 
-/** «Рабочий день» по клубам на сегодня: выполнено, всего, просрочено. */
-export type WorkdayClub = { studioId: string; done: number; total: number; overdue: number };
-
-export function workdayByClub(
-  data: WorkdayData,
-  studioIds: string[],
-  nowMinutes: number,
-): WorkdayClub[] {
-  const out: WorkdayClub[] = [];
-  for (const studioId of studioIds) {
-    const items = data.items.filter((i) => i.studio_id === studioId);
-    if (items.length === 0) continue;
-    const ids = new Set(items.map((i) => i.id));
-    const groups = groupWorkday(
-      {
-        sections: data.sections.filter((s) => s.studio_id === studioId),
-        items,
-        checks: data.checks.filter((c) => ids.has(c.item_id)),
-      },
-      nowMinutes,
-    );
-    out.push({ studioId, ...workdaySummary(groups) });
-  }
-  return out;
-}
-
-/** Итог «Рабочего дня» по клубам и тон: просрочено — плохо, не всё сделано к концу — присмотреться. */
-export function workdayTotal(clubs: WorkdayClub[]) {
-  const t = clubs.reduce(
-    (a, c) => ({ done: a.done + c.done, total: a.total + c.total, overdue: a.overdue + c.overdue }),
-    { done: 0, total: 0, overdue: 0 },
-  );
-  const tone: PulseTone =
-    t.total === 0 ? "neutral" : t.overdue > 0 ? "bad" : t.done === t.total ? "good" : "neutral";
-  return { ...t, tone };
-}
-
 /** Сколько дней ждёт самая старая заявка или обращение (null — ждущих нет). */
 export function oldestDays(createdAt: string | null | undefined, now = new Date()) {
   if (!createdAt) return null;
@@ -240,7 +202,6 @@ export type PulseKey =
   | "trials"
   | "active"
   | "visits"
-  | "workday"
   | "unmarked"
   | "comments"
   | "overdue"
@@ -296,11 +257,6 @@ export const PULSE_GROUPS: {
     tip: "Что сделано и что упущено прямо сейчас. Зелёное — всё в порядке, жёлтое — присмотреться, красное — нужно вмешаться.",
     tiles: [
       {
-        key: "workday",
-        label: "Рабочий день сегодня",
-        tip: "Пункты «Рабочего дня» клубов, отмеченные сегодня. Просрочено — время «до» прошло, а отметки нет.",
-      },
-      {
         key: "unmarked",
         label: "Не отмечены посещения",
         tip: "Записи на занятия, закончившиеся за последние 7 дней, у которых до сих пор нет отметки «Посетил» или «Не пришёл»: абонемент не списан, статистика и зарплата тренера неточные.",
@@ -329,5 +285,5 @@ export const PULSE_GROUPS: {
   },
 ];
 
-/** Сетка плиток сводки: по три в ряд. */
-export const PULSE_GRID = "lg:grid-cols-3";
+/** Сетка плиток сводки: шесть — по три в ряд, пять — одной строкой с xl. */
+export const PULSE_GRID = { business: "lg:grid-cols-3", team: "lg:grid-cols-3 xl:grid-cols-5" };

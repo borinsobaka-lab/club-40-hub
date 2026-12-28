@@ -13,8 +13,6 @@ import {
   renewalWindow,
   soldMemberships,
   trialWindow,
-  workdayByClub,
-  workdayTotal,
 } from "./dashboard-pulse";
 
 let seq = 0;
@@ -182,48 +180,6 @@ describe("тона", () => {
     expect(countTone(3)).toBe("bad");
     expect(countTone(3, 5)).toBe("warn");
     expect(countTone(undefined)).toBe("neutral");
-  });
-});
-
-describe("рабочий день по клубам", () => {
-  const item = (id: string, studio: string, due: string | null) => ({
-    id,
-    studio_id: studio,
-    section_id: `sec-${studio}`,
-    title: id,
-    details: null,
-    details_expanded: false,
-    start_time: null,
-    due_time: due,
-    sort_order: 0,
-  });
-  const data = {
-    sections: [
-      { id: "sec-A", studio_id: "A", title: "Утро", sort_order: 0 },
-      { id: "sec-B", studio_id: "B", title: "Утро", sort_order: 0 },
-    ],
-    items: [item("a1", "A", "10:00:00"), item("a2", "A", "20:00:00"), item("b1", "B", null)],
-    checks: [
-      {
-        item_id: "b1",
-        day: "2026-12-16",
-        checked_by: null,
-        checked_by_name: "Анна",
-        checked_at: "2026-12-16T08:00:00Z",
-      },
-    ],
-  };
-  test("по клубам: клуб без пунктов пропущен", () => {
-    const clubs = workdayByClub(data, ["A", "B", "C"], 12 * 60);
-    expect(clubs).toEqual([
-      { studioId: "A", done: 0, total: 2, overdue: 1 },
-      { studioId: "B", done: 1, total: 1, overdue: 0 },
-    ]);
-    expect(workdayTotal(clubs)).toEqual({ done: 1, total: 3, overdue: 1, tone: "bad" });
-  });
-  test("всё сделано — хорошо", () => {
-    expect(workdayTotal([{ studioId: "B", done: 1, total: 1, overdue: 0 }]).tone).toBe("good");
-    expect(workdayTotal([]).tone).toBe("neutral");
   });
 });
 
