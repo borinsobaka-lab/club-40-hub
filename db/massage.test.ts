@@ -319,6 +319,36 @@ describe.skipIf(!url)("Массаж (база)", () => {
       expect((await tx`select massage_sync_get(${KEY}) as r`)[0].r.data.bookings.length).toBe(2);
     }));
 
+  test("перенос укладывается в 3 с роли anon при тысячах клиентов; клиент находится по телефонам и почте", () =>
+    scenario(async (tx) => {
+      const [{ id: studio }] =
+        await tx`insert into studios (name, format) values ('Клуб', 'packages') returning id`;
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into clients (studio_id, full_name, phone, phone2, email)
+               select ${studio}, 'К' || i, '+99555' || lpad(i::text, 7, '0'), '+99577' || lpad(i::text, 7, '0'),
+                      'q' || i || '@example.com' from generate_series(1, 6000) i`;
+      await tx`set local session_replication_role = origin`;
+      await tx`update massage_state set worker_key_hash = encode(sha256(convert_to(${KEY}, 'UTF8')), 'hex')`;
+      const doc = legacy();
+      const contacts = [
+        { clientPhone: "55 000 00 07" },
+        { clientPhone: "+995 77 0000008" },
+        { clientPhone: "", clientEmail: "Q9@example.com " },
+      ];
+      const sample = doc.bookings[1];
+      for (let i = 0; i < 300; i++)
+        doc.bookings.push({ ...sample, id: `many${i}`, clientPhone: `+7900${1000000 + i}` });
+      contacts.forEach((c, i) => doc.bookings.push({ ...sample, id: `known${i}`, ...c }));
+      await asWorker(tx);
+      await tx`set local statement_timeout = '3s'`;
+      await tx`select massage_sync_import(${KEY}, ${doc}::jsonb)`;
+      await asServer(tx);
+      const names =
+        await tx`select c.full_name as n from massage_bookings b join clients c on c.id = b.client_id
+                             where b.id like 'known%' order by b.id`;
+      expect(names.map((x: { n: string }) => x.n)).toEqual(["К7", "К8", "К9"]);
+    }));
+
   test("документ: туда и обратно без потерь, без лишних правок, снимки цены и ставки", () =>
     scenario(async (tx) => {
       await setup(tx);
