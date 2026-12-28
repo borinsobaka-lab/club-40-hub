@@ -1618,6 +1618,10 @@ AUTH_SETUP.md.
   события ловит `massage_bookings_push_aiu` (запись откуда угодно: сайт, портал,
   приложение), напоминание — `massage_push_reminders` (service_role, раз в
   минуту).
+  Отключённые массажисты в приложении не видны (решение владельца 2026-12-28):
+  `db/migrations/2026-12-28_zzzzzzzzzzz_massage_hidden_masseurs.sql` — RPC
+  `massage_hidden_masseurs` (id сотрудников-массажистов, у которых нет
+  действующей карточки `massage_specialists`), при записи их убирает приложение.
   **Аудиоаналитика** (решение владельца 2026-12-28; устройство, что дальше —
   AUDIO_ANALYTICS.md): `db/migrations/2026-12-28_zzzz_audio_analytics.sql` —
   таблицы `audio_*` закрыты всем, кроме роли `audio_worker` (сервис
