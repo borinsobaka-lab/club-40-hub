@@ -140,7 +140,6 @@ import {
   Square as SquareArt,
   Star as StarArt,
   Sun as SunArt,
-  Tag as TagArt,
   ThumbsDown as ThumbsDownArt,
   ThumbsUp as ThumbsUpArt,
   Ticket as TicketArt,
@@ -154,6 +153,7 @@ import {
   UserEdit01Icon as UserPenArt,
   UserPlus as UserPlusArt,
   UserRound as UserRoundArt,
+  UserX as UserXArt,
   Users as UsersArt,
   Video as VideoArt,
   VkIcon as VkArt,
@@ -299,7 +299,6 @@ export const Smile = icon(SmileArt, "Smile");
 export const Square = icon(SquareArt, "Square");
 export const Star = icon(StarArt, "Star");
 export const Sun = icon(SunArt, "Sun");
-export const Tag = icon(TagArt, "Tag");
 export const ThumbsDown = icon(ThumbsDownArt, "ThumbsDown");
 export const ThumbsUp = icon(ThumbsUpArt, "ThumbsUp");
 export const Ticket = icon(TicketArt, "Ticket");
@@ -313,6 +312,7 @@ export const UserMinus = icon(UserMinusArt, "UserMinus");
 export const UserPen = icon(UserPenArt, "UserPen");
 export const UserPlus = icon(UserPlusArt, "UserPlus");
 export const UserRound = icon(UserRoundArt, "UserRound");
+export const UserX = icon(UserXArt, "UserX");
 export const Users = icon(UsersArt, "Users");
 export const Video = icon(VideoArt, "Video");
 export const Vk = icon(VkArt, "Vk");

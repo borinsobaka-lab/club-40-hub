@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Loader2, Pencil, Trash2, MessageCircle } from "lucide-react";
+import { Plus, Loader2, Pencil, RotateCcw, Trash2, MessageCircle, UserX } from "lucide-react";
 
 import { AdminShell } from "@/components/admin-shell";
 import { StaffReviews } from "@/components/staff-reviews";
@@ -12,10 +12,10 @@ import { ContentLangLabel, ContentLangNote, ContentLangSwitch } from "@/componen
 import { useContentTranslations } from "@/hooks/use-content-translations";
 import { useStudios } from "@/hooks/use-studios";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { PAY_FORMATS, type PayFormat } from "@/lib/payroll";
+import { PAY_FORMATS, plural, type PayFormat } from "@/lib/payroll";
 import { supabase } from "@/integrations/supabase/client";
 import { unwrap } from "@/lib/query";
-import { isHttpUrl } from "@/lib/format";
+import { isHttpUrl, todayISO } from "@/lib/format";
 import { EmployeePhoto, TrainerRoleBadge } from "@/components/employee-photo";
 import {
   BANKS,
@@ -24,6 +24,7 @@ import {
   bankOf,
   formatIban,
   hasRating,
+  isActiveEmployee,
   payFormatOf,
   useEmployees,
   usePayRates,
@@ -32,7 +33,7 @@ import {
 } from "@/lib/staff-directory";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CheckboxOption, FormField, InfoNote } from "@/components/ui/form-field";
+import { CheckboxOption, FormField, InfoNote, SwitchRow } from "@/components/ui/form-field";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -82,6 +83,8 @@ const TIPS = {
   ratingBase:
     "Рейтинг из прежнего сервиса — считается как уже оставленные отзывы, к нему добавляются оценки клиентов в приложении. Отзывы с сайта записи на массаж массажисту добавляются сами — сюда их не вписывайте.",
   tip: "Ссылка на сервис чаевых — в карточке сотрудника в приложении появится кнопка «Поблагодарить».",
+  active:
+    "Выключите, если сотрудник больше не работает. Его карточка, реквизиты, отзывы и вся прошлая статистика останутся, но выбрать его в расписании, продажах, графике и других списках будет нельзя, в приложении его не видно. Вернуть можно в любой момент. Вход на портал закрывается отдельно — в «Пользователях».",
   bank: "Для выплат сотруднику. Видят только сотрудники, клиентам в приложении они недоступны.",
 };
 
@@ -155,6 +158,36 @@ const SORT_GETTERS: SortGetters<Employee> = {
   holder: (e) => bankOf(e)?.account_holder,
 };
 
+/** Что у сотрудника ещё впереди: занятия и смены — их при деактивации надо передать. */
+async function loadUpcoming(id: string) {
+  const [classes, shifts] = await Promise.all([
+    supabase
+      .from("schedule_entry_trainers")
+      .select("entry_id, entry:schedule_entries!inner(id)", { count: "exact", head: true })
+      .eq("trainer_id", id)
+      .gt("entry.starts_at", new Date().toISOString())
+      .is("entry.cancelled_at", null),
+    supabase
+      .from("admin_shifts")
+      .select("id", { count: "exact", head: true })
+      .eq("trainer_id", id)
+      .gt("shift_date", todayISO()),
+  ]);
+  const error = classes.error ?? shifts.error;
+  if (error) throw new Error(error.message);
+  return { classes: classes.count ?? 0, shifts: shifts.count ?? 0 };
+}
+
+/** «Впереди 3 занятия и 2 смены…» или null, если передавать нечего. */
+function upcomingText({ classes, shifts }: { classes: number; shifts: number }) {
+  const parts = [
+    classes && `${classes} ${plural(classes, ["занятие", "занятия", "занятий"])}`,
+    shifts && `${shifts} ${plural(shifts, ["смена", "смены", "смен"])}`,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return `Впереди у сотрудника ${parts.join(" и ")}: сами они не снимутся — замените его в «Расписании» и «Графике».`;
+}
+
 /** В поле — ссылка целиком или ник (с @ или без). */
 function telegramHref(value: string) {
   const nick = value.replace(/^@/, "");
@@ -166,7 +199,10 @@ function StaffPage() {
   const [editing, setEditing] = useState<Employee | null>(null);
   const queryClient = useQueryClient();
 
-  const { data: employees = [], isLoading } = useEmployees();
+  const [view, setView] = useState<"active" | "inactive">("active");
+  const { data: allEmployees = [], isLoading } = useEmployees();
+  const inactiveCount = allEmployees.filter((e) => !isActiveEmployee(e)).length;
+  const employees = allEmployees.filter((e) => isActiveEmployee(e) === (view === "active"));
   const reload = () => {
     queryClient.invalidateQueries({ queryKey: ["trainers"] });
     // Роль и студии сотрудника меняют «Зарплаты».
@@ -189,8 +225,24 @@ function StaffPage() {
       }
     >
       <div className="space-y-3">
-        <StaffTabs />
+        <StaffTabs>
+          <SegmentedControl
+            aria-label="Какие сотрудники"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "active", label: "Активные" },
+              {
+                value: "inactive",
+                label: inactiveCount ? `Неактивные · ${inactiveCount}` : "Неактивные",
+                title: "Бывшие сотрудники",
+              },
+            ]}
+          />
+        </StaffTabs>
         <EmployeesTable
+          key={view}
+          inactive={view === "inactive"}
           employees={employees}
           loading={isLoading}
           onEdit={openEdit}
@@ -214,11 +266,14 @@ function StaffPage() {
 }
 
 function EmployeesTable({
+  inactive,
   employees,
   loading,
   onEdit,
   onChanged,
 }: {
+  /** Вкладка «Неактивные». */
+  inactive: boolean;
   employees: Employee[];
   loading: boolean;
   onEdit: (e: Employee) => void;
@@ -228,11 +283,43 @@ function EmployeesTable({
   const sort = useTableSort(SORT_GETTERS);
   const pg = usePagination(sort.apply(employees), undefined, sort.key);
 
+  const setActive = async (e: Employee, active: boolean) => {
+    if (!active) {
+      let upcoming: string | null;
+      try {
+        upcoming = upcomingText(await loadUpcoming(e.id));
+      } catch (err) {
+        toast.error("Не удалось проверить расписание: " + (err as Error).message);
+        return;
+      }
+      if (
+        !(await confirm({
+          title: "Деактивировать сотрудника?",
+          description: `«${e.full_name}» перейдёт в «Неактивные» и пропадёт из выпадающих списков, графика, ставок и приложения. Карточка и статистика сохранятся.${upcoming ? ` ${upcoming}` : ""}`,
+          confirmLabel: "Деактивировать",
+          destructive: false,
+        }))
+      )
+        return;
+    }
+    const { data, error } = await supabase
+      .from("trainers")
+      .update({ deactivated_at: active ? null : new Date().toISOString() })
+      .eq("id", e.id)
+      .select("id");
+    if (error || !data?.length) {
+      toast.error("Не сохранено: " + (error?.message ?? "нет доступа к сотруднику"));
+      return;
+    }
+    toast.success(active ? "Сотрудник снова активен" : "Сотрудник деактивирован");
+    onChanged();
+  };
+
   const handleDelete = async (e: Employee) => {
     if (
       !(await confirm({
         title: "Удалить сотрудника?",
-        description: `«${e.full_name}» будет удалён из всех клубов и из расписания вместе с реквизитами и ставками, без возможности восстановления.`,
+        description: `«${e.full_name}» будет удалён из всех клубов и из расписания вместе с реквизитами и ставками, без возможности восстановления.${inactive ? "" : " Если сотрудник может вернуться, лучше «Деактивировать»."}`,
       }))
     )
       return;
@@ -281,7 +368,9 @@ function EmployeesTable({
           ) : employees.length === 0 ? (
             <TableRow>
               <TableCell colSpan={9} className="py-8 text-center text-sm text-muted-foreground">
-                Пока нет сотрудников. Нажмите «Добавить сотрудника».
+                {inactive
+                  ? "Неактивных сотрудников нет. Сюда попадают бывшие — выключите «Работает сейчас» в карточке сотрудника."
+                  : "Пока нет сотрудников. Нажмите «Добавить сотрудника»."}
               </TableCell>
             </TableRow>
           ) : (
@@ -292,6 +381,17 @@ function EmployeesTable({
                   key={e.id}
                   actions={[
                     { label: "Редактировать", icon: Pencil, onSelect: () => onEdit(e) },
+                    inactive
+                      ? {
+                          label: "Вернуть в активные",
+                          icon: RotateCcw,
+                          onSelect: () => setActive(e, true),
+                        }
+                      : {
+                          label: "Деактивировать",
+                          icon: UserX,
+                          onSelect: () => setActive(e, false),
+                        },
                     {
                       label: "Удалить",
                       icon: Trash2,
@@ -374,6 +474,15 @@ function EmployeeForm({
 
   const [role, setRole] = useState<TrainerRole>(employee?.role ?? "trainer");
   const [fullName, setFullName] = useState(employee?.full_name ?? "");
+  const [active, setActive] = useState(!employee || isActiveEmployee(employee));
+  const deactivating = !!employee && isActiveEmployee(employee) && !active;
+  const { data: upcoming } = useQuery({
+    queryKey: ["trainers", "upcoming", employee?.id],
+    queryFn: () => loadUpcoming(employee!.id),
+    enabled: deactivating,
+    meta: { errorMessage: "Не удалось проверить, что у сотрудника впереди" },
+  });
+  const upcomingNote = deactivating && upcoming ? upcomingText(upcoming) : null;
   const [telegram, setTelegram] = useState(employee?.telegram ?? "");
   const [photoUrl, setPhotoUrl] = useState(employee?.photo_url ?? null);
   const [bio, setBio] = useState(employee?.bio ?? "");
@@ -471,6 +580,8 @@ function EmployeeForm({
         tip_url: tip || null,
         rating_base_avg: avg == null ? null : Math.round(avg * 100) / 100,
         rating_base_count: count,
+        // Дату деактивации не сдвигаем, если сотрудник уже неактивен.
+        deactivated_at: active ? null : (employee?.deactivated_at ?? new Date().toISOString()),
       };
       let id = employee?.id;
       if (id) {
@@ -682,6 +793,29 @@ function EmployeeForm({
             )}
 
             {employee && role === "masseur" && <StaffReviews trainerId={employee.id} />}
+
+            {employee && (
+              <>
+                <SwitchRow
+                  title="Работает сейчас"
+                  tip={TIPS.active}
+                  hint={
+                    active
+                      ? "Выключите, если сотрудник уволился, — он перейдёт в «Неактивные»."
+                      : "Бывший сотрудник: данные и статистика сохраняются, в списках и приложении его нет."
+                  }
+                  checked={active}
+                  onCheckedChange={setActive}
+                />
+                {upcomingNote && <InfoNote>{upcomingNote}</InfoNote>}
+                {active && !isActiveEmployee(employee) && role === "masseur" && (
+                  <InfoNote>
+                    Приём клиентов включите отдельно: «Массаж» → «Массажисты» → «Принимает
+                    клиентов».
+                  </InfoNote>
+                )}
+              </>
+            )}
 
             <FormField label="Клубы" tip={TIPS.studios} htmlFor={null} required>
               {myStudios.length === 0 && otherStudios.length === 0 ? (
