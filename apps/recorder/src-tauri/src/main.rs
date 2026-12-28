@@ -67,6 +67,10 @@ struct Settings {
     /// вместе с ним, а не ждать, пока кто-то вспомнит.
     #[serde(default)]
     autostart_configured: bool,
+    /// Адрес сервера вписан в этом приложении руками. У настроек прежних
+    /// сборок признака нет — их адрес ведёт на выключенный сервис.
+    #[serde(default)]
+    server_set_by_hand: bool,
 }
 
 impl Settings {
@@ -274,6 +278,48 @@ fn load_settings(data_dir: &PathBuf) -> Settings {
         .unwrap_or_default()
 }
 
+/// Настройки прежней сборки: сохранённый адрес не наш и вписан не здесь.
+fn is_legacy(settings: &Settings, built_in: &str) -> bool {
+    !built_in.is_empty()
+        && !settings.server_url.is_empty()
+        && !settings.server_set_by_hand
+        && settings.server_url.trim_end_matches('/') != built_in.trim_end_matches('/')
+}
+
+/// Приложение поставили поверх сборки прежнего сервиса: его адрес, ключ и клуб
+/// перебили бы вшитые, и новый сервис отвечал бы отказом. Настройки
+/// начинаются заново, а прежние вместе с неотправленными сменами остаются
+/// рядом, в папке legacy.
+fn drop_legacy(data_dir: &PathBuf, settings: Settings, built_in: &str) -> Settings {
+    if !is_legacy(&settings, built_in) {
+        return settings;
+    }
+    let mut legacy = data_dir.join("legacy");
+    if legacy.exists() {
+        legacy = data_dir.join(format!("legacy-{}", Local::now().format("%Y%m%d-%H%M%S")));
+    }
+    let moved = std::fs::create_dir_all(&legacy).and_then(|_| {
+        std::fs::copy(settings_path(data_dir), legacy.join("settings.json"))?;
+        let recordings = recordings_root(data_dir);
+        if recordings.exists() {
+            std::fs::rename(&recordings, legacy.join("recordings"))?;
+        }
+        Ok(())
+    });
+    if let Err(e) = moved {
+        log::warn!("прежние настройки не убраны: {e}");
+        return settings;
+    }
+    let fresh = Settings {
+        autostart_configured: settings.autostart_configured,
+        ..Settings::default()
+    };
+    if let Err(e) = write_settings(data_dir, &fresh) {
+        log::warn!("настройки не сохранены: {e}");
+    }
+    fresh
+}
+
 fn write_settings(data_dir: &PathBuf, settings: &Settings) -> Result<(), String> {
     std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
     std::fs::write(
@@ -300,6 +346,7 @@ fn save_settings(state: tauri::State<AppState>, settings: Settings) -> Result<()
             merged.last_employee_id = current.last_employee_id.clone();
         }
         merged.autostart_configured = current.autostart_configured;
+        merged.server_set_by_hand = !merged.server_url.is_empty();
     }
     write_settings(&data_dir, &merged)?;
     *state.settings.lock().unwrap() = merged;
@@ -974,7 +1021,7 @@ fn main() {
                 .app_data_dir()
                 .expect("no app data dir");
             std::fs::create_dir_all(&data_dir).ok();
-            let settings = load_settings(&data_dir);
+            let settings = drop_legacy(&data_dir, load_settings(&data_dir), BUILT_IN_SERVER_URL);
             let configured = settings.autostart_configured;
             // Первый запуск после обновления: напомним проверить микрофон,
             // разрешение на него могло слететь вместе со сменой подписи.
@@ -1047,4 +1094,55 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OURS: &str = "https://audio.example";
+
+    fn dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("recorder-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("recordings/shift")).unwrap();
+        dir
+    }
+
+    fn settings(server: &str) -> Settings {
+        Settings {
+            server_url: server.into(),
+            app_key: "old".into(),
+            location_id: "club".into(),
+            autostart_configured: true,
+            ..Settings::default()
+        }
+    }
+
+    #[test]
+    fn old_server_settings_are_set_aside() {
+        let dir = dir("legacy");
+        write_settings(&dir, &settings("https://old.example/")).unwrap();
+        let fresh = drop_legacy(&dir, load_settings(&dir), OURS);
+        assert!(fresh.server_url.is_empty() && fresh.app_key.is_empty() && fresh.location_id.is_empty());
+        assert!(fresh.autostart_configured);
+        assert!(load_settings(&dir).server_url.is_empty());
+        assert!(dir.join("legacy/recordings/shift").is_dir());
+        let kept = std::fs::read_to_string(dir.join("legacy/settings.json")).unwrap();
+        assert!(kept.contains("old.example"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn current_settings_stay() {
+        let dir = dir("current");
+        let by_hand = Settings { server_set_by_hand: true, ..settings("https://test.example") };
+        for s in [settings(""), settings("https://audio.example/"), by_hand] {
+            assert_eq!(drop_legacy(&dir, s, OURS).location_id, "club");
+        }
+        // Сборка без вшитого адреса: настройки — единственный источник.
+        assert_eq!(drop_legacy(&dir, settings("https://old.example"), "").location_id, "club");
+        assert!(dir.join("recordings/shift").is_dir());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

@@ -40,6 +40,17 @@ if [ -z "$PUBKEY" ]; then
   exit 1
 fi
 
+# --- Сертификат подписи приложения ------------------------------------------
+# macOS помнит разрешение на микрофон за подписью. С временной подписью («-»)
+# каждая сборка для неё — новое приложение, и доступ пришлось бы выдавать после
+# каждого обновления. Свой сертификат один на все сборки.
+if [ ! -f src-tauri/signing.crt ]; then
+  echo "❌ Нет сертификата подписи. Выполните один раз: npm run cert"
+  exit 1
+fi
+SIGN_ID=$(/usr/bin/openssl x509 -in src-tauri/signing.crt -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')
+export SIGN_ID
+
 if [ -f "$KEY" ]; then
   export TAURI_SIGNING_PRIVATE_KEY="$PWD/$KEY"
   export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}"
@@ -85,7 +96,8 @@ if [ "$SIGNING" = "1" ]; then
   # tar запускается из папки бандла, чтобы внутри архива лежал сам .app,
   # а не цепочка родительских папок.
   tar -czf "$ARCHIVE" -C "$BUNDLE" "Audio Recorder.app"
-  npx tauri signer sign \
+  # Ключ передаётся флагом; он же в переменной окружения — ошибка подписи.
+  env -u TAURI_SIGNING_PRIVATE_KEY npx tauri signer sign \
     --private-key-path "$PWD/$KEY" \
     --password "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" \
     "$PWD/$ARCHIVE"

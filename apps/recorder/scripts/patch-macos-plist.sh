@@ -30,7 +30,7 @@ plutil -replace NSMicrophoneUsageDescription -string "$DESCRIPTION" "$PLIST"
 # понять, кто просит микрофон, и отказывает МОЛЧА: окно с вопросом не
 # появляется вовсе, а приложение получает цифровую тишину. Снаружи это
 # неотличимо от выключенного микрофона, и ищется полдня.
-codesign --force --deep --sign - "$APP"
+codesign --force --deep --sign "${SIGN_ID:--}" "$APP"
 
 # Вывод сначала кладётся в переменную, и только потом проверяется. Через
 # конвейер нельзя: `grep -q` завершается на первой же подошедшей строке,
@@ -48,8 +48,22 @@ case "$VERIFY" in
     ;;
 esac
 
+# Требование подписи должно держаться на сертификате: на хеше сборки (cdhash)
+# оно меняется каждый раз, и разрешение на микрофон слетает.
+if [ -n "${SIGN_ID:-}" ]; then
+  REQUIREMENT=$(codesign -d -r- "$APP" 2>&1 || true)
+  case "$REQUIREMENT" in
+    *"certificate "*) ;;
+    *)
+      echo "❌ Приложение подписано не сертификатом. Вывод codesign:" >&2
+      echo "$REQUIREMENT" >&2
+      exit 1
+      ;;
+  esac
+fi
+
 echo "Info.plist обновлён, приложение переподписано:"
 plutil -p "$PLIST" | grep -i microphone
 echo "Подпись: проверена"
 echo "Архитектуры бандла:"
-lipo -archs "$APP/Contents/MacOS/Audio Recorder"
+lipo -archs "$APP/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$PLIST")"
