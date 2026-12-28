@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
+import { useAdminAccess } from "@/hooks/use-admin-access";
 import { useNetworkStudioIds } from "@/hooks/use-catalog-studios";
 import { FormField } from "@/components/ui/form-field";
 import {
@@ -13,6 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StaffOption } from "@/components/employee-photo";
+import { hasRight } from "@/lib/admin-access";
+import { masterName, type MassageSpecialist } from "@/lib/massage/logic";
 import { unwrap } from "@/lib/query";
 
 const NONE = "none";
@@ -22,6 +25,9 @@ export const TRAINER_LINK_TIP =
 
 export const ADMIN_LINK_TIP =
   "Этот пользователь мобильного приложения — администратор. Ему в приложении откроются «Мои смены» из «Графика» и «Выплаты»: начисления за смены, бонус с продаж по его проценту, платежи по продажам и день выплаты.";
+
+export const MASSEUR_LINK_TIP =
+  "Этот пользователь мобильного приложения — массажист. Ему в приложении откроются «Мои записи» (рабочие дни и клиенты с телефонами) и «Выплаты» за проведённые сеансы. Меняет тот, кто управляет массажем.";
 
 type TrainerOption = { id: string; full_name: string; photo_url: string | null };
 
@@ -170,6 +176,101 @@ function StaffLinkField({
           {trainers.map((t) => (
             <SelectItem key={t.id} value={t.id} textValue={t.full_name}>
               <StaffOption name={t.full_name} photo={t.photo_url} />
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </FormField>
+  );
+}
+
+/**
+ * «Массажист» там же (решение владельца 2026-12-28): пользователь приложения
+ * — массажист раздела «Массаж», app_masseur_links
+ * (db/migrations/2026-12-28_zzzzzz_masseur_app.sql). Связь открывает
+ * телефоны клиентов массажа и суммы, поэтому поле видно только тем, кому
+ * открыт «Массаж», а меняет его управляющий массажем — проверяет база.
+ */
+export function ClientMasseurField({ clientId }: { clientId: string }) {
+  const access = useAdminAccess();
+  const manage = hasRight(access, "massage.manage");
+  if (!manage && !hasRight(access, "massage.view")) return null;
+  return <MasseurField clientId={clientId} canChange={manage} />;
+}
+
+function MasseurField({ clientId, canChange }: { clientId: string; canChange: boolean }) {
+  const queryClient = useQueryClient();
+  const [saving, setSaving] = useState(false);
+
+  const { data: link, isLoading } = useQuery({
+    queryKey: ["app_masseur_links", clientId],
+    queryFn: async () => {
+      const rows = await unwrap<{ specialist_id: string }[]>(
+        supabase.from("app_masseur_links").select("specialist_id").eq("client_id", clientId),
+      );
+      return rows[0]?.specialist_id ?? null;
+    },
+    meta: { errorMessage: "Не удалось загрузить массажиста пользователя" },
+  });
+  const { data: masters = [] } = useQuery({
+    queryKey: ["massage", "app-link-options"],
+    queryFn: () =>
+      unwrap<MassageSpecialist[]>(
+        supabase
+          .from("massage_specialists")
+          .select("*")
+          .is("deleted_at", null)
+          .order("sort_order")
+          .order("id"),
+      ),
+    meta: { errorMessage: "Не удалось загрузить массажистов" },
+  });
+
+  const change = async (value: string) => {
+    const specialistId = value === NONE ? null : value;
+    if (specialistId === (link ?? null)) return;
+    setSaving(true);
+    try {
+      const { error } = specialistId
+        ? await supabase
+            .from("app_masseur_links")
+            .upsert(
+              { client_id: clientId, specialist_id: specialistId },
+              { onConflict: "client_id" },
+            )
+        : await supabase.from("app_masseur_links").delete().eq("client_id", clientId);
+      if (error) {
+        toast.error("Не удалось сохранить: " + error.message);
+        return;
+      }
+      queryClient.setQueryData(["app_masseur_links", clientId], specialistId);
+      toast.success(
+        specialistId ? "Пользователь отмечен как массажист" : "Отметка «массажист» снята",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <FormField label="Массажист" tip={MASSEUR_LINK_TIP}>
+      <Select
+        value={link ?? NONE}
+        onValueChange={change}
+        disabled={!canChange || isLoading || saving}
+      >
+        <SelectTrigger className="w-full sm:w-80" aria-label="Массажист">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>Не массажист</SelectItem>
+          {link && !masters.some((m) => m.id === link) && (
+            <SelectItem value={link}>Массажист удалён</SelectItem>
+          )}
+          {masters.map((m) => (
+            <SelectItem key={m.id} value={m.id}>
+              {masterName(m)}
+              {m.inactive && " (отключён)"}
             </SelectItem>
           ))}
         </SelectContent>

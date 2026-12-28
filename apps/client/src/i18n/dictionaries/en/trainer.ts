@@ -118,6 +118,38 @@ const dict: Dictionary = {
   "групповая — {amount}": "group class — {amount}",
   "персональная — {amount}": "personal session — {amount}",
   "абонемент после пробного — {amount}": "membership after a trial — {amount}",
+  // Массажист (2026-12-28).
+  "Раздел массажиста": "Massage therapist section",
+  "Мои записи": "My bookings",
+  "На ближайшие {n} дней рабочих дней и записей нет":
+    "No working days or bookings in the next {n} days",
+  "Часы работы не указаны": "Working hours aren't set",
+  "Записей пока нет": "No bookings yet",
+  "Клиент не пришёл": "The client didn't come",
+  "Сеанс не отмечен в портале": "The session isn't marked in the portal",
+  "По абонементу": "Massage package",
+  Подарочный: "Gift massage",
+  Пробный: "Trial",
+  наличные: "cash",
+  карта: "card",
+  перевод: "bank transfer",
+  Предоплата: "Prepaid",
+  "Клиент ничего не заплатил": "The client paid nothing",
+  "{amount} на месте": "{amount} on site",
+  "К выплате": "To be paid",
+  "К выплате за всё время": "To be paid, all time",
+  "За сеанс — {amount}": "Per session — {amount}",
+  "В этом месяце сеансов пока не было": "No sessions this month yet",
+  Услуга: "Service",
+  Цена: "Price",
+  Оплата: "Payment",
+  "Вам за сеанс": "You get",
+  "{n} проведённый сеанс|{n} проведённых сеанса|{n} проведённых сеансов":
+    "{n} completed session|{n} completed sessions",
+  "Впереди в этом месяце {n} запись|Впереди в этом месяце {n} записи|Впереди в этом месяце {n} записей":
+    "{n} more booking this month|{n} more bookings this month",
+  "{n} сеанс не отмечен: пока в портале не указано, что он состоялся, начисления за него нет|{n} сеанса не отмечены: пока в портале не указано, что они состоялись, начисления за них нет|{n} сеансов не отмечены: пока в портале не указано, что они состоялись, начисления за них нет":
+    "{n} session isn't marked: you'll be credited once the portal says it took place|{n} sessions aren't marked: you'll be credited once the portal says they took place",
 };
 
 export default dict;
