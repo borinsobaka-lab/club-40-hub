@@ -8,7 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
-import { useFormatStudios, useViewedStudioId } from "@/hooks/use-viewed-studio";
+import { useStudioNames, useViewedStudios } from "@/hooks/use-viewed-studio";
 import { msg, useLocalize, useT, type Translator } from "@/i18n";
 import { clientCardQuery, type ClientCard } from "@/lib/client-card";
 import { FormattedText } from "@/lib/formatted-text";
@@ -31,7 +31,7 @@ import { isOverdue, tbilisiToday } from "./upcoming-payments";
  * приложении пока нет — витрина, свои действующие абонементы и кнопка
  * «Оформить у администратора» (решение владельца 2026-10-13): чат WhatsApp
  * студии с готовым текстом на языке приложения — имя клиента и пакет.
- * Номенклатура — смотримой студии (переключатель на главной).
+ * Номенклатура — общая для студий, в шапке — выбранные (переключатель на главной).
  * Клиенту с действующим пакетом тренировок под ценой пакета — зелёная
  * плашка: цена полная, продление для него дешевле (решение владельца
  * 2026-10-15; только вкладка пакетов, пробное и персональные не в счёт).
@@ -68,9 +68,8 @@ export function PackagesMembershipsPage() {
   const loc = useLocalize();
   const [tab, setTab] = useState<TabKey>("packages");
   const { user, loading: authLoading } = useAuth();
-  const { studioId } = useViewedStudioId();
-  const { data: studios = [] } = useFormatStudios();
-  const studioName = loc(studios.find((s) => s.id === studioId))?.name ?? null;
+  const { studioIds, multiple } = useViewedStudios();
+  const studioName = useStudioNames().joined(studioIds);
   const tabs = useMemo(() => TABS.map((x) => ({ ...x, label: t(x.label) })), [t]);
 
   const catalog = useQuery(packCatalogQuery());
@@ -93,9 +92,11 @@ export function PackagesMembershipsPage() {
         <div className="pt-4 pb-8 px-4">
           <h1 className="text-3xl font-semibold">{t("Абонементы")}</h1>
           <p className="text-sm text-white/70">
-            {studioName
-              ? t("Пакеты тренировок студии «{name}»", { name: studioName })
-              : t("Пакеты тренировок")}
+            {!studioName
+              ? t("Пакеты тренировок")
+              : multiple
+                ? t("Пакеты тренировок студий: {names}", { names: studioName })
+                : t("Пакеты тренировок студии «{name}»", { name: studioName })}
           </p>
           {(mine.data ?? []).length > 0 && (
             <div className="mt-4 space-y-2">

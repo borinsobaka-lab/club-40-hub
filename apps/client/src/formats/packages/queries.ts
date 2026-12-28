@@ -37,11 +37,11 @@ function scheduleRange(today: Date) {
   };
 }
 
-/** Занятия смотримой студии в окне расписания. */
-export function packScheduleQuery(studioId: string | null, today: Date, enabled = true) {
+/** Занятия выбранных студий в окне расписания; пусто — без фильтра (студия неизвестна). */
+export function packScheduleQuery(studioIds: string[], today: Date, enabled = true) {
   const { from, to } = scheduleRange(today);
   return queryOptions({
-    queryKey: ["pack-schedule", studioId, from],
+    queryKey: ["pack-schedule", studioIds.join(","), from],
     queryFn: async (): Promise<PackEntry[]> => {
       let query = supabase
         .from("schedule_entries")
@@ -52,8 +52,9 @@ export function packScheduleQuery(studioId: string | null, today: Date, enabled 
         // приложении — все, поэтому фильтруем явно.
         .eq("kind", "group")
         .is("cancelled_at", null);
-      if (studioId) query = query.eq("studio_id", studioId);
-      const { data, error } = await query.order("starts_at");
+      if (studioIds.length > 0) query = query.in("studio_id", studioIds);
+      // Вторая сортировка — занятия двух студий в одно время не меняются местами.
+      const { data, error } = await query.order("starts_at").order("studio_id");
       if (error) throw error;
       return attachSubstitutions((data as unknown as PackEntry[]) ?? []);
     },
@@ -308,6 +309,8 @@ export type StudioTrainer = {
   tip_url: string | null;
   /** Переводы имени и «О тренере» (src/i18n/content.ts). */
   translations?: ContentTranslations | null;
+  /** В каких из выбранных студий работает — только в списке «Студии». */
+  studio_ids?: string[];
 };
 
 const TRAINER_CARD_COLUMNS =
@@ -378,24 +381,30 @@ export function aboutQuery() {
 }
 
 /**
- * Сотрудники студии — все роли одним запросом, вкладки «Студии» делят их по
- * staffRole. Ключ прежний: после оценки его обновляет RateTrainer.
+ * Сотрудники выбранных студий — все роли одним запросом, вкладки «Студии»
+ * делят их по staffRole. Работает в нескольких — одна карточка со всеми
+ * studio_ids. Ключ прежний: после оценки его обновляет RateTrainer.
  */
-export function studioStaffQuery(studioId: string | null, enabled = true) {
+export function studioStaffQuery(studioIds: string[], enabled = true) {
   return queryOptions({
-    queryKey: ["studio-trainers", studioId],
+    queryKey: ["studio-trainers", studioIds.join(",")],
     queryFn: async (): Promise<StudioTrainer[]> => {
       const { data, error } = await untypedDb
         .from("trainer_studios")
-        .select(`trainer:trainers(${TRAINER_CARD_COLUMNS})`)
-        .eq("studio_id", studioId);
+        .select(`studio_id, trainer:trainers(${TRAINER_CARD_COLUMNS})`)
+        .in("studio_id", studioIds);
       if (error) throw error;
-      return ((data as unknown as { trainer: StudioTrainer | null }[] | null) ?? [])
-        .map((r) => r.trainer)
-        .filter((t): t is StudioTrainer => !!t)
-        .map(normalizeTrainer)
-        .sort((a, b) => a.full_name.localeCompare(b.full_name, "ru"));
+      const byId = new Map<string, StudioTrainer & { studio_ids: string[] }>();
+      for (const r of (data as unknown as
+        | { studio_id: string; trainer: StudioTrainer | null }[]
+        | null) ?? []) {
+        if (!r.trainer) continue;
+        const known = byId.get(r.trainer.id);
+        if (known) known.studio_ids.push(r.studio_id);
+        else byId.set(r.trainer.id, { ...normalizeTrainer(r.trainer), studio_ids: [r.studio_id] });
+      }
+      return [...byId.values()].sort((a, b) => a.full_name.localeCompare(b.full_name, "ru"));
     },
-    enabled: enabled && !!studioId,
+    enabled: enabled && studioIds.length > 0,
   });
 }

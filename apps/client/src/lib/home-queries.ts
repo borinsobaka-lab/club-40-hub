@@ -98,7 +98,7 @@ export function visitHistoryQuery(userId: string | null) {
       const { data, error } = await untypedDb
         .from("bookings_log")
         .select(
-          "id, entry_id, workout_id, workout_name, workout_type, starts_at, ends_at, status, duration_min, calories",
+          "id, entry_id, studio_id, workout_id, workout_name, workout_type, starts_at, ends_at, status, duration_min, calories",
         )
         .eq("user_id", userId)
         .lt("starts_at", new Date().toISOString())

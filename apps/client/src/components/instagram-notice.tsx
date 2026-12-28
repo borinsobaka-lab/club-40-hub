@@ -3,7 +3,8 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { AltArrowRight, InfoCircle, Phone } from "@solar-icons/react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
-import { useClubSettings } from "@/hooks/use-club-settings";
+import { useStudioContacts } from "@/hooks/use-club-settings";
+import { useStudioNames } from "@/hooks/use-viewed-studio";
 import { useT } from "@/i18n";
 import {
   MessengerIcon,
@@ -19,23 +20,25 @@ const TELEGRAM_URL = "https://t.me/ls_saburtalo";
 const MESSENGER_URL = "https://m.me/61550881054749";
 
 /**
- * Кнопки мессенджеров и «Позвонить в студию» — смотримой студии, как
- * «Написать» и «Позвонить» на главной. WhatsApp — ссылка «Написать»
+ * Кнопки мессенджеров и «Позвонить в студию» — выбранных студий, как
+ * «Написать» и «Позвонить» на главной; контакты разные — по кнопке на
+ * каждый, с названием студии. WhatsApp — ссылка «Написать»
  * студии, если это WhatsApp (иначе общий номер); `whatsappText` — готовое
  * первое сообщение.
  */
 export function StudioContactButtons({ whatsappText }: { whatsappText?: string }) {
   const t = useT();
-  const club = useClubSettings();
-  const waBase = isWhatsAppUrl(club.write_url) ? club.write_url! : STUDIO_WHATSAPP_URL;
+  const { write, call } = useStudioContacts();
+  const { joined } = useStudioNames();
+  const waLinks = write.filter((c) => isWhatsAppUrl(c.url));
   const contacts = [
-    {
-      key: "wa",
-      label: t("Написать в WhatsApp"),
-      href: whatsappText ? whatsAppWithText(waBase, whatsappText) : waBase,
+    ...(waLinks.length > 0 ? waLinks : [{ url: STUDIO_WHATSAPP_URL, studioIds: [] }]).map((c) => ({
+      key: `wa-${c.url}`,
+      label: waLinks.length > 1 ? `WhatsApp · ${joined(c.studioIds)}` : t("Написать в WhatsApp"),
+      href: whatsappText ? whatsAppWithText(c.url, whatsappText) : c.url,
       Icon: WhatsAppIcon,
       color: "bg-[#25D366]",
-    },
+    })),
     {
       key: "tg",
       label: t("Написать в Telegram"),
@@ -62,15 +65,21 @@ export function StudioContactButtons({ whatsappText }: { whatsappText?: string }
           className={cn(buttonVariants(), "w-full text-white hover:opacity-90", color)}
         >
           <Icon className="h-5 w-5" />
-          {label}
+          <span className="min-w-0 truncate">{label}</span>
         </a>
       ))}
-      {club.call_url && (
-        <a href={club.call_url} className={cn(buttonVariants({ variant: "secondary" }), "w-full")}>
+      {call.map((c) => (
+        <a
+          key={c.url}
+          href={c.url}
+          className={cn(buttonVariants({ variant: "secondary" }), "w-full")}
+        >
           <Phone className="h-5 w-5" weight="Bold" />
-          {t("Позвонить в студию")}
+          <span className="min-w-0 truncate">
+            {call.length > 1 ? joined(c.studioIds) : t("Позвонить в студию")}
+          </span>
         </a>
-      )}
+      ))}
     </div>
   );
 }

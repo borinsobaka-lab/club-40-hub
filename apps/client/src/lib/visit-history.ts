@@ -41,6 +41,8 @@ export type VisitWorkout = {
 export type VisitRow = {
   id: string;
   entry_id: string | null;
+  /** Студия занятия — подписывается, если клиент ходит в несколько. */
+  studio_id?: string | null;
   starts_at: string;
   ends_at: string;
   status: string;

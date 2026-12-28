@@ -12,10 +12,11 @@ import {
   SquircleAvatarImage,
 } from "@/components/ui/squircle-avatar";
 import { useAuth } from "@/hooks/use-auth";
-import { useFormatStudios, useViewedStudioId } from "@/hooks/use-viewed-studio";
+import { useStudioNames, useViewedStudios } from "@/hooks/use-viewed-studio";
 import { msg, useLocalize, useT } from "@/i18n";
 import { mediaUrl } from "@/lib/media";
 import { trainerInitials } from "./entries";
+import { StudioLabel } from "./studio-label";
 import { AboutTab } from "./about-page";
 import {
   STAFF_ROLE_TEXT,
@@ -32,7 +33,8 @@ import { trainerCommentCountsQuery } from "./trainer-comments-data";
 
 /**
  * «Студия» пакетного приложения (до 2026-10-11 — заглушка «Клуб»): вкладки
- * сотрудников смотримой студии (переключатель на главной; «Сотрудники» в
+ * сотрудников выбранных студий (переключатель на главной; выбрано несколько —
+ * у сотрудника подписано, где он работает; «Сотрудники» в
  * админке, роль — trainers.role) и «О нас».
  *
  * - «Тренеры» — биография, рейтинг и чаевые;
@@ -70,11 +72,9 @@ const STAFF_TEXT: Record<StaffRole, { subtitle: string; empty: string }> = {
 
 export function PackagesStudioPage() {
   const t = useT();
-  const loc = useLocalize();
   const [tab, setTab] = useState<TabKey>("trainer");
-  const { studioId } = useViewedStudioId();
-  const { data: studios = [] } = useFormatStudios();
-  const studioName = loc(studios.find((s) => s.id === studioId))?.name ?? null;
+  const { studioIds } = useViewedStudios();
+  const studioName = useStudioNames().joined(studioIds);
   const tabs = useMemo(() => TABS.map((x) => ({ ...x, label: t(x.label) })), [t]);
 
   return (
@@ -86,7 +86,7 @@ export function PackagesStudioPage() {
         <div className="pt-4 pb-8 px-4">
           <h1 className="text-3xl font-semibold">{t("Студия")}</h1>
           <p className="text-sm text-white/70">
-            {tab === "about" ? t("Наша история") : (studioName ?? t(STAFF_TEXT[tab].subtitle))}
+            {tab === "about" ? t("Наша история") : studioName || t(STAFF_TEXT[tab].subtitle)}
           </p>
         </div>
       }
@@ -113,12 +113,13 @@ export function PackagesStudioPage() {
 }
 
 function StaffTab({ role }: { role: StaffRole }) {
-  const { studioId, studioReady } = useViewedStudioId();
+  const { studioIds, studioReady, multiple } = useViewedStudios();
+  const { joined } = useStudioNames();
   // id, а не строка: после оценки список перезагружается с новым рейтингом.
   const [openId, setOpenId] = useState<string | null>(null);
   const t = useT();
   const loc = useLocalize();
-  const { data: rows, isPending, error } = useQuery(studioStaffQuery(studioId, studioReady));
+  const { data: rows, isPending, error } = useQuery(studioStaffQuery(studioIds, studioReady));
   // «N отзывов клиентов» под рейтингом — тем, кого оценивают, и только
   // вошедшему (опубликованные читает вошедший).
   const { user } = useAuth();
@@ -145,7 +146,7 @@ function StaffTab({ role }: { role: StaffRole }) {
     [rows, role, loc, t],
   );
 
-  if (!studioReady || (isPending && !!studioId)) {
+  if (!studioReady || (isPending && studioIds.length > 0)) {
     return (
       <div className="space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
@@ -211,6 +212,9 @@ function StaffTab({ role }: { role: StaffRole }) {
                       <div className="text-xs text-muted-foreground">{t(staffRoleLabel(tr))}</div>
                     )}
                   </div>
+                  {multiple && tr.studio_ids && (
+                    <StudioLabel name={joined(tr.studio_ids)} className="mt-1" />
+                  )}
                 </div>
                 <AltArrowRight className="h-5 w-5 shrink-0 text-muted-foreground" />
               </Card>
