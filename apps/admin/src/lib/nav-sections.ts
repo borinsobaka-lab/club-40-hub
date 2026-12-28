@@ -205,7 +205,7 @@ export const DASHBOARD_ITEMS: NavItem[] = [
   // Сводка руководителя (2026-11-10, lib/dashboard-control.ts) — первой:
   // с неё начинается дашборд (решение владельца 2026-12-16).
   { title: DASHBOARD_TITLES.control, url: DASHBOARD_CONTROL_URL, icon: Crown },
-  // Цели, премия и задачи руководителя (2026-12-28) и старшего тренера
+  // Цели и премия руководителя (2026-12-28) и старшего тренера
   // (2026-12-29) — по правам manager.* и coach.*. В меню вместо иконки —
   // аватарка сотрудника (AppSidebar), иконка — пока он не выбран.
   { title: BOARDS.manager.title, url: BOARDS.manager.url, icon: Flag },

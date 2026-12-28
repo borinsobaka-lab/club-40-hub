@@ -113,8 +113,8 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
 
 **Термин в интерфейсе админки — «клуб», не «студия»** (решение владельца
 2026-10-11): все тексты админки (подписи, подсказки, ошибки, в том числе
-ошибки RPC — `db/migrations/2026-10-11_club_term_messages.sql`, описания
-инструментов Kate) пишутся с «клуб» в нужном роде и падеже («Клуб создан»,
+ошибки RPC — `db/migrations/2026-10-11_club_term_messages.sql`)
+пишутся с «клуб» в нужном роде и падеже («Клуб создан»,
 «в каждом клубе»). В коде, схеме и документах остаются `studio`/«студия».
 В «Скриптах LS» переменная — `{клуб}`; прежняя `{студия}` в старых текстах
 подставляется так же. Клиентское приложение этим решением не затронуто.
@@ -990,7 +990,8 @@ AUTH_SETUP.md.
   `plan_cache_mode = force_custom_plan` (новое определение функции —
   сразу с этой настройкой). Индексы: `clients_email_unlinked_idx` (первый
   вход), `bookings_log_studio_attended_idx` (`my_studio_visit_stats`).
-  **AI-ассистент Kate** (2026-10-19): `db/migrations/2026-10-19_zz_assistant_kate.sql`
+  **AI-ассистент Kate** (2026-10-19; из портала убран 2026-12-28 решением
+  владельца, в базе всё осталось): `db/migrations/2026-10-19_zz_assistant_kate.sql`
   — переписка сотрудника с Kate: `assistant_threads` (с 2026-10-20 — одна
   на сотрудника, `db/migrations/2026-10-20_assistant_single_thread.sql`:
   уникальный `assistant_threads_one_per_user`, прежние диалоги слиты в самый
@@ -1662,7 +1663,7 @@ AUTH_SETUP.md.
   админки, /dashboard/manager; до переименования — «Руководитель клуба»): `db/migrations/2026-12-28_zzzzzzz_manager_goals.sql` —
   месяц `manager_months` (`draft` → `approved` → `closed`; `preliminary` —
   «Предварительный расчёт», `trial` — премию не платим), цели `manager_goals`
-  (показатель портала или факт вручную), задачи `manager_tasks`, журнал
+  (показатель портала или факт вручную), задачи `manager_tasks` (из интерфейса убраны 2026-12-28, данные остались), журнал
   `manager_log` (пишут триггеры). Права — сетевые `manager.edit` (ведёт
   черновик, факты, задачи) и `manager.admin` (утверждает, закрывает, меняет
   суммы), вне модели прав — владелец клуба (`manager_level`: 0 / 1 / 2);
@@ -1847,9 +1848,7 @@ AUTH_SETUP.md.
   AGENT_TASKS.md, Задача 0).**
 - SECURITY DEFINER-функции, выданные `authenticated`, обходят RLS — обязаны
   сами проверять вызывающего (`auth.uid()` — владелец записи или `is_trainer`).
-  Серверные роуты админки (chat/transcribe) — только для сотрудников через
-  `authenticateStaff` (`apps/admin/src/lib/staff-auth.server.ts`), серверные функции —
-  через middleware `requireStaff`/`requireOwner`
+  Серверные функции админки — через middleware `requireStaff`/`requireOwner`
   (`apps/admin/src/integrations/supabase/auth-middleware.ts`). Service-ключ
   (`getSupabaseAdmin`) — только после такой проверки и только для того, что
   RLS не позволяет (`auth.admin.*`).

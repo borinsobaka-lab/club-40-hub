@@ -99,7 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // страницу, и шторка диалога с кнопками встаёт над клавиатурой, а не под ней.
       // viewport-fit=cover: страница доходит до низа экрана под «полоской»
       // iPhone; всё прижатое к низу отступает на env(safe-area-inset-bottom) —
-      // нижняя панель, окна-шторки, Kate, расписание на весь экран.
+      // нижняя панель, окна-шторки, расписание на весь экран.
       {
         name: "viewport",
         content:

@@ -1,4 +1,4 @@
-import { NEWS, NPS_COMMENTS, FEEDBACK, COMMENTS, SERVICES, WORKDAY, WORKDAY_RESULTS, WORKDAY_TAGS, PUSHES, TRAINER_REVIEWS, KATE } from "./content";
+import { NEWS, NPS_COMMENTS, FEEDBACK, COMMENTS, SERVICES, WORKDAY, WORKDAY_RESULTS, WORKDAY_TAGS, PUSHES, TRAINER_REVIEWS } from "./content";
 import { STUDIOS, WORKOUTS, type Client, type Put, type World } from "./clubs";
 import { at, chance, day, dayMs, fixedId, int, month, NOW, past, pick, rnd, shuffle, uuid, weekday, weighted } from "./util";
 
@@ -191,9 +191,5 @@ export function extras(put: Put, w: World) {
   put("body_diagnostics", [diag(w.hero, -190, 0), diag(w.hero, -95, 1), diag(w.hero, -21, 2), ...shuffle(active).slice(0, 25).flatMap((c) => [diag(c, -120, 0), diag(c, -30, 1)])]);
   put("app_trainer_links", [{ client_id: w.heroTrainer.id, trainer_id: w.trainers[0].id }]);
 
-  // Kate
-  const thread = fixedId("kate-thread");
-  put("assistant_threads", [{ id: thread, user_id: w.owner.userId, studio_id: STUDIOS[0].id, title: "Kate", created_at: past(-20, 700), updated_at: past(0, 700) }]);
-  put("assistant_messages", KATE.map(([role, text], i) => ({ thread_id: thread, id: uuid(), role, parts: [{ type: "text", text }], tools: [], created_at: new Date(NOW - (KATE.length - i) * 95_000 - 600_000).toISOString() })));
   void month; void WORKOUTS;
 }

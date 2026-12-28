@@ -1,7 +1,5 @@
 import {
   createContext,
-  lazy,
-  Suspense,
   useContext,
   useLayoutEffect,
   useRef,
@@ -11,15 +9,11 @@ import {
 import { createPortal } from "react-dom";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Cat, Moon, RefreshCw, Sun } from "lucide-react";
+import { Moon, RefreshCw, Sun } from "lucide-react";
 import { HelpButton } from "@/components/help/help-button";
 import { StudioSwitcher } from "@/components/studio-switcher";
 import { MOBILE_HEADER_ICON, MobileHeader } from "@/components/mobile-header";
 import { Button } from "@/components/ui/button";
-import { WINDOW_CLOSE_PLACE } from "@/components/ui/window-button-place";
-import { WindowButton, WindowCloseIcon } from "@/components/ui/window-button";
-import { WindowOpenFlag } from "@/hooks/use-window-stage";
 import { WORKSPACE_BACKDROP } from "@/lib/backdrop";
 import { FLOATING_STACK_CLASS } from "@/lib/floating-layout";
 import { HeaderClientSearch } from "@/components/header-client-search";
@@ -30,12 +24,6 @@ import { MAIN_HEADER_GRID, MAIN_HEADER_STUDIO } from "@/lib/header-layout";
 import { useKbDarkTheme } from "@/lib/kb/theme";
 import { kbBaseIdOf, railSectionKey } from "@/lib/nav-sections";
 import { cn } from "@/lib/utils";
-
-// Kate (AI SDK, markdown) — отдельным чанком: в общем каркасе он прибавлял к
-// первой загрузке любой страницы ~80 kB, а открывают его редко. Наведение на
-// кнопку начинает загрузку заранее.
-const loadKateChat = () => import("@/components/kate-chat");
-const KateChat = lazy(() => loadKateChat().then((m) => ({ default: m.KateChat })));
 
 /**
  * Действия страницы («Продажа», «Добавить тренировку»…) — крупные кнопки,
@@ -123,16 +111,15 @@ export function AdminShell({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [kateOpen, setKateOpen] = useState(false);
   const [fabSlot, setFabSlot] = useState<HTMLElement | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // База знаний — своя шапка (решение владельца 2026-10-25): вкладки баз и
-  // поиск по базе вместо заголовка и поиска клиента, без Kate и выбора
+  // поиск по базе вместо заголовка и поиска клиента, без выбора
   // клуба (базы общие для сети); весь раздел — на белом.
   const kb = railSectionKey(pathname) === "kb";
   // «Академия» общая для сети, «Аналитика» — над клубами (клубы выбираются
-  // фильтрами отчёта): только заголовок, без поиска клиента, Kate и выбора
+  // фильтрами отчёта): только заголовок, без поиска клиента и выбора
   // клуба.
   const network = ["academy", "analytics", "crm", "massage", "audio"].includes(
     railSectionKey(pathname),
@@ -194,20 +181,7 @@ export function AdminShell({
             </button>
           </>
         ) : (
-          <>
-            <HelpButton compact />
-            {!network && (
-              <button
-                type="button"
-                className={cn(MOBILE_HEADER_ICON, "text-violet-500")}
-                aria-label="Kate — AI ассистент"
-                onClick={() => setKateOpen(true)}
-                onFocus={() => void loadKateChat()}
-              >
-                <Cat />
-              </button>
-            )}
-          </>
+          <HelpButton compact />
         )
       }
       below={
@@ -272,14 +246,14 @@ export function AdminShell({
         размывала границу между шапкой и рабочей областью.
 
         С lg — три части: слева заголовок и «Обновить», по центру поиск
-        клиента и «Рабочий день», справа Kate и выбор клуба. С xl — сетка
+        клиента и «Рабочий день», справа выбор клуба. С xl — сетка
         (MAIN_HEADER_GRID): крайние колонки равны и не меньше правой части,
         заголовок обрезается, поэтому поиск стоит на одном месте на всех
         страницах, какой бы длины ни был заголовок (решение владельца
         2026-10-26: поиск «скакал» при переходе между разделами). С lg до xl
         места на равные колонки нет — заголовок берёт ширину по тексту.
         Узкий экран (до lg): первая строка — заголовок, «Обновить»,
-        «Рабочий день», Kate; поиск — второй строкой на всю ширину, а выбор
+        «Рабочий день»; поиск — второй строкой на всю ширину, а выбор
         клуба — в низ меню (AppSidebar). На телефоне (до md) шапка своя —
         MobileHeader внутри рабочей области.
         Действия страницы в шапку больше не ставим — они плавают в правом
@@ -328,25 +302,12 @@ export function AdminShell({
             {network && <WorkdayButton />}
             <div
               className={cn(
-                "flex shrink-0 items-center justify-end gap-2 lg:flex-1 lg:basis-0 xl:col-start-3",
-                network && "hidden",
+                "hidden shrink-0 items-center justify-end gap-2 lg:flex-1 lg:basis-0 xl:col-start-3",
+                !network && "lg:flex",
               )}
             >
-              <button
-                type="button"
-                onClick={() => setKateOpen(true)}
-                onPointerEnter={() => void loadKateChat()}
-                onFocus={() => void loadKateChat()}
-                aria-label="Kate — AI ассистент"
-                className="ai-gradient group relative inline-flex h-10 shrink-0 items-center gap-2 overflow-hidden rounded-full px-4 text-sm font-medium text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 max-sm:w-10 max-sm:justify-center max-sm:px-0"
-              >
-                <Cat className="h-4 w-4" />
-                <span className="max-sm:hidden">Kate</span>
-              </button>
               {/* «Выход» — в рейке слева, под аватаркой сотрудника (RailAccount). */}
-              <div className="hidden items-center gap-2 lg:flex">
-                <StudioSwitcher triggerClassName={MAIN_HEADER_STUDIO} />
-              </div>
+              <StudioSwitcher triggerClassName={MAIN_HEADER_STUDIO} />
             </div>
           </header>
         </>
@@ -383,36 +344,6 @@ export function AdminShell({
           <div ref={setFabSlot} className="contents" />
         </div>
       </main>
-
-      <DialogPrimitive.Root open={kateOpen} onOpenChange={setKateOpen}>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/20 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-          {/* На телефоне чат — во весь экран: в окне 80vh клавиатура съедала ленту. */}
-          <DialogPrimitive.Content className="fixed inset-0 z-50 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 md:inset-auto md:left-1/2 md:top-1/2 md:w-[calc(100vw-2rem)] md:max-w-3xl lg:max-w-5xl md:-translate-x-1/2 md:-translate-y-1/2 md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95">
-            <WindowOpenFlag />
-            <DialogPrimitive.Title className="sr-only">Kate — AI ассистент</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="sr-only">
-              Спросите Kate о клиентах, тренерах, расписании или абонементах.
-            </DialogPrimitive.Description>
-            <Suspense
-              fallback={
-                <div className="mx-auto h-[var(--app-height,100dvh)] w-full max-w-3xl lg:max-w-5xl rounded-lg border bg-background max-md:rounded-none max-md:border-0 md:h-[min(80vh,720px)]" />
-              }
-            >
-              <KateChat
-                heightClass="h-[var(--app-height,100dvh)] max-md:bg-background max-md:pb-[env(safe-area-inset-bottom)] md:h-[min(80vh,720px)]"
-                fullscreenOnMobile
-              />
-            </Suspense>
-            {/* Во весь экран подложки не видно — закрыть окно иначе нечем. */}
-            <DialogPrimitive.Close asChild>
-              <WindowButton className={cn(WINDOW_CLOSE_PLACE, "z-20 md:hidden")}>
-                <WindowCloseIcon />
-              </WindowButton>
-            </DialogPrimitive.Close>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
     </>
   );
 }

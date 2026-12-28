@@ -22,7 +22,6 @@ import {
   trialFact,
   type FactInput,
   type ManagerGoal,
-  type ManagerTask,
 } from "./logic";
 
 let seq = 0;
@@ -216,16 +215,15 @@ describe("цель и премия", () => {
     const closed = { ...g, closed_value: 9, closed_done: false };
     expect(goalState(closed, { value: 99 }, true)).toMatchObject({ value: 9, done: false });
   });
-  test("премия: выполненные цели и задачи, скрытые — мимо", () => {
+  test("премия: выполненные цели и прежние задачи, скрытые — мимо", () => {
     const goals = [goal(), goal(), goal({ hidden: true })];
     const states = new Map([
       [goals[0].id, goalState(goals[0], { value: 10 }, false)],
       [goals[2].id, goalState(goals[2], { value: 10 }, false)],
     ]);
-    const task = { bonus: 50, status: "done" } as ManagerTask;
-    expect(bonusSummary(goals, states, [task, { ...task, status: "todo" }])).toEqual({
+    expect(bonusSummary(goals, states, 50)).toEqual({
       earned: 150,
-      possible: 300,
+      possible: 250,
       goalsDone: 1,
       goalsTotal: 2,
     });

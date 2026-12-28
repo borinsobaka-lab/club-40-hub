@@ -12,9 +12,6 @@
     "version:bump": "bun scripts/bump-version.ts"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^3.0.130",
-    "@ai-sdk/openai-compatible": "^2.0.51",
-    "@ai-sdk/react": "^3.0.210",
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "3.0.0",
     "@blocknote/core": "0.56.0",
@@ -45,7 +42,6 @@
     "@tanstack/react-query": "^5.83.0",
     "@tanstack/react-router": "^1.168.25",
     "@tanstack/react-start": "^1.167.50",
-    "ai": "^6.0.208",
     "canvas-confetti": "1.9.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -56,10 +52,8 @@
     "react": "^19.2.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.0",
-    "react-markdown": "^10.1.0",
     "read-excel-file": "^9.3.12",
     "recharts": "^2.15.4",
-    "remark-gfm": "^4.0.1",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.5.0",
     "tailwindcss": "^4.2.1",
