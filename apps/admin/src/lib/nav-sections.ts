@@ -38,7 +38,6 @@ import {
   HomeSmile,
   Microphone,
   MoneyBag,
-  Notebook,
   PieChart2,
   Settings,
   ShieldUser,
@@ -77,7 +76,6 @@ export type RailSectionKey =
   | "audio"
   | "club"
   | "app"
-  | "scripts"
   | "kb"
   | "academy"
   | "manage";
@@ -247,6 +245,9 @@ const ANALYTICS_PATHS = [...ANALYTICS_ITEMS, ...ANALYTICS_DATA_ITEMS].map((i) =>
  * CRM (решение владельца 2026-11-17, CRM.md) — своя вместо amoCRM: воронки
  * общие на сеть, сделки — клубов сотрудника и без клуба. Раздел — по праву
  * «CRM: сделки» (crm.view) или «CRM: настройка» (crm.manage — «Настройки»).
+ * Второй блок меню — «Скрипты LS» (решение владельца 2026-12-28: раньше — свой
+ * раздел рейки) со своим правом: у кого открыты только скрипты, «CRM» в рейке
+ * ведёт сразу на них.
  */
 export const CRM_URL = "/crm";
 export const CRM_SETTINGS_URL = "/crm/settings";
@@ -360,7 +361,11 @@ export const STAFF_NAV_ITEM: NavItem = {
   paths: STAFF_ITEMS.slice(1).map((i) => i.url),
 };
 
-/** «Скрипты LS»: все скрипты; разделы — /scripts/<id>, настройки — /scripts/settings. */
+/**
+ * «Скрипты LS» — блок «Скрипты» в меню CRM (разделы скриптов в базе, поэтому
+ * его собирает AppSidebar). Все скрипты; разделы — /scripts/<id>, настройки —
+ * /scripts/settings. Право — прежнее, «Скрипты LS» (RAIL_ACCESS_KEYS), не crm.*.
+ */
 export const SCRIPTS_URL = "/scripts";
 export const SCRIPTS_SETTINGS_URL = "/scripts/settings";
 
@@ -441,10 +446,10 @@ export const SECTIONS: RailSection[] = [
   {
     key: "crm",
     title: "CRM",
-    fullTitle: "CRM — воронки и сделки",
+    fullTitle: "CRM — воронки, сделки и скрипты",
     url: CRM_URL,
     icon: Case,
-    paths: CRM_ITEMS.slice(1).map((i) => i.url),
+    paths: [...CRM_ITEMS.slice(1).map((i) => i.url), SCRIPTS_URL],
   },
   // Студия массажа: своё расписание, клиенты и деньги (MASSAGE.md).
   {
@@ -470,15 +475,6 @@ export const SECTIONS: RailSection[] = [
     url: MOBILE_APP_ITEMS[0].url,
     icon: Smartphone,
     paths: MOBILE_APP_ITEMS.map((i) => i.url),
-  },
-  // Скрипты администраторов Lady Stretch: меню раздела — его разделы
-  // (они в базе, поэтому меню собирает AppSidebar), плюс «Настройки».
-  {
-    key: "scripts",
-    title: "Скрипты LS",
-    fullTitle: "Скрипты LS — скрипты клубов Lady Stretch",
-    url: SCRIPTS_URL,
-    icon: Notebook,
   },
   // Все базы знаний сотрудника — одним разделом; меню — дерево открытой базы.
   { key: "kb", title: "База знаний", url: KB_URL, icon: Book, hidden: true },
@@ -624,6 +620,7 @@ export function canOpenPath(
     return ANALYTICS_DATA_ITEMS.some((i) => matches(pathname, i.url))
       ? !!access.analytics?.manage
       : anVisible(access.analytics);
+  if (matches(pathname, SCRIPTS_URL)) return canOpenRail(access, "scripts");
   if (section === "crm")
     return matches(pathname, CRM_SETTINGS_URL)
       ? access.rights.includes("crm.manage")
@@ -642,7 +639,7 @@ export function canOpenPath(
     return AUDIO_SETUP_ITEMS.some((i) => matches(pathname, i.url))
       ? access.rights.includes("audio.manage")
       : AUDIO_RIGHTS.some((r) => access.rights.includes(r));
-  if (section === "app" || section === "scripts") return canOpenRail(access, section);
+  if (section === "app") return canOpenRail(access, section);
   if (section === "club") {
     // «Сотрудники» общие для клубов: право — раздел рейки, не раздел клуба.
     if (isStaffPath(pathname)) return canOpenRail(access, "staff");
@@ -688,6 +685,7 @@ export function firstAllowedUrl(access: AdminAccess, studioId: string | null): s
     ...CLUB_GROUPS.flatMap((g) => g.items.map((i) => i.url)),
     STAFF_NAV_ITEM.url,
     ...SECTIONS.flatMap((s) => (s.url && s.key !== "club" ? [s.url] : [])),
+    SCRIPTS_URL,
     ...MANAGE_URLS,
   ];
   return urls.find((url) => canOpenPath(access, studioId, url)) ?? null;

@@ -6,7 +6,9 @@ import { canOpenRail, hasRight } from "@/lib/admin-access";
 import { useUnreadConversations } from "@/lib/crm/data";
 import {
   ADMIN_SECTIONS,
+  CRM_URL,
   MANAGE_GROUPS,
+  SCRIPTS_URL,
   SECTIONS,
   canOpenPath,
   railSectionKey,
@@ -52,8 +54,11 @@ export function useRailEntries(): {
       : canOpenPath(access, studioId, section.url));
 
   // «Управление» ведёт на первую открытую страницу своего меню: не
-  // владельцу «Знания» и «Доступы» закрыты, остаются «Клубы».
+  // владельцу «Знания» и «Доступы» закрыты, остаются «Клубы». «CRM» без права
+  // на сделки — на «Скрипты LS» (блок её меню со своим правом).
   const withUrl = (section: RailSection): RailSection => {
+    if (section.key === "crm")
+      return canOpenPath(access, studioId, CRM_URL) ? section : { ...section, url: SCRIPTS_URL };
     if (section.key !== "manage") return section;
     const url = MANAGE_GROUPS.flatMap((g) => g.items.map((i) => i.url)).find((u) =>
       canOpenPath(access, studioId, u),

@@ -138,7 +138,7 @@ export function useScriptStaff(enabled = true) {
 }
 
 /**
- * Права на раздел: читать (рейка «Скрипты LS») и править («Скрипты LS:
+ * Права на раздел: читать («Скрипты LS») и править («Скрипты LS:
  * правка»). null — права ещё грузятся. Это интерфейс — границу держит RLS.
  */
 export function useScriptAccess(): { canRead: boolean; canEdit: boolean } | null {
