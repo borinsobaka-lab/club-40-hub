@@ -73,7 +73,7 @@ const MODES = [
 ];
 
 const COLUMNS =
-  "id, studio_id, status, started_at, ends_at, visits_left, personal_left, diagnostics_left, starts_on_first_visit, created_at, clients(id, full_name, first_name, last_name, email, phone, phone2), memberships(name, kind)";
+  "id, studio_id, status, started_at, ends_at, visits_left, personal_left, diagnostics_left, massages_left, starts_on_first_visit, created_at, clients(id, full_name, first_name, last_name, email, phone, phone2), memberships(name, kind)";
 const PAGE = 1000;
 
 /** Постранично: PostgREST отдаёт не больше 1000 строк. */
@@ -192,6 +192,11 @@ const MEMBERSHIP_COLUMNS = [
   {
     header: bold("Осталось диагностик"),
     cell: (l: MembershipLine) => num(l.diagnosticsLeft),
+    width: 12,
+  },
+  {
+    header: bold("Осталось подарочных массажей"),
+    cell: (l: MembershipLine) => num(l.massagesLeft),
     width: 12,
   },
   { header: bold("Оформлен"), cell: (l: MembershipLine) => date(l.createdAt), width: 12 },

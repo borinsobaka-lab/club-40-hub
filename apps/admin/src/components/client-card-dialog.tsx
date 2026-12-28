@@ -172,6 +172,7 @@ type SaleRow = {
         visits_left: number | null;
         personal_left: number | null;
         diagnostics_left: number | null;
+        massages_left: number | null;
       }[]
     | null;
 };
@@ -185,6 +186,7 @@ type MembershipRef = {
   visits_count?: number | null;
   personal_count?: number | null;
   diagnostics_count?: number | null;
+  massages_count?: number | null;
 };
 
 type MembershipRow = {
@@ -199,6 +201,8 @@ type MembershipRow = {
   personal_left: number | null;
   /** Пакетный клуб: остаток диагностик тела. */
   diagnostics_left?: number | null;
+  /** Остаток подарочных массажей. */
+  massages_left?: number | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
   freeze_days_used: number | null;
@@ -232,6 +236,7 @@ function BalanceLines({
     visits_left: number | null;
     personal_left?: number | null;
     diagnostics_left?: number | null;
+    massages_left?: number | null;
   };
 }) {
   const ref = membershipRef(m);
@@ -268,10 +273,10 @@ function membershipFreezeAllowed(m: MembershipRow["memberships"]): number {
 }
 
 const SALE_COLUMNS =
-  "id, studio_id, studio:studios(name), sold_at, total_amount, down_payment_amount, remaining_installments, source, sale_kind, admin_name, trainer_id, trainer_name, comment, memberships(name, kind, visits_count, personal_count, diagnostics_count), client_memberships(id, status, ends_at, cancelled_at, started_at, starts_on_first_visit, visits_left, personal_left, diagnostics_left)";
+  "id, studio_id, studio:studios(name), sold_at, total_amount, down_payment_amount, remaining_installments, source, sale_kind, admin_name, trainer_id, trainer_name, comment, memberships(name, kind, visits_count, personal_count, diagnostics_count, massages_count), client_memberships(id, status, ends_at, cancelled_at, started_at, starts_on_first_visit, visits_left, personal_left, diagnostics_left, massages_left)";
 
 const MEMBERSHIP_COLUMNS =
-  "id, status, source, started_at, ends_at, visits_left, personal_left, diagnostics_left, cancelled_at, cancel_reason, freeze_days_used, frozen_until, starts_on_first_visit, memberships(name, freeze_days_allowed, kind, visits_count, personal_count, diagnostics_count)";
+  "id, status, source, started_at, ends_at, visits_left, personal_left, diagnostics_left, massages_left, cancelled_at, cancel_reason, freeze_days_used, frozen_until, starts_on_first_visit, memberships(name, freeze_days_allowed, kind, visits_count, personal_count, diagnostics_count, massages_count)";
 
 /**
  * Карточка клиента — одна и та же, откуда бы её ни открыли (раздел
@@ -724,6 +729,7 @@ function ClientCard({ client: initial, onClose }: { client: ClientLike; onClose:
                 visits_left: active.visits_left,
                 personal_left: active.personal_left,
                 diagnostics_left: active.diagnostics_left,
+                massages_left: active.massages_left,
                 status: active.status,
                 freeze_days_used: active.freeze_days_used,
                 frozen_until: active.frozen_until,
@@ -749,6 +755,7 @@ function ClientCard({ client: initial, onClose }: { client: ClientLike; onClose:
                 visits_left: lastExpired.visits_left,
                 personal_left: lastExpired.personal_left,
                 diagnostics_left: lastExpired.diagnostics_left,
+                massages_left: lastExpired.massages_left,
                 status: lastExpired.status,
                 starts_on_first_visit: lastExpired.starts_on_first_visit,
                 started_at: lastExpired.started_at,

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Info, Wallet } from "lucide-react";
 import {
   ShellSkeleton,
   ControlSkeletonView,
+  CardSkeleton,
   TableCardSkeleton,
   TableSkeletonRows,
   ToolbarSkeleton,
@@ -2981,6 +2982,119 @@ export function CrmReportsPageSkeleton() {
           <Skeleton className="h-40 w-full rounded-lg" />
           <Skeleton className="h-40 w-full rounded-lg" />
         </div>
+      </div>
+    </ShellSkeleton>
+  );
+}
+
+/** «Массаж» — записи (routes/_authenticated/massage/index.tsx). */
+export function MassagePageSkeleton() {
+  return (
+    <ShellSkeleton title="Записи на массаж" network actions={["w-32"]}>
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
+        </div>
+        <ToolbarSkeleton search controls={["w-72", "w-48", "w-48"]} />
+        <TableCardSkeleton
+          headers={["Когда", "Клиент", "Телефон", "Услуга", "Массажист", "Оплата", "Откуда", ""]}
+          pagination
+        />
+      </div>
+    </ShellSkeleton>
+  );
+}
+
+export function MassageSchedulePageSkeleton() {
+  return (
+    <ShellSkeleton title="Расписание массажа" network actions={["w-32"]}>
+      <div className="space-y-3">
+        <ToolbarSkeleton controls={["w-72", "w-56"]} />
+        <CardSkeleton rows={8} />
+      </div>
+    </ShellSkeleton>
+  );
+}
+
+export function MassageClientsPageSkeleton() {
+  return (
+    <ShellSkeleton title="Клиенты массажа" network>
+      <div className="space-y-3">
+        <ToolbarSkeleton search controls={["w-72"]} />
+        <TableCardSkeleton
+          headers={[
+            "Клиент",
+            "Телефон",
+            "Почта",
+            "Визитов",
+            "Последний",
+            "Следующий",
+            "Подарочные",
+            "Приглашение",
+            "",
+          ]}
+          pagination
+        />
+      </div>
+    </ShellSkeleton>
+  );
+}
+
+export function MassageMembershipsPageSkeleton() {
+  return (
+    <ShellSkeleton title="Абонементы на массаж" network actions={["w-48"]}>
+      <div className="space-y-3">
+        <ToolbarSkeleton search controls={["w-72"]} />
+        <TableCardSkeleton
+          headers={["Клиент", "Телефон", "Продан", "Осталось", "Сумма", "Заметка", ""]}
+        />
+      </div>
+    </ShellSkeleton>
+  );
+}
+
+export function MassageFinancePageSkeleton() {
+  return (
+    <ShellSkeleton title="Финансы массажа" network>
+      <div className="space-y-3">
+        <ToolbarSkeleton controls={["w-72"]} />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
+        </div>
+        <Skeleton className="h-12 w-full" />
+        <div className="grid items-start gap-3 xl:grid-cols-2">
+          <CardSkeleton rows={6} />
+          <CardSkeleton rows={6} />
+        </div>
+      </div>
+    </ShellSkeleton>
+  );
+}
+
+function MassageListSkeleton({ title }: { title: string }) {
+  return (
+    <ShellSkeleton title={title} network actions={["w-32"]}>
+      <div className="max-w-4xl space-y-3">
+        <Skeleton className="h-12 w-full" />
+        <CardSkeleton rows={6} />
+      </div>
+    </ShellSkeleton>
+  );
+}
+export const MassageSpecialistsPageSkeleton = () => <MassageListSkeleton title="Массажисты" />;
+export const MassageServicesPageSkeleton = () => <MassageListSkeleton title="Услуги массажа" />;
+export const MassageReviewsPageSkeleton = () => <MassageListSkeleton title="Отзывы о массаже" />;
+
+export function MassageSettingsPageSkeleton() {
+  return (
+    <ShellSkeleton title="Настройки массажа" network>
+      <div className="max-w-3xl space-y-4">
+        <CardSkeleton rows={2} />
+        <CardSkeleton rows={8} />
       </div>
     </ShellSkeleton>
   );

@@ -33,6 +33,7 @@ import {
   GraphUp,
   HandHeart,
   HandShake,
+  HandStars,
   History,
   HomeSmile,
   MoneyBag,
@@ -70,6 +71,7 @@ export type RailSectionKey =
   | "dashboard"
   | "analytics"
   | "crm"
+  | "massage"
   | "club"
   | "app"
   | "scripts"
@@ -251,6 +253,28 @@ export const CRM_ITEMS: NavItem[] = [
   { title: "Настройки", url: CRM_SETTINGS_URL, icon: Settings },
 ];
 
+/**
+ * «Массаж» (решение владельца 2026-12-28, MASSAGE.md) — студия массажа NEBA:
+ * записи, расписание, клиенты и деньги; сайт записи booking.neba.space
+ * работает с той же базой. Права — «Массаж: записи и расписание»
+ * (massage.view) и «Массаж: финансы и настройка» (massage.manage).
+ */
+export const MASSAGE_URL = "/massage";
+export const MASSAGE_WORK_ITEMS: NavItem[] = [
+  { title: "Записи", url: MASSAGE_URL, icon: ClipboardList, exact: true },
+  { title: "Расписание", url: "/massage/schedule", icon: CalendarMinimalistic },
+  { title: "Клиенты", url: "/massage/clients", icon: UsersGroupRounded },
+  { title: "Абонементы", url: "/massage/memberships", icon: Card },
+];
+export const MASSAGE_SETUP_ITEMS: NavItem[] = [
+  { title: "Финансы", url: "/massage/finance", icon: WalletMoney },
+  { title: "Массажисты", url: "/massage/specialists", icon: UserId },
+  { title: "Услуги", url: "/massage/services", icon: TagPrice },
+  { title: "Отзывы", url: "/massage/reviews", icon: StarsMinimalistic },
+  { title: "Настройки", url: "/massage/settings", icon: Settings },
+];
+export const MASSAGE_ITEMS: NavItem[] = [...MASSAGE_WORK_ITEMS, ...MASSAGE_SETUP_ITEMS];
+
 /** Разделы студии в форме «Доступов»: дашборд и меню клуба. */
 export const STUDIO_SECTION_GROUPS: NavGroup<ClubNavItem>[] = [
   { key: "dashboard", label: "Дашборд", items: [DASHBOARD_ITEM] },
@@ -391,6 +415,14 @@ export const SECTIONS: RailSection[] = [
     url: CRM_URL,
     icon: Case,
     paths: CRM_ITEMS.slice(1).map((i) => i.url),
+  },
+  // Студия массажа: своё расписание, клиенты и деньги (MASSAGE.md).
+  {
+    key: "massage",
+    title: "Массаж",
+    url: MASSAGE_URL,
+    icon: HandStars,
+    paths: MASSAGE_ITEMS.slice(1).map((i) => i.url),
   },
   {
     key: "app",
@@ -551,6 +583,10 @@ export function canOpenPath(
     return matches(pathname, CRM_SETTINGS_URL)
       ? access.rights.includes("crm.manage")
       : access.rights.includes("crm.view") || access.rights.includes("crm.manage");
+  if (section === "massage")
+    return MASSAGE_SETUP_ITEMS.some((i) => matches(pathname, i.url))
+      ? access.rights.includes("massage.manage")
+      : access.rights.includes("massage.view") || access.rights.includes("massage.manage");
   if (section === "app" || section === "scripts") return canOpenRail(access, section);
   if (section === "club") {
     // «Сотрудники» общие для клубов: право — раздел рейки, не раздел клуба.

@@ -19,6 +19,17 @@ describe("membershipBalance", () => {
     ]);
   });
 
+  test("подарочные массажи: из номенклатуры и добавленные вручную", () => {
+    const base = { kind: "package", visits_count: 8, visits_left: 8 };
+    expect(
+      membershipBalance({ ...base, massages_count: 2, massages_left: 1 }).map(balanceLineText)[1],
+    ).toBe("Массажи: использовано 1 из 2, осталось 1");
+    expect(
+      membershipBalance({ ...base, massages_count: 0, massages_left: 1 }).map(balanceLineText)[1],
+    ).toBe("Массажи: осталось 1");
+    expect(membershipBalance({ ...base, massages_count: 0, massages_left: 0 })).toHaveLength(1);
+  });
+
   test("пакет персональных — без групповых", () => {
     const lines = membershipBalance({
       kind: "personal",

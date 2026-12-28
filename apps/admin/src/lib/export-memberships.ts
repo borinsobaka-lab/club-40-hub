@@ -19,6 +19,7 @@ export type ExportMembershipRow = {
   visits_left: number | null;
   personal_left: number | null;
   diagnostics_left: number | null;
+  massages_left: number | null;
   starts_on_first_visit: boolean | null;
   created_at: string;
   clients: {
@@ -56,6 +57,7 @@ export type MembershipLine = {
   visitsLeft: number | null;
   personalLeft: number | null;
   diagnosticsLeft: number | null;
+  massagesLeft: number | null;
   createdAt: string;
 };
 
@@ -91,6 +93,7 @@ export function membershipLines(
         visitsLeft: r.visits_left,
         personalLeft: r.personal_left,
         diagnosticsLeft: r.diagnostics_left,
+        massagesLeft: r.massages_left,
         createdAt: r.created_at.slice(0, 10),
       };
     })

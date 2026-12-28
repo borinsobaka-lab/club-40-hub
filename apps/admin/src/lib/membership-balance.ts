@@ -6,16 +6,19 @@
  * (`client_memberships`): групповые (`visits_left` из `visits_count`; у
  * пакета персональных их нет), персональные (`personal_left` из
  * `personal_count`: у пакета персональных — сам пакет, у пакета тренировок —
- * подарочные) и диагностики, если входят.
+ * подарочные), диагностики и подарочные массажи, если входят (массажи — и
+ * когда их добавили клиенту вручную).
  */
 export type BalanceSource = {
   kind?: string | null;
   visits_count?: number | null;
   personal_count?: number | null;
   diagnostics_count?: number | null;
+  massages_count?: number | null;
   visits_left: number | null;
   personal_left?: number | null;
   diagnostics_left?: number | null;
+  massages_left?: number | null;
 };
 
 export type BalanceLine = {
@@ -64,6 +67,7 @@ export function membershipBalance(src: BalanceSource): BalanceLine[] {
     }
     if (personal > 0) lines.push(line("Персональные", personal, null));
     if (diagnostics > 0) lines.push(line("Диагностики", diagnostics, null));
+    if ((src.massages_left ?? 0) > 0) lines.push(line("Массажи", src.massages_left, null));
     return lines;
   }
   const lines: BalanceLine[] = [];
@@ -76,6 +80,10 @@ export function membershipBalance(src: BalanceSource): BalanceLine[] {
   }
   if (diagnosticsTotal > 0) {
     lines.push(line("Диагностики", src.diagnostics_left ?? 0, diagnosticsTotal));
+  }
+  const massagesTotal = src.massages_count ?? 0;
+  if (massagesTotal > 0 || (src.massages_left ?? 0) > 0) {
+    lines.push(line("Массажи", src.massages_left ?? 0, massagesTotal || null));
   }
   return lines;
 }

@@ -247,7 +247,7 @@ export function createAssistantTools(
             supabase
               .from("client_memberships")
               .select(
-                "id, studio_id, status, balance_kind, started_at, ends_at, visits_left, personal_left, diagnostics_left, starts_on_first_visit, frozen_until, created_at, memberships(name, kind, visits_count, personal_count, duration_days, price)",
+                "id, studio_id, status, balance_kind, started_at, ends_at, visits_left, personal_left, diagnostics_left, massages_left, starts_on_first_visit, frozen_until, created_at, memberships(name, kind, visits_count, personal_count, duration_days, price)",
               )
               .eq("client_id", client_id)
               .order("created_at", { ascending: false })
@@ -468,7 +468,7 @@ export function createAssistantTools(
         let q = supabase
           .from("memberships")
           .select(
-            "id, name, kind, description, benefits, visits_count, personal_count, diagnostics_count, duration_days, installment_enabled, max_payments, price, is_active, for_couple, created_at",
+            "id, name, kind, description, benefits, visits_count, personal_count, diagnostics_count, massages_count, duration_days, installment_enabled, max_payments, price, is_active, for_couple, created_at",
           )
           .in("studio_id", await catalogIds())
           .limit(limit);
@@ -660,7 +660,7 @@ export function createAssistantTools(
         let q = supabase
           .from("client_packages_list")
           .select(
-            "id, client_id, clients, memberships, sold_at, total_amount, sale_kind, admin_name, trainer_name, promo_code, comment, membership_note, payment_state, paid_amount, next_due_date, membership_state, balance_left, visits_left, personal_left, diagnostics_left, ends_at, added_via",
+            "id, client_id, clients, memberships, sold_at, total_amount, sale_kind, admin_name, trainer_name, promo_code, comment, membership_note, payment_state, paid_amount, next_due_date, membership_state, balance_left, visits_left, personal_left, diagnostics_left, massages_left, ends_at, added_via",
           )
           .eq("studio_id", studioId)
           .order("sold_at", { ascending: false })
