@@ -189,7 +189,7 @@ METRICS_EVAL_TEMPLATE = """Ты — контролёр качества студ
 7. Опирайся ТОЛЬКО на транскрипт. Не выдумывай цитат и фактов.
 
 Ответ — строго JSON без пояснений, по одному элементу на каждую метрику; metric — номер метрики:
-{{"evaluations": [{{"metric": 1, "applicable": true|false, "score": число|null, "good": [], "bad": [], "comment": ""}}]}}
+{{"evaluations": [{{"metric": 1, "applicable": true|false, "good": [], "bad": [], "comment": "", "score": число|null}}]}}
 
 ДИАЛОГ (с таймкодами и спикерами):
 {dialog}"""
