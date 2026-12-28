@@ -14,7 +14,6 @@ import { CountBadge } from "@/components/ui/status-chip";
 import { AccountAvatar, useAccountDialog } from "@/components/rail-account";
 import { railBadgeLabel, useRailEntries } from "@/hooks/use-rail-entries";
 import type { RailSectionKey } from "@/lib/nav-sections";
-import { SoundToggle } from "@/components/sound-toggle";
 import { runningVersion } from "@/lib/running-version";
 import { MenuSkeleton } from "@/components/skeletons";
 import { cn } from "@/lib/utils";
@@ -62,7 +61,6 @@ export function MobileSectionsMenu({
             </span>
           </span>
         </button>
-        <SoundToggle className="size-10 bg-white/[0.08]" />
       </div>
       {dialog}
 

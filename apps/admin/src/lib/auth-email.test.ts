@@ -26,7 +26,13 @@ const payload = (redirect_to: string, email_action_type = "magiclink"): HookPayl
 const ADMIN = "https://admin.base40.fit/";
 const CLIENT = "https://app.base40.fit/";
 
-const hasCode = (html: string) => html.includes("1234");
+// Код в тексте письма (не в строке предпросмотра) — цифры ячеек подряд, без
+// пробелов: иначе он не скопируется целиком.
+const hasCode = (html: string) =>
+  html
+    .slice(html.indexOf("<table"))
+    .replace(/<[^>]+>/g, "")
+    .includes("1234");
 // Ссылка авто-входа — любая ссылка или token_hash (из него собирается
 // /auth/v1/verify). В письмах авторизации их быть не должно.
 const hasLoginLink = (html: string) =>

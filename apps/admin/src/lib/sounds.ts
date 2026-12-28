@@ -5,9 +5,8 @@
  * не держит медиасессию телефона. Файл скачивается заранее (`preloadSound`,
  * например при открытии окна подтверждения), расшифровывается при первом
  * проигрывании. Контекст заводится в нажатии — браузер так разрешает звук.
+ * Выключателя нет: звуки включены у всех (решение владельца 2026-12-28).
  */
-import { useSyncExternalStore } from "react";
-
 export type PortalSound = "delete" | "send" | "success" | "tick";
 
 const FILES: Record<PortalSound, string> = {
@@ -24,42 +23,6 @@ const VOLUME: Record<PortalSound, number> = {
   success: 0.5,
   tick: 0.4,
 };
-
-/**
- * Выключаются в меню сотрудника («Звуки», под аватаркой в рейке и в «Меню»
- * на телефоне); настройка этого браузера.
- */
-const ACTION_SOUNDS_STORAGE = "portal.actionSounds";
-const actionListeners = new Set<() => void>();
-
-function actionSoundsEnabled(): boolean {
-  try {
-    return window.localStorage.getItem(ACTION_SOUNDS_STORAGE) !== "off";
-  } catch {
-    return true;
-  }
-}
-
-export function setActionSounds(on: boolean) {
-  try {
-    if (on) window.localStorage.removeItem(ACTION_SOUNDS_STORAGE);
-    else window.localStorage.setItem(ACTION_SOUNDS_STORAGE, "off");
-  } catch {
-    // приватный режим — настройка не запомнится
-  }
-  actionListeners.forEach((l) => l());
-}
-
-export function useActionSounds(): boolean {
-  return useSyncExternalStore(
-    (l) => {
-      actionListeners.add(l);
-      return () => actionListeners.delete(l);
-    },
-    actionSoundsEnabled,
-    () => true,
-  );
-}
 
 let ctx: AudioContext | null = null;
 const raw = new Map<PortalSound, Promise<ArrayBuffer | null>>();
@@ -108,7 +71,6 @@ function decodeSound(ac: AudioContext, name: PortalSound): Promise<AudioBuffer |
 /** Скачать звук заранее, чтобы он прозвучал без задержки. */
 export function preloadSound(name: PortalSound) {
   if (typeof window === "undefined") return;
-  if (!actionSoundsEnabled()) return;
   void fetchSound(name);
 }
 
@@ -117,7 +79,6 @@ export function preloadSound(name: PortalSound) {
  * молча; `true` — звук пошёл.
  */
 export async function playSound(name: PortalSound): Promise<boolean> {
-  if (!actionSoundsEnabled()) return false;
   const ac = portalAudio();
   if (!ac) return false;
   if (ac.state === "suspended") void ac.resume().catch(() => {});
