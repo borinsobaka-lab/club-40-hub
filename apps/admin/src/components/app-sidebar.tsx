@@ -302,7 +302,7 @@ export function AppSidebar() {
             }
           : key === "dashboard"
             ? {
-                // «Руководитель клуба» — по праву manager.edit / manager.admin.
+                // «Настя» — по праву manager.edit / manager.admin.
                 title: "Дашборд",
                 groups: [
                   {

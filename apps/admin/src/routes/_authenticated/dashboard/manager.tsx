@@ -54,6 +54,7 @@ import {
 import {
   MONTH_STATUS_LABEL,
   bonusSummary,
+  formatValue,
   goalState,
   logText,
   monthOf,
@@ -61,6 +62,8 @@ import {
   monthTitle,
   moveId,
   planTable,
+  prevGoalOf,
+  prevState,
   shiftMonth,
   type ManagerGoal,
   type ManagerMonth,
@@ -69,7 +72,7 @@ import {
 import { plural } from "@/lib/payroll";
 
 export const Route = createFileRoute("/_authenticated/dashboard/manager")({
-  head: () => ({ meta: [{ title: "Руководитель клуба — Дашборд — Base40 Admin" }] }),
+  head: () => ({ meta: [{ title: "Настя — Дашборд — Base40 Admin" }] }),
   pendingComponent: DashboardManagerPageSkeleton,
   component: ManagerPage,
 });
@@ -96,7 +99,8 @@ type DialogState =
   | { kind: "task"; task: ManagerTask | null };
 
 /**
- * «Руководитель клуба» (решение владельца 2026-12-28): цели месяца с фактом
+ * «Настя» — прежде «Руководитель клуба» (решение владельца 2026-12-28): цели
+ * руководителя на месяц с фактом и значением прошлого месяца
  * из портала, премия за каждую, задачи и план на четыре месяца вперёд. Видят
  * владелец (manager.admin — утверждает, закрывает, меняет суммы) и
  * руководитель (manager.edit — ведёт). Цели — по всем клубам, где открыт
@@ -153,7 +157,9 @@ function ManagerView({
   const [busy, setBusy] = useState(false);
   const { confirm, confirmDialog } = useConfirm();
 
-  const planQuery = useQuery(managerGoalsQuery(month, PLAN_MONTHS));
+  // С прошлого месяца: его факт стоит у каждой цели для сравнения.
+  const prevMonth = shiftMonth(month, -1);
+  const planQuery = useQuery(managerGoalsQuery(prevMonth, PLAN_MONTHS + 1));
   const tasksQuery = useQuery(managerTasksQuery(month));
   const allGoals = useMemo(() => planQuery.data ?? [], [planQuery.data]);
   const canPlan = !!row && !closed && (boss || row.status === "draft");
@@ -165,6 +171,31 @@ function ManagerView({
   const clubIds = clubs.map((c) => c.id);
   const facts = useGoalFacts(month, goals, clubIds, today, !!row && !closed);
   const states = new Map(goals.map((g) => [g.id, goalState(g, facts.facts.get(g.id), closed)]));
+
+  const prevGoals = allGoals.filter((g) => g.month === prevMonth && !g.hidden);
+  const prevOf = new Map(goals.map((g) => [g.id, prevGoalOf(g, prevGoals)]));
+  const prevFacts = useGoalFacts(
+    prevMonth,
+    goals.map((g) => {
+      const p = prevOf.get(g.id);
+      return p ? { ...p, id: g.id } : { ...g, input_value: g.prev_input };
+    }),
+    clubIds,
+    today,
+    !!row && planQuery.isSuccess,
+  );
+  const prev = {
+    month: prevMonth,
+    today,
+    loading: prevFacts.isLoading,
+    running: progress.state === "current",
+    states: new Map(
+      goals.map((g) => [
+        g.id,
+        prevState(g, prevOf.get(g.id) ?? null, prevFacts.facts.get(g.id), month, today),
+      ]),
+    ),
+  };
   const sum = bonusSummary(goals, states, tasks);
   const earned = closed ? (row.closed_bonus ?? 0) : sum.earned;
 
@@ -241,6 +272,7 @@ function ManagerView({
     loading: facts.isLoading,
     closed,
     future,
+    prev,
     onEdit: canPlan ? (goal: ManagerGoal) => setDialog({ kind: "goal", goal }) : undefined,
     onDelete: canPlan ? removeGoal : undefined,
     onFact: closed ? undefined : (goal: ManagerGoal) => setDialog({ kind: "fact", goal }),
@@ -440,6 +472,11 @@ function ManagerView({
           <PlanTable
             months={planMonths}
             rows={planRows}
+            prev={prev}
+            factText={(g) => {
+              const value = g.month === month && !future ? states.get(g.id)?.value : g.closed_value;
+              return value === null || value === undefined ? null : formatValue(value, g.unit);
+            }}
             marks={planMonths.map((m) => {
               const meta = metaOf(m);
               return !meta ? "не заведён" : meta.preliminary ? "предварительно" : null;
@@ -469,7 +506,14 @@ function ManagerView({
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog?.kind === "fact" && <FactDialog goal={dialog.goal} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "fact" && (
+        <FactDialog
+          goal={dialog.goal}
+          future={future}
+          prevTitle={prevOf.get(dialog.goal.id) ? null : monthTitle(prevMonth)}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog?.kind === "task" && (
         <TaskDialog
           month={month}

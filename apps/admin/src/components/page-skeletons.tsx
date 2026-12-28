@@ -2796,7 +2796,7 @@ export function AnalyticsPartnersPageSkeleton() {
   );
 }
 
-/** «Руководитель клуба» (routes/_authenticated/dashboard/manager.tsx): плитки, цели, задачи. */
+/** «Настя» (routes/_authenticated/dashboard/manager.tsx): плитки, цели, задачи. */
 export function DashboardManagerSkeleton() {
   return (
     <div className="space-y-5" aria-hidden>
