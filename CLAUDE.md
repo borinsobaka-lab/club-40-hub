@@ -1594,6 +1594,13 @@ AUTH_SETUP.md.
   `masseur_app_me`, `masseur_schedule(p_days)` (рабочие дни и записи с
   клиентами), `masseur_payouts(p_shift)` (календарный месяц: сеансы, начислено —
   только за `done`, выплачено, долг за всё время).
+  Платёж из приложения:
+  `db/migrations/2026-12-28_zzzzzzz_masseur_app_payment.sql` —
+  `masseur_session_complete` (свой начавшийся сеанс: сумма и способ или «не
+  пришёл»; до выплаты массажисту), способ оплаты `qr` у сеансов и абонементов
+  массажа; правила отметки — внутренняя `massage_session_save`. Актуальные
+  определения `massage_booking_complete`, `masseur_schedule` (+ `pending` —
+  ждут платежа) — здесь.
   **Аудиоаналитика** (решение владельца 2026-12-28; устройство, что дальше —
   AUDIO_ANALYTICS.md): `db/migrations/2026-12-28_zzzz_audio_analytics.sql` —
   таблицы `audio_*` закрыты всем, кроме роли `audio_worker` (сервис

@@ -9,7 +9,7 @@ import { formatMoney, formatMoneyPrecise } from "@/lib/format";
 /** Текст на языках сайта записи. */
 export type LText = Partial<Record<ContentLang, string>>;
 export type TimeRange = { start: string; end: string };
-export type MassagePayMethod = "cash" | "card" | "transfer";
+export type MassagePayMethod = "cash" | "qr" | "card" | "transfer";
 
 export type MassageService = {
   id: string;
@@ -144,6 +144,7 @@ export const SOURCE_LABEL: Record<MassageBooking["source"], string> = {
 };
 export const PAY_LABEL: Record<MassagePayMethod, string> = {
   cash: "Наличные",
+  qr: "QR",
   card: "Карта",
   transfer: "Перевод",
 };

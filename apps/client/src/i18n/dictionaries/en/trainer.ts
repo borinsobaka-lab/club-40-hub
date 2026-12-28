@@ -126,7 +126,6 @@ const dict: Dictionary = {
   "Часы работы не указаны": "Working hours aren't set",
   "Записей пока нет": "No bookings yet",
   "Клиент не пришёл": "The client didn't come",
-  "Сеанс не отмечен в портале": "The session isn't marked in the portal",
   "По абонементу": "Massage package",
   Подарочный: "Gift massage",
   Пробный: "Trial",
@@ -148,8 +147,27 @@ const dict: Dictionary = {
     "{n} completed session|{n} completed sessions",
   "Впереди в этом месяце {n} запись|Впереди в этом месяце {n} записи|Впереди в этом месяце {n} записей":
     "{n} more booking this month|{n} more bookings this month",
-  "{n} сеанс не отмечен: пока в портале не указано, что он состоялся, начисления за него нет|{n} сеанса не отмечены: пока в портале не указано, что они состоялись, начисления за них нет|{n} сеансов не отмечены: пока в портале не указано, что они состоялись, начисления за них нет":
-    "{n} session isn't marked: you'll be credited once the portal says it took place|{n} sessions aren't marked: you'll be credited once the portal says they took place",
+  QR: "QR",
+  "Наличными администратору": "Cash to the administrator",
+  "Безналично по QR": "Cashless by QR code",
+  Картой: "By card",
+  Переводом: "By bank transfer",
+  "Платёж сохранён": "Payment saved",
+  "Отмечено: клиент не пришёл": "Marked: the client didn't come",
+  "Клиент должен заплатить": "The client has to pay",
+  "Сеанс по абонементу — клиент уже заплатил": "Covered by a package — already paid",
+  "Подарочный массаж — клиент не платит": "Gift massage — nothing to pay",
+  "Пробный сеанс — клиент не платит": "Trial session — nothing to pay",
+  "Сколько заплатил клиент": "How much the client paid",
+  "Впишите сумму": "Enter the amount",
+  "Как заплатил клиент": "How the client paid",
+  "Внести {amount}": "Record {amount}",
+  "Сеанс состоялся, без оплаты": "Session done, no payment",
+  "Внесите платежи за прошедшие сеансы": "Record payments for past sessions",
+  "Внести платёж": "Record payment",
+  "Исправить платёж": "Correct the payment",
+  "{n} сеанс ждёт платежа: внесите, сколько заплатил клиент, — и сеанс попадёт в выплаты|{n} сеанса ждут платежа: внесите, сколько заплатил клиент, — и сеансы попадут в выплаты|{n} сеансов ждут платежа: внесите, сколько заплатил клиент, — и сеансы попадут в выплаты":
+    "{n} session is waiting for payment: record what the client paid and it will count towards your payout|{n} sessions are waiting for payment: record what the client paid and they will count towards your payout",
 };
 
 export default dict;
