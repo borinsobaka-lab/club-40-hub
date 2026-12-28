@@ -65,7 +65,7 @@ export function TaskList({
   const setStatus = async (task: ManagerTask, status: TaskStatus) => {
     setBusy(task.id);
     try {
-      await saveTask(task.id, task.month, { status });
+      await saveTask(task.id, task, { status });
       await invalidateManager(qc);
     } catch (e) {
       toast.error((e as Error).message);

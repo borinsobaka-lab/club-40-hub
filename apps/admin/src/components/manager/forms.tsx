@@ -23,16 +23,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StaffOption } from "@/components/employee-photo";
 import { Textarea } from "@/components/ui/textarea";
 import type { Studio } from "@/hooks/use-studios";
 import {
   createMonth,
   invalidateManager,
-  managerPeopleQuery,
+  payeesQuery,
+  portalPeopleQuery,
+  saveBoardPerson,
   saveGoal,
   saveMonth,
   saveTask,
+  useBoardPeople,
 } from "@/lib/manager/data";
+import { BOARDS } from "@/lib/manager/boards";
 import {
   METRICS,
   METRIC_KEYS,
@@ -42,6 +47,7 @@ import {
   monthTitle,
   sourceText,
   targetText,
+  type BoardKey,
   type GoalDirection,
   type GoalUnit,
   type ManagerGoal,
@@ -50,21 +56,22 @@ import {
   type TaskStatus,
 } from "@/lib/manager/logic";
 
-/** Окна раздела «Настя»: месяц, цель, факт цели, задача. */
+/** Окна разделов «Настя» и «Лиза»: месяц, цель, факт цели, задача. */
 
 const NONE = "none";
 
 /** Число из поля; пусто — null, не число — undefined. */
-const parse = (raw: string): number | null | undefined => {
+export const parse = (raw: string): number | null | undefined => {
   const value = raw.replace(/\s/g, "").replace(",", ".");
   if (!value) return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : undefined;
 };
-const show = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
-const text = (raw: string) => raw.trim() || null;
+export const show = (n: number | null | undefined) =>
+  n === null || n === undefined ? "" : String(n);
+export const text = (raw: string) => raw.trim() || null;
 
-function useSave(onDone: () => void) {
+export function useSave(onDone: () => void) {
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
   const run = async (action: () => Promise<unknown>) => {
@@ -82,7 +89,7 @@ function useSave(onDone: () => void) {
   return { saving, run };
 }
 
-function FormDialog({
+export function FormDialog({
   title,
   description,
   saving,
@@ -122,7 +129,7 @@ function FormDialog({
   );
 }
 
-function Choice<T extends string>({
+export function Choice<T extends string>({
   value,
   onChange,
   options,
@@ -147,52 +154,89 @@ function Choice<T extends string>({
   );
 }
 
-/** Новый месяц или его настройки: оклад, кому премия, пометки. */
+/**
+ * Новый месяц или его настройки: оклад, кому премия, обязательный минимум,
+ * пометки — и чей это раздел (один на все месяцы).
+ */
 export function MonthDialog({
+  board,
   month,
   row,
   onClose,
 }: {
+  board: BoardKey;
   month: string;
   row: ManagerMonth | null;
   onClose: () => void;
 }) {
-  const { data: people = [] } = useQuery(managerPeopleQuery);
+  const { data: payees = [] } = useQuery(payeesQuery);
+  const { data: people = [] } = useQuery(portalPeopleQuery);
+  const current = useBoardPeople()[board]?.userId ?? NONE;
+  // Пока не меняли — тот, кто выбран сейчас (данные могут прийти позже окна).
+  const [picked, setPicked] = useState<string | null>(null);
+  const person = picked ?? current;
   const [salary, setSalary] = useState(show(row?.base_salary || null));
   const [payee, setPayee] = useState(row?.payee_id ?? NONE);
   const [preliminary, setPreliminary] = useState(row?.preliminary ?? true);
   const [trial, setTrial] = useState(row?.trial ?? false);
   const [note, setNote] = useState(row?.note ?? "");
+  const [visits, setVisits] = useState(show(row?.min_visits));
+  const [meetings, setMeetings] = useState(show(row?.min_meetings));
   const { saving, run } = useSave(onClose);
 
   const submit = () => {
     const base = parse(salary);
+    const minVisits = parse(visits);
+    const minMeetings = parse(meetings);
     if (base === undefined || (base ?? 0) < 0) return void toast.error("Оклад — число");
+    if ([minVisits, minMeetings].some((n) => n === undefined || (n !== null && n < 0)))
+      return void toast.error("Минимум — число");
     void run(async () => {
-      if (!row) await createMonth(month);
-      await saveMonth(month, {
+      if (person !== current) await saveBoardPerson(board, person === NONE ? null : person);
+      if (!row) await createMonth(board, month);
+      await saveMonth(board, month, {
         base_salary: base ?? 0,
         payee_id: payee === NONE ? null : payee,
         preliminary,
         trial,
         note: text(note),
+        min_visits: minVisits || null,
+        min_meetings: minMeetings || null,
       });
     });
   };
 
   return (
     <FormDialog title={monthTitle(month)} saving={saving} onSubmit={submit} onClose={onClose}>
+      <FormField
+        label="Чей это раздел"
+        tip="Пользователь портала. Его имя и аватарка стоят в боковом меню и в заголовке — сразу для всех месяцев."
+      >
+        <Select value={person} onValueChange={setPicked}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NONE}>Не выбран — «{BOARDS[board].title}»</SelectItem>
+            {people.map((p) => (
+              <SelectItem key={p.user_id} value={p.user_id} textValue={p.full_name}>
+                <StaffOption name={p.full_name} avatar={p.avatar_url} />
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormField>
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField
-          label="Руководитель"
-          tip="Кому начислить премию: при закрытии месяца она уйдёт надбавкой в «Зарплаты» этого сотрудника."
+          label="Кому начислить премию"
+          tip="Сотрудник справочника: при закрытии месяца премия уйдёт надбавкой в его «Зарплаты»."
         >
           <Choice
             value={payee}
             onChange={setPayee}
             options={[
               { value: NONE, label: "Не выбран" },
-              ...people.map((p) => ({ value: p.id, label: p.full_name })),
+              ...payees.map((p) => ({ value: p.id, label: p.full_name })),
             ]}
           />
         </FormField>
@@ -203,6 +247,23 @@ export function MonthDialog({
           <Input inputMode="decimal" value={salary} onChange={(e) => setSalary(e.target.value)} />
         </FormField>
       </div>
+      {board === "coach" && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            label="Минимум посещений"
+            tip="Обязательный минимум месяца — в оклад. Если он не сделан, премии за месяц нет. Считается по вкладке «Посещения»."
+          >
+            <Input inputMode="numeric" value={visits} onChange={(e) => setVisits(e.target.value)} />
+          </FormField>
+          <FormField label="Минимум встреч" tip="Встречи тренеров за месяц — вкладка «Встречи».">
+            <Input
+              inputMode="numeric"
+              value={meetings}
+              onChange={(e) => setMeetings(e.target.value)}
+            />
+          </FormField>
+        </div>
+      )}
       <SwitchRow
         title="Предварительный расчёт"
         hint="Планы ещё пересчитают: на странице будет пометка."
@@ -234,12 +295,14 @@ const UNITS: { value: GoalUnit; label: string }[] = [
 
 /** Цель: показатель, план, премия, условие. */
 export function GoalDialog({
+  board,
   month,
   goal,
   studios,
   nextOrder,
   onClose,
 }: {
+  board: BoardKey;
   month: string;
   goal: ManagerGoal | null;
   studios: Studio[];
@@ -279,21 +342,25 @@ export function GoalDialog({
     if (plan === null || plan === undefined) return void toast.error("План — число");
     if (sum === undefined || (sum ?? 0) < 0) return void toast.error("Премия — число");
     void run(() =>
-      saveGoal(goal?.id ?? null, month, {
-        title: title.trim(),
-        metric: metric === NONE ? null : metric,
-        studio_id: studio === NONE ? null : studio,
-        direction,
-        unit,
-        target: plan,
-        bonus: sum ?? 0,
-        owners: text(owners),
-        details: text(details),
-        condition: text(condition),
-        instruction: text(instruction),
-        hidden,
-        ...(goal ? {} : { sort_order: nextOrder }),
-      }),
+      saveGoal(
+        goal?.id ?? null,
+        { board, month },
+        {
+          title: title.trim(),
+          metric: metric === NONE ? null : metric,
+          studio_id: studio === NONE ? null : studio,
+          direction,
+          unit,
+          target: plan,
+          bonus: sum ?? 0,
+          owners: text(owners),
+          details: text(details),
+          condition: text(condition),
+          instruction: text(instruction),
+          hidden,
+          ...(goal ? {} : { sort_order: nextOrder }),
+        },
+      ),
     );
   };
 
@@ -314,7 +381,10 @@ export function GoalDialog({
           onChange={pick}
           options={[
             { value: NONE, label: "Вносим вручную" },
-            ...METRIC_KEYS.map((k) => ({ value: k as string, label: METRICS[k].label })),
+            ...(BOARDS[board].metrics ?? METRIC_KEYS).map((k) => ({
+              value: k as string,
+              label: METRICS[k].label,
+            })),
           ]}
         />
       </FormField>
@@ -424,7 +494,7 @@ export function FactDialog({
     if (def && manual != null && !note.trim())
       return void toast.error("Напишите, почему факт отличается от портала");
     void run(() =>
-      saveGoal(goal.id, goal.month, {
+      saveGoal(goal.id, goal, {
         input_value: base,
         manual_value: manual,
         manual_note: text(note),
@@ -496,6 +566,7 @@ export function FactDialog({
 
 /** Задача месяца. */
 export function TaskDialog({
+  board,
   month,
   task,
   goals,
@@ -503,6 +574,7 @@ export function TaskDialog({
   nextOrder,
   onClose,
 }: {
+  board: BoardKey;
   month: string;
   task: ManagerTask | null;
   goals: ManagerGoal[];
@@ -525,17 +597,21 @@ export function TaskDialog({
     if (!title.trim()) return void toast.error("Укажите задачу");
     if (sum === undefined || (sum ?? 0) < 0) return void toast.error("Премия — число");
     void run(() =>
-      saveTask(task?.id ?? null, month, {
-        title: title.trim(),
-        details: text(details),
-        owners: text(owners),
-        due_on: due || null,
-        status,
-        result: text(result),
-        goal_id: goalId === NONE ? null : goalId,
-        bonus: sum ?? 0,
-        ...(task ? {} : { sort_order: nextOrder }),
-      }),
+      saveTask(
+        task?.id ?? null,
+        { board, month },
+        {
+          title: title.trim(),
+          details: text(details),
+          owners: text(owners),
+          due_on: due || null,
+          status,
+          result: text(result),
+          goal_id: goalId === NONE ? null : goalId,
+          bonus: sum ?? 0,
+          ...(task ? {} : { sort_order: nextOrder }),
+        },
+      ),
     );
   };
 

@@ -1,6 +1,7 @@
 /**
  * Тесты раздела «Настя» — цели руководителя (db/migrations/
- * 2026-12-28_zzzzzzz_manager_goals.sql и …_zzzzzzzzz_manager_prev_month.sql):
+ * 2026-12-28_zzzzzzz_manager_goals.sql и …_zzzzzzzzz_manager_prev_month.sql) и
+ * «Лиза» — старшего тренера (2026-12-29_manager_coach_board.sql):
  * кто видит и правит цели, утверждённый месяц, закрытие и надбавка в зарплату,
  * копия месяца, журнал.
  *
@@ -278,6 +279,132 @@ describe.skipIf(!url)("руководитель клуба (база)", () => {
       expect(row.action).toBe("update");
       expect(row.changes.target).toEqual([10, 15]);
       expect(row.by_id).toBe(boss);
+      await asServer(tx);
+    }));
+
+  /** Раздел «Лиза»: прошедший месяц с одной целью и минимумом. */
+  async function coachSetup(tx: Tx) {
+    const boss = await person(tx, ["manager.admin", "coach.admin"]);
+    const coach = await person(tx, ["coach.edit"]);
+    const manager = await person(tx, ["manager.edit"]);
+    const [{ id: payee }] =
+      await tx`insert into trainers (full_name, role) values ('Старший тренер', 'trainer') returning id`;
+    const month = "2026-01-01";
+    await as(tx, boss);
+    await tx`insert into manager_months (board, month, payee_id, status) values ('manager', ${month}, ${payee}, 'draft')`;
+    await tx`insert into manager_months (board, month, payee_id, min_visits, min_meetings)
+             values ('coach', ${month}, ${payee}, 1, 1)`;
+    const [{ id: goal }] = await tx`
+      insert into manager_goals (board, month, title, metric, target, bonus)
+      values ('coach', ${month}, 'Персональные', 'personal', 20, 100) returning id`;
+    await tx`update manager_months set status = 'approved' where board = 'coach'`;
+    await asServer(tx);
+    return { boss, coach, manager, payee, month, goal };
+  }
+
+  test("разделы не пересекаются: каждый видит свой", () =>
+    scenario(async (tx) => {
+      const { coach, manager, month, goal } = await coachSetup(tx);
+      await as(tx, coach);
+      expect(
+        (await tx`select board from manager_months`).map((r: { board: string }) => r.board),
+      ).toEqual(["coach"]);
+      expect((await tx`select board from manager_boards`).length).toBe(1);
+      expect(
+        await failure(
+          tx,
+          () => tx`insert into manager_tasks (month, title) values (${month}, 'чужая')`,
+        ),
+      ).not.toBeNull();
+      expect(
+        await failure(tx, () => tx`update manager_goals set target = 1 where id = ${goal}`),
+      ).toContain("утверждает");
+      expect(await failure(tx, () => tx`select * from manager_people()`)).toContain("доступа");
+      await tx`insert into coach_visits (visited_on, marks) values ('2026-01-10', '{"names":"no"}')`;
+      await asServer(tx);
+      await as(tx, manager);
+      expect((await tx`select 1 from manager_goals where id = ${goal}`).length).toBe(0);
+      expect((await tx`select 1 from coach_visits`).length).toBe(0);
+      expect(
+        await failure(tx, () => tx`insert into coach_visits (visited_on) values ('2026-01-10')`),
+      ).not.toBeNull();
+      await asServer(tx);
+    }));
+
+  test("минимум не сделан — премии нет; сделан — одна надбавка, прошлое не дописать", () =>
+    scenario(async (tx) => {
+      const { boss, coach, payee, month, goal } = await coachSetup(tx);
+      const facts = { [goal]: 25 };
+      await as(tx, boss);
+      const [{ none }] =
+        await tx`select manager_month_close(${month}, ${facts}::jsonb, 'coach') as none`;
+      expect(Number(none)).toBe(0);
+      expect(
+        (await tx`select closed_done from manager_goals where id = ${goal}`)[0].closed_done,
+      ).toBe(true);
+      await asServer(tx);
+      await as(tx, coach);
+      expect(
+        await failure(
+          tx,
+          () =>
+            tx`insert into coach_visits (visited_on, trainer_id) values ('2026-01-31', ${payee})`,
+        ),
+      ).toContain("закрыт");
+      await asServer(tx);
+      await as(tx, boss);
+      await tx`select manager_month_reopen(${month}, 'coach')`;
+      await asServer(tx);
+      await as(tx, coach);
+      await tx`insert into coach_visits (visited_on, trainer_id) values ('2026-01-31', ${payee})`;
+      expect((await tx`select trainer_name, created_by from coach_visits`)[0]).toMatchObject({
+        trainer_name: "Старший тренер",
+        created_by: coach,
+      });
+      await tx`insert into coach_meetings (held_on, topic) values ('2026-01-20', 'Имя')`;
+      expect(
+        await failure(
+          tx,
+          () =>
+            tx`insert into coach_meetings (held_on, topic) values (workday_today() + 1, 'Рано')`,
+        ),
+      ).toContain("не наступила");
+      await asServer(tx);
+      await as(tx, boss);
+      const [{ paid }] =
+        await tx`select manager_month_close(${month}, ${facts}::jsonb, 'coach') as paid`;
+      expect(Number(paid)).toBe(100);
+      expect((await tx`select status from manager_months where board = 'manager'`)[0].status).toBe(
+        "draft",
+      );
+      await asServer(tx);
+      expect((await tx`select 1 from payroll_adjustments where trainer_id = ${payee}`).length).toBe(
+        1,
+      );
+    }));
+
+  test("копия — в своём разделе, вместе с минимумом; сотрудника выбирает утверждающий", () =>
+    scenario(async (tx) => {
+      const { boss, coach, month } = await coachSetup(tx);
+      await as(tx, coach);
+      await tx`select manager_month_copy(${month}, '2026-02-01', 'coach')`;
+      const rows =
+        await tx`select board, min_visits from manager_months where month = '2026-02-01'`;
+      expect(rows).toEqual([expect.objectContaining({ board: "coach", min_visits: 1 })]);
+      expect((await tx`select board from manager_goals where month = '2026-02-01'`)[0].board).toBe(
+        "coach",
+      );
+      await tx`update manager_boards set user_id = ${coach} where board = 'coach'`;
+      await asServer(tx);
+      expect(
+        (await tx`select user_id from manager_boards where board = 'coach'`)[0].user_id,
+      ).toBeNull();
+      await as(tx, boss);
+      await tx`update manager_boards set user_id = ${coach} where board = 'coach'`;
+      expect((await tx`select user_id from manager_boards where board = 'coach'`)[0].user_id).toBe(
+        coach,
+      );
+      expect((await tx`select user_id from manager_people()`).length).toBeGreaterThan(0);
       await asServer(tx);
     }));
 });

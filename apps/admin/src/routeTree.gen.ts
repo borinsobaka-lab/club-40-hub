@@ -76,6 +76,7 @@ import { Route as AuthenticatedDashboardSalesRouteImport } from './routes/_authe
 import { Route as AuthenticatedDashboardMarketingRouteImport } from './routes/_authenticated/dashboard/marketing'
 import { Route as AuthenticatedDashboardManagerRouteImport } from './routes/_authenticated/dashboard/manager'
 import { Route as AuthenticatedDashboardControlRouteImport } from './routes/_authenticated/dashboard/control'
+import { Route as AuthenticatedDashboardCoachRouteImport } from './routes/_authenticated/dashboard/coach'
 import { Route as AuthenticatedDashboardClientsRouteImport } from './routes/_authenticated/dashboard/clients'
 import { Route as AuthenticatedDashboardClassesRouteImport } from './routes/_authenticated/dashboard/classes'
 import { Route as AuthenticatedCrmTasksRouteImport } from './routes/_authenticated/crm/tasks'
@@ -485,6 +486,12 @@ const AuthenticatedDashboardControlRoute =
     path: '/dashboard/control',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDashboardCoachRoute =
+  AuthenticatedDashboardCoachRouteImport.update({
+    id: '/dashboard/coach',
+    path: '/dashboard/coach',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDashboardClientsRoute =
   AuthenticatedDashboardClientsRouteImport.update({
     id: '/dashboard/clients',
@@ -820,6 +827,7 @@ export interface FileRoutesByFullPath {
   '/crm/tasks': typeof AuthenticatedCrmTasksRoute
   '/dashboard/classes': typeof AuthenticatedDashboardClassesRoute
   '/dashboard/clients': typeof AuthenticatedDashboardClientsRoute
+  '/dashboard/coach': typeof AuthenticatedDashboardCoachRoute
   '/dashboard/control': typeof AuthenticatedDashboardControlRoute
   '/dashboard/manager': typeof AuthenticatedDashboardManagerRoute
   '/dashboard/marketing': typeof AuthenticatedDashboardMarketingRoute
@@ -934,6 +942,7 @@ export interface FileRoutesByTo {
   '/crm/tasks': typeof AuthenticatedCrmTasksRoute
   '/dashboard/classes': typeof AuthenticatedDashboardClassesRoute
   '/dashboard/clients': typeof AuthenticatedDashboardClientsRoute
+  '/dashboard/coach': typeof AuthenticatedDashboardCoachRoute
   '/dashboard/control': typeof AuthenticatedDashboardControlRoute
   '/dashboard/manager': typeof AuthenticatedDashboardManagerRoute
   '/dashboard/marketing': typeof AuthenticatedDashboardMarketingRoute
@@ -1050,6 +1059,7 @@ export interface FileRoutesById {
   '/_authenticated/crm/tasks': typeof AuthenticatedCrmTasksRoute
   '/_authenticated/dashboard/classes': typeof AuthenticatedDashboardClassesRoute
   '/_authenticated/dashboard/clients': typeof AuthenticatedDashboardClientsRoute
+  '/_authenticated/dashboard/coach': typeof AuthenticatedDashboardCoachRoute
   '/_authenticated/dashboard/control': typeof AuthenticatedDashboardControlRoute
   '/_authenticated/dashboard/manager': typeof AuthenticatedDashboardManagerRoute
   '/_authenticated/dashboard/marketing': typeof AuthenticatedDashboardMarketingRoute
@@ -1166,6 +1176,7 @@ export interface FileRouteTypes {
     | '/crm/tasks'
     | '/dashboard/classes'
     | '/dashboard/clients'
+    | '/dashboard/coach'
     | '/dashboard/control'
     | '/dashboard/manager'
     | '/dashboard/marketing'
@@ -1280,6 +1291,7 @@ export interface FileRouteTypes {
     | '/crm/tasks'
     | '/dashboard/classes'
     | '/dashboard/clients'
+    | '/dashboard/coach'
     | '/dashboard/control'
     | '/dashboard/manager'
     | '/dashboard/marketing'
@@ -1395,6 +1407,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm/tasks'
     | '/_authenticated/dashboard/classes'
     | '/_authenticated/dashboard/clients'
+    | '/_authenticated/dashboard/coach'
     | '/_authenticated/dashboard/control'
     | '/_authenticated/dashboard/manager'
     | '/_authenticated/dashboard/marketing'
@@ -1933,6 +1946,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardControlRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard/coach': {
+      id: '/_authenticated/dashboard/coach'
+      path: '/dashboard/coach'
+      fullPath: '/dashboard/coach'
+      preLoaderRoute: typeof AuthenticatedDashboardCoachRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/dashboard/clients': {
       id: '/_authenticated/dashboard/clients'
       path: '/dashboard/clients'
@@ -2317,6 +2337,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCrmTasksRoute: typeof AuthenticatedCrmTasksRoute
   AuthenticatedDashboardClassesRoute: typeof AuthenticatedDashboardClassesRoute
   AuthenticatedDashboardClientsRoute: typeof AuthenticatedDashboardClientsRoute
+  AuthenticatedDashboardCoachRoute: typeof AuthenticatedDashboardCoachRoute
   AuthenticatedDashboardControlRoute: typeof AuthenticatedDashboardControlRoute
   AuthenticatedDashboardManagerRoute: typeof AuthenticatedDashboardManagerRoute
   AuthenticatedDashboardMarketingRoute: typeof AuthenticatedDashboardMarketingRoute
@@ -2420,6 +2441,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCrmTasksRoute: AuthenticatedCrmTasksRoute,
   AuthenticatedDashboardClassesRoute: AuthenticatedDashboardClassesRoute,
   AuthenticatedDashboardClientsRoute: AuthenticatedDashboardClientsRoute,
+  AuthenticatedDashboardCoachRoute: AuthenticatedDashboardCoachRoute,
   AuthenticatedDashboardControlRoute: AuthenticatedDashboardControlRoute,
   AuthenticatedDashboardManagerRoute: AuthenticatedDashboardManagerRoute,
   AuthenticatedDashboardMarketingRoute: AuthenticatedDashboardMarketingRoute,

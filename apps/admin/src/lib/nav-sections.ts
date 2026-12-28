@@ -67,6 +67,7 @@ import {
 import type { AccessRight } from "@/lib/access/logic";
 import { anVisible } from "@/lib/analytics/types";
 import { DASHBOARD_TITLES } from "@/lib/dashboard-stats";
+import { BOARDS, BOARD_KEYS, boardOfUrl, canOpenBoard } from "@/lib/manager/boards";
 
 export type RailSectionKey =
   | "dashboard"
@@ -109,6 +110,8 @@ export type NavItem = {
   exact?: boolean;
   /** Другие страницы пункта: на них он тоже подсвечен («Сотрудники» → вкладки). */
   paths?: string[];
+  /** Сотрудник раздела («Настя», «Лиза»): его аватарка вместо иконки. */
+  person?: { name: string; avatar: string | null };
   /** Счётчик справа (новые предложения в «Скриптах LS», не отработанная обратная связь). */
   badge?: number;
 };
@@ -193,8 +196,6 @@ export const DASHBOARD_ITEM: ClubNavItem = {
 
 /** «Руководителю» — первая страница дашборда: на неё ведёт «Дашборд» в рейке. */
 export const DASHBOARD_CONTROL_URL = "/dashboard/control";
-/** «Настя»: цели и премия руководителя (lib/manager/logic.ts). */
-export const DASHBOARD_MANAGER_URL = "/dashboard/manager";
 
 /**
  * Меню раздела «Дашборд»: подразделы показателей. Как и сам дашборд, они
@@ -204,8 +205,11 @@ export const DASHBOARD_ITEMS: NavItem[] = [
   // Сводка руководителя (2026-11-10, lib/dashboard-control.ts) — первой:
   // с неё начинается дашборд (решение владельца 2026-12-16).
   { title: DASHBOARD_TITLES.control, url: DASHBOARD_CONTROL_URL, icon: Crown },
-  // Цели, премия и задачи руководителя (2026-12-28) — по праву manager.*.
-  { title: DASHBOARD_TITLES.manager, url: DASHBOARD_MANAGER_URL, icon: Flag },
+  // Цели, премия и задачи руководителя (2026-12-28) и старшего тренера
+  // (2026-12-29) — по правам manager.* и coach.*. В меню вместо иконки —
+  // аватарка сотрудника (AppSidebar), иконка — пока он не выбран.
+  { title: BOARDS.manager.title, url: BOARDS.manager.url, icon: Flag },
+  { title: BOARDS.coach.title, url: BOARDS.coach.url, icon: SquareAcademicCap },
   { title: DASHBOARD_TITLES.overview, url: DASHBOARD_ITEM.url, icon: PieChart2, exact: true },
   { title: DASHBOARD_TITLES.sales, url: "/dashboard/sales", icon: GraphUp },
   { title: DASHBOARD_TITLES.clients, url: "/dashboard/clients", icon: UsersGroupRounded },
@@ -609,14 +613,12 @@ export function canOpenPath(
     return access.kbAdmin || !!access.kb?.[baseId];
   }
   if (section === "academy") return hasAcademyRight(access, academyNeed(pathname));
-  // Дашборд над студиями: открыт, если открыт хоть в одной студии.
-  if (section === "dashboard")
-    return (
-      dashboardStudioIds(access).length > 0 &&
-      (!matches(pathname, DASHBOARD_MANAGER_URL) ||
-        access.rights.includes("manager.edit") ||
-        access.rights.includes("manager.admin"))
-    );
+  // Дашборд над студиями: открыт, если открыт хоть в одной студии. «Настя»
+  // и «Лиза» — по своим правам; «Лизе» остальной дашборд не нужен.
+  if (section === "dashboard") {
+    const board = boardOfUrl(pathname);
+    return board ? canOpenBoard(access, board) : dashboardStudioIds(access).length > 0;
+  }
   if (section === "analytics")
     return ANALYTICS_DATA_ITEMS.some((i) => matches(pathname, i.url))
       ? !!access.analytics?.manage
@@ -686,6 +688,7 @@ export function firstAllowedUrl(access: AdminAccess, studioId: string | null): s
     ...CLUB_GROUPS.flatMap((g) => g.items.map((i) => i.url)),
     STAFF_NAV_ITEM.url,
     ...SECTIONS.flatMap((s) => (s.url && s.key !== "club" ? [s.url] : [])),
+    ...BOARD_KEYS.map((k) => BOARDS[k].url),
     SCRIPTS_URL,
     ...MANAGE_URLS,
   ];

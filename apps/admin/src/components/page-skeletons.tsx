@@ -2780,7 +2780,7 @@ export function AnalyticsPartnersPageSkeleton() {
   );
 }
 
-/** «Настя» (routes/_authenticated/dashboard/manager.tsx): плитки, цели, задачи. */
+/** «Настя» и «Лиза» (components/manager/board.tsx): плитки, цели, задачи. */
 export function DashboardManagerSkeleton() {
   return (
     <div className="space-y-5" aria-hidden>
@@ -2805,6 +2805,14 @@ export function DashboardManagerSkeleton() {
 export function DashboardManagerPageSkeleton() {
   return (
     <ShellSkeleton title={DASHBOARD_TITLES.manager}>
+      <DashboardManagerSkeleton />
+    </ShellSkeleton>
+  );
+}
+
+export function DashboardCoachPageSkeleton() {
+  return (
+    <ShellSkeleton title={DASHBOARD_TITLES.coach}>
       <DashboardManagerSkeleton />
     </ShellSkeleton>
   );
