@@ -99,7 +99,10 @@ export function CoachAway({ clubs, today }: BoardExtraProps) {
         {rows.slice(0, limit).map((r) => {
           const name = controlClientName(r.sale);
           return (
-            <li key={r.clientId} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
+            <li
+              key={r.clientId}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 lg:grid lg:grid-cols-[minmax(0,1fr)_12rem_11rem_13rem]"
+            >
               <div className="min-w-0 flex-1 basis-64">
                 <ClientNameLink clientId={r.clientId} className="text-sm">
                   {name}
@@ -114,13 +117,15 @@ export function CoachAway({ clubs, today }: BoardExtraProps) {
                 Осталось {formatNumber(r.sale.balance_left ?? 0)}
                 {r.sale.ends_at ? `, до ${formatDate(r.sale.ends_at)}` : ""}
               </p>
-              <CommentsButton
-                compact
-                clientId={r.clientId}
-                clientName={name}
-                saleId={r.sale.id}
-                stats={comments.byClient.get(r.clientId)}
-              />
+              <div className="lg:justify-self-end">
+                <CommentsButton
+                  compact
+                  clientId={r.clientId}
+                  clientName={name}
+                  saleId={r.sale.id}
+                  stats={comments.byClient.get(r.clientId)}
+                />
+              </div>
             </li>
           );
         })}
