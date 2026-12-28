@@ -1,4 +1,4 @@
-import { NEWS, NPS_COMMENTS, FEEDBACK, COMMENTS, SERVICES, WORKDAY, PUSHES, TRAINER_REVIEWS, KATE } from "./content";
+import { NEWS, NPS_COMMENTS, FEEDBACK, COMMENTS, SERVICES, WORKDAY, WORKDAY_RESULTS, WORKDAY_TAGS, PUSHES, TRAINER_REVIEWS, KATE } from "./content";
 import { STUDIOS, WORKOUTS, type Client, type Put, type World } from "./clubs";
 import { at, chance, day, dayMs, fixedId, int, month, NOW, past, pick, rnd, shuffle, uuid, weekday, weighted } from "./util";
 
@@ -107,18 +107,28 @@ export function extras(put: Put, w: World) {
     return { id: uuid(), client_id: c.id, sale_id: c.live!.saleId, studio_id: STUDIOS[c.studio].id, kind: "note", body: pick(COMMENTS), author_id: a.userId, author_name: a.full, created_at: past(Math.max(d, c.reg), int(560, 1280)) };
   }));
 
-  // Рабочий день
+  // Рабочий день: сегодня и 60 дней истории. Кто сколько пропускает — по
+  // администратору; счёт свой, не rnd(), чтобы не сдвинуть остальные данные.
   const sections: Record<string, unknown>[] = [], tasks: Record<string, unknown>[] = [], checks: Record<string, unknown>[] = [];
+  let seed = 7;
+  const roll = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const DAYS = 60;
   STUDIOS.forEach((s, si) => { let n = 0; WORKDAY.forEach(([title, list], i) => {
     const section = uuid();
     sections.push({ id: section, studio_id: s.id, title, sort_order: i });
-    list.forEach(([text, start, due, details], j) => {
-      const id = uuid(), a = adminOf(si, 0);
-      tasks.push({ id, studio_id: s.id, section_id: section, title: text, start_time: start, due_time: due, details: details ?? null, details_expanded: false, sort_order: j, updated_by: w.owner.userId });
-      const [h, m] = (due ?? "23:59").split(":").map(Number);
-      if (dayMs(0, h * 60 + m) < NOW || (n++ < 1 && NOW > dayMs(0, 600))) checks.push({ item_id: id, day: day(0), studio_id: s.id, checked_by: a.userId, checked_by_name: a.full, checked_at: past(0, h * 60 + m - 8) });
+    list.forEach(([text, start, due, tag, details, hint], j) => {
+      const id = uuid(), [h, m] = due.split(":").map(Number), end = h * 60 + m;
+      tasks.push({ id, studio_id: s.id, section_id: section, title: text, start_time: start, due_time: due, details: details ?? null, details_expanded: false, tag_ids: [fixedId(`workday-tag-${tag}`)], requires_result: !!hint, result_hint: hint ?? null, sort_order: j, updated_by: w.owner.userId });
+      for (let d = -DAYS; d <= 0; d++) {
+        const a = adminOf(si, d), weak = 0.03 + (w.admins.indexOf(a) % 4) * 0.035, r = roll(), at0 = roll();
+        const late = r > 1 - weak * 1.5, minute = late ? end + 5 + Math.round(at0 * 50) : end - 3 - Math.round(at0 * 40);
+        if (r < weak || (d === 0 && dayMs(0, minute) > NOW && !(n++ < 1 && NOW > dayMs(0, 600)))) continue;
+        checks.push({ item_id: id, day: day(d), studio_id: s.id, checked_by: a.userId, checked_by_name: a.full, checked_at: d ? at(d, minute) : past(d, minute), result: hint ? WORKDAY_RESULTS[text][Math.floor(at0 * 3)] : null });
+      }
     });
   }); });
+  put("workday_tags", WORKDAY_TAGS.map(([name, color]) => ({ id: fixedId(`workday-tag-${name}`), name, color })));
+  put("workday_settings", STUDIOS.map((s) => ({ studio_id: s.id, staff_visible: true, opened_on: day(-DAYS), tracked_from: day(-DAYS), frozen_through: day(-DAYS - 1) })));
   put("workday_sections", sections); put("workday_items", tasks); put("workday_checks", checks);
 
   // Пуши: рассылки и лента клиентки
