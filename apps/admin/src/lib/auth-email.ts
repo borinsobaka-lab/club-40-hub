@@ -224,80 +224,105 @@ const TEXTS: Record<EmailLocale, EmailTexts> = {
 // ---------------------------------------------------------------------------
 // Письма. Инлайновые стили и литеральные цвета здесь уместны: это HTML почты,
 // токены дизайн-системы приложения на неё не распространяются.
+//
+// Вид — как экран входа портала (решение владельца 2026-12-28): мягкий
+// градиент сверху, знак, белая карточка, код ячейками. Вёрстка таблицами с
+// bgcolor: Outlook не рисует градиент и скругления — останется ровный фон.
+// Lady Stretch — светлое письмо (решение 2026-10-15) с логотипом на тёмной
+// плашке и розовым #f763fc.
 // ---------------------------------------------------------------------------
 
-const wrapBase40 = (inner: string, tx: EmailTexts) => `
-<div style="margin:0;padding:32px 16px;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif">
-  <div style="max-width:440px;margin:0 auto;background:#ffffff;border-radius:16px;padding:32px;border:1px solid #e4e4e7">
-    <div style="font-size:20px;font-weight:900;font-style:italic;letter-spacing:0.04em">
-      Base<span style="color:#d4be00">40</span>
-    </div>
-    <div style="margin-top:24px">${inner}</div>
-    <p style="margin-top:28px;color:#a1a1aa;font-size:12px;line-height:1.5">
-      ${tx.ignore}
-    </p>
-  </div>
-</div>`;
-
-const codeBase40 = (title: string, lead: string, token: string, tx: EmailTexts) =>
-  wrapBase40(
-    `
-    <h2 style="margin:0;font-size:18px;color:#18181b">${title}</h2>
-    <p style="color:#52525b;font-size:14px;line-height:1.5">${lead}</p>
-    <div style="margin:20px 0;padding:16px;background:#fafafa;border:1px solid #e4e4e7;border-radius:12px;text-align:center">
-      <span style="font-size:34px;font-weight:700;letter-spacing:10px;color:#18181b">${token}</span>
-    </div>
-    <p style="color:#52525b;font-size:13px">${tx.validFor}</p>`,
-    tx,
-  );
-
-// Lady Stretch: светлое письмо (решение владельца 2026-10-15: тёмное —
-// «мрачно»). Подложка — светло-серая, карточка белая, шапка карточки —
-// тёмно-серая, как боковое меню админки #1a2027, с белым логотипом; текст и
-// цифры кода — тот же серый, код — на бледно-розовой плашке с розовой
-// рамкой бренда #f763fc. Вёрстка таблицами с bgcolor: почтовик, срезавший
-// фон у div (Outlook), иначе потерял бы тёмную шапку. Логотип — картинка с
-// админки (public/email/, белый на тёмном), без неё — подпись alt белым.
+const INK = "#1a2027";
+const PAGE = "#f5f6f8";
+const MUTED = "#5f6873";
+const FAINT = "#767e89";
 const LS_PINK = "#f763fc";
-const LS_PINK_SOFT = "#fef0fe";
-const LS_INK = "#1a2027";
-const LS_PAGE = "#f4f4f6";
-const LS_MUTED = "#5f6873";
-const LS_FAINT = "#8a929c";
-const LS_LOGO_URL = `${process.env.ADMIN_APP_URL ?? "https://admin.base40.fit"}/email/lady-stretch-logo-dark.png`;
+const FONT = "Roboto,-apple-system,'Segoe UI',Arial,Helvetica,sans-serif";
+// Цвета soft-backdrop портала, уже смешанные с фоном: полупрозрачные цвета
+// понимают не все почтовики.
+const BACKDROP = `linear-gradient(180deg,rgba(245,246,248,0) 0%,rgba(245,246,248,0.6) 55%,${PAGE} 100%),linear-gradient(90deg,#f8c3d4 0%,#e2cbf8 45%,#cbcdf7 72%,#c4d8f8 100%)`;
 
-const codeLadyStretch = (title: string, lead: string, token: string, tx: EmailTexts) => `
-<div style="margin:0;padding:0;background:${LS_PAGE}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${LS_PAGE}" style="background:${LS_PAGE};font-family:Roboto,Arial,Helvetica,sans-serif">
-  <tr><td align="center" style="padding:32px 16px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:440px">
-      <tr><td align="center" bgcolor="${LS_INK}" style="background:${LS_INK};border-radius:20px 20px 0 0;padding:22px 16px">
-        <img src="${LS_LOGO_URL}" width="140" height="40" alt="Lady Stretch" style="display:block;width:140px;height:40px;border:0;color:#ffffff;font-size:22px;font-weight:600">
+const ASSETS_URL = process.env.ADMIN_APP_URL ?? "https://admin.base40.fit";
+
+type Look = {
+  /** Знак над карточкой. */
+  mark: string;
+  cellBg: string;
+  cellBorder: string;
+  footer: string;
+  validFor: (tx: EmailTexts) => string;
+};
+
+const LOOK: Record<EmailBrand, Look> = {
+  base40: {
+    mark: `<img src="${ASSETS_URL}/icon-192.png" width="60" height="60" alt="Base40" style="display:block;width:60px;height:60px;border:0;color:${INK};font-size:18px;font-weight:700">`,
+    cellBg: "#ffffff",
+    cellBorder: "#d5d9df",
+    footer: "Base40",
+    validFor: (tx) => tx.validFor,
+  },
+  ladyStretch: {
+    mark: `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${INK}" style="background:${INK};border-radius:18px;padding:14px 26px"><img src="${ASSETS_URL}/email/lady-stretch-logo-dark.png" width="140" height="40" alt="Lady Stretch" style="display:block;width:140px;height:40px;border:0;color:#ffffff;font-size:20px;font-weight:600"></td></tr></table>`,
+    cellBg: "#fef0fe",
+    cellBorder: LS_PINK,
+    footer: `<span style="color:${LS_PINK}">&#9679;</span>&nbsp; Lady Stretch Tbilisi`,
+    validFor: (tx) => tx.validForPrivate,
+  },
+};
+
+/**
+ * Код ячейками, как на экране входа. Ячейки — строчные span без пробелов
+ * между ними: код остаётся одним словом, поэтому двойное нажатие выделяет и
+ * копирует его целиком (таблица или inline-block разбили бы его на цифры).
+ */
+const codeCells = (token: string, look: Look) =>
+  Array.from(token)
+    .map(
+      (digit) =>
+        `<span style="margin:0 3px;padding:10px 9px;background:${look.cellBg};border:1px solid ${look.cellBorder};border-radius:10px">${digit}</span>`,
+    )
+    .join("");
+
+const codeEmail = (
+  brand: EmailBrand,
+  locale: EmailLocale,
+  title: string,
+  lead: string,
+  token: string,
+): string => {
+  const look = LOOK[brand];
+  const tx = TEXTS[locale];
+  return `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<meta name="format-detection" content="telephone=no">
+<title>${title}</title>
+</head>
+<body style="margin:0;padding:0;background:${PAGE}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${PAGE};font-size:1px;line-height:1px">${token} — ${look.validFor(tx)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${PAGE}" style="background-color:${PAGE};background-image:${BACKDROP};background-repeat:no-repeat;background-size:100% 340px;font-family:${FONT}">
+  <tr><td align="center" style="padding:36px 16px 40px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:448px">
+      <tr><td align="center" style="padding:0 0 24px">${look.mark}</td></tr>
+      <tr><td align="center" bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e8ec;border-radius:20px;padding:32px 10px 28px;box-shadow:0 8px 24px rgba(26,32,39,0.06)">
+        <h1 style="margin:0;font-size:22px;font-weight:600;line-height:1.3;color:${INK}">${title}</h1>
+        <p style="margin:10px 0 0;padding:0 16px;color:${MUTED};font-size:15px;line-height:1.5">${lead}</p>
+        <p style="margin:20px 0;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:60px;white-space:nowrap;color:${INK}">${codeCells(token, look)}</p>
+        <p style="margin:0;padding:0 16px;color:${MUTED};font-size:14px;line-height:1.5">${look.validFor(tx)}</p>
       </td></tr>
-      <tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 20px 20px;padding:32px 28px">
-        <h2 style="margin:0;font-size:20px;font-weight:600;line-height:1.3;color:${LS_INK}">${title}</h2>
-        <p style="margin:12px 0 0;color:${LS_MUTED};font-size:15px;line-height:1.5">${lead}</p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0">
-          <tr><td align="center" bgcolor="${LS_PINK_SOFT}" style="background:${LS_PINK_SOFT};border:1px solid ${LS_PINK};border-radius:16px;padding:18px 8px">
-            <span style="font-size:36px;font-weight:700;letter-spacing:10px;padding-left:10px;color:${LS_INK}">${token}</span>
-          </td></tr>
-        </table>
-        <p style="margin:0;color:${LS_MUTED};font-size:13px;line-height:1.5">${tx.validForPrivate}</p>
-      </td></tr>
-      <tr><td align="center" style="padding:24px 8px 0;color:${LS_FAINT};font-size:12px;line-height:1.5">
+      <tr><td align="center" style="padding:24px 12px 0;color:${FAINT};font-size:12px;line-height:1.6">
         ${tx.ignore}<br>
-        <span style="color:${LS_PINK}">&#9679;</span>&nbsp; Lady Stretch Tbilisi
+        ${look.footer}
       </td></tr>
     </table>
   </td></tr>
 </table>
-</div>`;
-
-type CodeEmail = (title: string, lead: string, token: string, tx: EmailTexts) => string;
-
-const CODE_EMAIL: Record<EmailBrand, CodeEmail> = {
-  base40: codeBase40,
-  ladyStretch: codeLadyStretch,
+</body>
+</html>`;
 };
 
 export type OutgoingEmail = { to: string; subject: string; html: string };
@@ -319,8 +344,8 @@ export function buildEmails(
 ): OutgoingEmail[] {
   const { user, email_data } = payload;
   const b: EmailBrand = fromAdminApp ? "base40" : brand;
-  const tx = TEXTS[emailLocale(payload, fromAdminApp)];
-  const codeEmail = CODE_EMAIL[b];
+  const locale = emailLocale(payload, fromAdminApp);
+  const tx = TEXTS[locale];
   if (email_data.email_action_type === "email_change") {
     const newEmail = user.new_email || null;
     if (email_data.token_new && newEmail) {
@@ -329,12 +354,18 @@ export function buildEmails(
         {
           to: user.email,
           subject,
-          html: codeEmail(tx.emailChangeTitle, tx.emailChangeOldLead, email_data.token, tx),
+          html: codeEmail(b, locale, tx.emailChangeTitle, tx.emailChangeOldLead, email_data.token),
         },
         {
           to: newEmail,
           subject,
-          html: codeEmail(tx.emailChangeTitle, tx.emailChangeNewLead, email_data.token_new, tx),
+          html: codeEmail(
+            b,
+            locale,
+            tx.emailChangeTitle,
+            tx.emailChangeNewLead,
+            email_data.token_new,
+          ),
         },
       ];
     }
@@ -352,8 +383,9 @@ export function buildEmail(
   // Админка — всегда Base40, какой бы бренд ни передали.
   const b: EmailBrand = fromAdminApp ? "base40" : brand;
   const name = BRAND_NAME[b];
-  const tx = TEXTS[emailLocale(payload, fromAdminApp)];
-  const code = (title: string, lead: string) => CODE_EMAIL[b](title, lead, token, tx);
+  const locale = emailLocale(payload, fromAdminApp);
+  const tx = TEXTS[locale];
+  const code = (title: string, lead: string) => codeEmail(b, locale, title, lead, token);
 
   switch (email_action_type) {
     case "signup":

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { SoundToggle } from "@/components/sound-toggle";
 import { RailVersion } from "@/components/rail-version";
 import { useStaffProfile } from "@/hooks/use-staff-profile";
 import { avatarStyle } from "@/lib/avatar-color";
@@ -49,8 +48,7 @@ export function AccountAvatar({
 /**
  * Последний пункт рейки, под «Клубами»: аватарка вошедшего. По нажатию — окно
  * «Мой аккаунт» (сведения, замена фото, выход; раньше — «Выход» под
- * аватаркой). Ниже — выключатель звуков (SoundToggle) и версия админки
- * (RailVersion).
+ * аватаркой). Ниже — версия админки (RailVersion).
  */
 export function RailAccount() {
   const { name, src, open, dialog } = useAccountDialog();
@@ -71,7 +69,6 @@ export function RailAccount() {
           className="size-9 ring-2 ring-white/20 transition group-hover/rail:ring-white/50"
         />
       </button>
-      <SoundToggle className="size-7" />
       <RailVersion />
       {dialog}
     </>
