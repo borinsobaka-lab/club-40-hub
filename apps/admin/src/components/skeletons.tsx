@@ -206,7 +206,7 @@ export function ShellSkeleton({
       <main
         className={cn(
           "admin-main admin-main-sheet flex-1 overflow-auto p-3 sm:p-4 lg:p-6",
-          kb ? "bg-background" : WORKSPACE_BACKDROP,
+          WORKSPACE_BACKDROP,
         )}
         aria-busy="true"
       >
@@ -241,9 +241,7 @@ export function ShellSkeleton({
           className={cn(
             "admin-sheet md:contents",
             fill && "admin-sheet-fill",
-            kb
-              ? "max-md:bg-background"
-              : "max-md:soft-backdrop max-md:[--backdrop-base:var(--background)]",
+            "max-md:soft-backdrop max-md:[--backdrop-base:var(--background)]",
           )}
         >
           {children}

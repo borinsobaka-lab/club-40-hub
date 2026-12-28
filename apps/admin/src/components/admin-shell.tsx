@@ -116,7 +116,7 @@ export function AdminShell({
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // База знаний — своя шапка (решение владельца 2026-10-25): вкладки баз и
   // поиск по базе вместо заголовка и поиска клиента, без выбора
-  // клуба (базы общие для сети); весь раздел — на белом.
+  // клуба (базы общие для сети); содержимое — на белых плашках (KB_PLAQUE).
   const kb = railSectionKey(pathname) === "kb";
   // «Академия» общая для сети, «Аналитика» — над клубами (клубы выбираются
   // фильтрами отчёта): только заголовок, без поиска клиента и выбора
@@ -321,8 +321,9 @@ export function AdminShell({
       <main
         className={cn(
           "admin-main admin-main-sheet flex-1 overflow-auto p-3 sm:p-4 lg:p-6",
-          // База знаний — на белом, прочие разделы — канва с градиентом.
-          kb ? "bg-background text-foreground" : WORKSPACE_BACKDROP,
+          // Канва с градиентом; база знаний — ещё и цвет текста (тёмная тема).
+          WORKSPACE_BACKDROP,
+          kb && "text-foreground",
         )}
       >
         {mobileHeader}
@@ -331,9 +332,7 @@ export function AdminShell({
             // С md обёртки как бы нет (contents) — раскладка страниц прежняя.
             "admin-sheet md:contents",
             fill && "admin-sheet-fill",
-            kb
-              ? "max-md:bg-background"
-              : "max-md:soft-backdrop max-md:[--backdrop-base:var(--background)]",
+            "max-md:soft-backdrop max-md:[--backdrop-base:var(--background)]",
           )}
         >
           <FabSlotContext.Provider value={fabSlot}>{children}</FabSlotContext.Provider>

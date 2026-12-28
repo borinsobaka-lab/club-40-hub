@@ -1,9 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { requestStaffLoginCode } from "@/lib/auth.functions";
 import { Button } from "@/components/ui/button";
+import { CodeInput } from "@/components/ui/code-input";
+import { InstallBanner } from "@/components/install/install-banner";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +45,7 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<Step>("email");
+  const codeForm = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(false);
   // Ошибка шага — под полем (FormField error), а не тостом: тост исчезает
   // и не связан с полем для скринридера. Сбрасывается при правке поля.
@@ -129,88 +132,92 @@ function AuthPage() {
     }
   };
 
-  // Белая карточка лежит на канве, как и всё в админке.
+  // Белая карточка на мягком градиенте (soft-backdrop в styles.css).
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="text-2xl">
-            <h1>Base40</h1>
-          </CardTitle>
-          <CardDescription>
-            {step === "email"
-              ? "Вход для сотрудников клуба — по коду из письма на рабочую почту"
-              : "Введите код из письма"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {step === "email" ? (
-            <form noValidate onSubmit={submitEmail} className="space-y-4">
-              <FormField label="Электронная почта" required error={error}>
-                <Input
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setError(null);
-                  }}
-                />
-              </FormField>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading && <Loader2 className="animate-spin" />}
-                Получить код для входа
-              </Button>
-              <p className="text-xs text-muted-foreground text-center">
-                Доступ — только для сотрудников, добавленных владельцем клуба в «Доступах».
-              </p>
-            </form>
-          ) : (
-            <form noValidate onSubmit={submitCode} className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Если <span className="font-medium text-foreground">{email}</span> — почта
-                сотрудника, мы отправили на неё {CODE_LENGTH}-значный код. Код действует 1 час и
-                работает один раз.
-              </p>
-              <FormField label="Код из письма" required error={error}>
-                <Input
-                  // type="text", а не number: у number браузер теряет ведущие нули.
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  autoFocus
-                  maxLength={CODE_LENGTH}
-                  className="text-center text-lg tracking-[0.5em] tabular-nums"
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH));
-                    setError(null);
-                  }}
-                />
-              </FormField>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading && <Loader2 className="animate-spin" />}
-                Войти
-              </Button>
-              <div className="flex items-center justify-between">
-                <Button
-                  variant="link"
-                  size="inline"
-                  onClick={() => {
-                    setCode("");
-                    setError(null);
-                    setStep("email");
-                  }}
-                >
-                  Другая почта
+    <>
+      {/* Установить лучше до входа: на iPhone в установленном портале вход свой. */}
+      <InstallBanner />
+      <div className="flex min-h-[calc(100dvh-var(--install-banner-h,0px))] items-center justify-center soft-backdrop px-4 py-6">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <CardTitle className="text-2xl">
+              <h1>Base40</h1>
+            </CardTitle>
+            <CardDescription>
+              {step === "email"
+                ? "Вход для сотрудников клуба — по коду из письма на рабочую почту"
+                : "Введите код из письма"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {step === "email" ? (
+              <form noValidate onSubmit={submitEmail} className="space-y-4">
+                <FormField label="Электронная почта" required error={error}>
+                  <Input
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setError(null);
+                    }}
+                  />
+                </FormField>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading && <Loader2 className="animate-spin" />}
+                  Получить код для входа
                 </Button>
-                <Button variant="link" size="inline" onClick={resend} disabled={loading}>
-                  Отправить код ещё раз
+                <p className="text-xs text-muted-foreground text-center">
+                  Доступ — только для сотрудников, добавленных владельцем клуба в «Доступах».
+                </p>
+              </form>
+            ) : (
+              <form ref={codeForm} noValidate onSubmit={submitCode} className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Если <span className="font-medium text-foreground">{email}</span> — почта
+                  сотрудника, мы отправили на неё {CODE_LENGTH}-значный код. Код действует 1 час и
+                  работает один раз.
+                </p>
+                <FormField label="Код из письма" required error={error}>
+                  <CodeInput
+                    length={CODE_LENGTH}
+                    autoFocus
+                    disabled={loading}
+                    invalid={!!error}
+                    value={code}
+                    onChange={(v) => {
+                      setCode(v);
+                      setError(null);
+                    }}
+                    // Набрали или вставили код — входим сразу, без «Войти».
+                    onComplete={() => setTimeout(() => codeForm.current?.requestSubmit(), 0)}
+                  />
+                </FormField>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading && <Loader2 className="animate-spin" />}
+                  Войти
                 </Button>
-              </div>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                <div className="flex items-center justify-between">
+                  <Button
+                    variant="link"
+                    size="inline"
+                    onClick={() => {
+                      setCode("");
+                      setError(null);
+                      setStep("email");
+                    }}
+                  >
+                    Другая почта
+                  </Button>
+                  <Button variant="link" size="inline" onClick={resend} disabled={loading}>
+                    Отправить код ещё раз
+                  </Button>
+                </div>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </>
   );
 }

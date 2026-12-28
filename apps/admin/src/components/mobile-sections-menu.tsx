@@ -1,6 +1,6 @@
 /**
  * Меню админки на телефоне (решение владельца 2026-12-28, перенос из портала
- * LadyFitPro): сверху — кто вошёл и «Выйти», ниже — все открытые разделы
+ * LadyFitPro): сверху — кто вошёл (окно «Мой аккаунт»), ниже — все открытые разделы
  * строками (иконка на плашке, название, счётчик, шеврон). Нажатие на раздел
  * раскрывает его подразделы прямо в списке — то же меню второго уровня, что
  * на компьютере справа от рейки (`renderMenu` из `AppSidebar`). Раздел, где
@@ -11,8 +11,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { CountBadge } from "@/components/ui/status-chip";
-import { AccountAvatar } from "@/components/rail-account";
-import { useAccountSignOut } from "@/hooks/use-account-sign-out";
+import { AccountAvatar, useAccountDialog } from "@/components/rail-account";
 import { railBadgeLabel, useRailEntries } from "@/hooks/use-rail-entries";
 import type { RailSectionKey } from "@/lib/nav-sections";
 import { SoundToggle } from "@/components/sound-toggle";
@@ -28,7 +27,7 @@ export function MobileSectionsMenu({
   renderMenu: (key: RailSectionKey) => ReactNode;
 }) {
   const { main, admin, hiddenCurrent } = useRailEntries();
-  const { name, src, signOut, confirmDialog } = useAccountSignOut();
+  const { name, src, open: openAccount, dialog } = useAccountDialog();
   const [expanded, setExpanded] = useState<Set<RailSectionKey>>(() => new Set([currentKey]));
   // Перешли в другой раздел — раскрыт он, остальные свёрнуты.
   useEffect(() => setExpanded(new Set([currentKey])), [currentKey]);
@@ -48,23 +47,24 @@ export function MobileSectionsMenu({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Кто вошёл и выход; справа место под крестик шторки. */}
+      {/* Кто вошёл (окно «Мой аккаунт», там и выход); справа место под крестик шторки. */}
       <div className="flex shrink-0 items-center gap-3 border-b border-white/10 pt-1 pr-13 pb-3 pl-4">
-        <AccountAvatar name={name} src={src} className="size-11" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold text-white">{name || "Сотрудник"}</span>
-          <span className="block text-xs text-white/55">Версия {runningVersion()}</span>
-        </span>
-        <SoundToggle className="size-10 bg-white/[0.08]" />
         <button
           type="button"
-          onClick={signOut}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white/[0.08] px-3 text-sm font-medium text-white/85 outline-none select-none focus-visible:ring-2 focus-visible:ring-white/40 active:bg-white/15 [-webkit-tap-highlight-color:transparent]"
+          onClick={openAccount}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-white/40 active:bg-white/10 [-webkit-tap-highlight-color:transparent]"
         >
-          Выйти
+          <AccountAvatar name={name} src={src} className="size-11 ring-2 ring-white/20" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold text-white">{name || "Сотрудник"}</span>
+            <span className="block text-xs text-white/55">
+              Мой аккаунт · версия {runningVersion()}
+            </span>
+          </span>
         </button>
+        <SoundToggle className="size-10 bg-white/[0.08]" />
       </div>
-      {confirmDialog}
+      {dialog}
 
       <nav aria-label="Разделы" className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {!entries && <MenuSkeleton />}

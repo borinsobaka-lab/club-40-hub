@@ -340,6 +340,29 @@ export const updatePortalUserAccount = createServerFn({ method: "POST" })
   });
 
 /**
+ * Своя аватарка — окно «Мой аккаунт»: только себе и только сотруднику или
+ * человеку портала (клиент приложения сюда не попадает). Почту и ФИО меняет
+ * администратор в «Пользователях и ролях».
+ */
+export const updateMyAvatar = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => parseOrThrow(z.object({ avatar_url: avatarSchema }).strict(), data))
+  .handler(async ({ context, data }) => {
+    const allowed = await Promise.all(
+      ["is_staff", "is_portal_user"].map((fn) =>
+        rpcAs<boolean>(context.supabase, fn, { _user_id: context.userId }),
+      ),
+    );
+    if (!allowed.some(Boolean)) throw new Error("Нет доступа к порталу");
+    const { error } = await getSupabaseAdmin()
+      .from("profiles")
+      .update({ avatar_url: data.avatar_url })
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/**
  * Убрать из портала (RPC access_user_remove — роли и доступ снимаются) и,
  * если учётная запись больше ни к чему не привязана, удалить её. Клиент
  * приложения или сотрудник клуба вне модели остаётся со своим входом.

@@ -1,3 +1,4 @@
+import { KB_PLAQUE } from "@/lib/backdrop";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Info, Wallet } from "lucide-react";
@@ -226,10 +227,10 @@ function TablePage({
 
 export function AuthPageSkeleton() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
+    <div className="flex min-h-screen items-center justify-center soft-backdrop px-4">
       <div className="w-full max-w-md space-y-4 rounded-xl border bg-background p-6">
-        <Skeleton className="h-7 w-28" />
-        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="mx-auto h-7 w-28" />
+        <Skeleton className="mx-auto h-4 w-3/4" />
         <FieldSkeleton />
         <Skeleton className="h-10 w-full" />
       </div>
@@ -617,8 +618,8 @@ export function DashboardMarketingPageSkeleton() {
 // Расписание
 
 const HOURS = Array.from({ length: 14 }, (_, i) => i + 9); // 9..22, как в schedule.tsx
-const SLOT_FULL = 72;
-const SLOT_EMPTY = 28;
+const SLOT_FULL = "4.5rem";
+const SLOT_EMPTY = "1.75rem";
 const DAY_NAMES = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
 /** Болванка карточки занятия в слоте сетки. */
@@ -2114,7 +2115,7 @@ export function KbBasesPageSkeleton() {
 /** Шапка папки или статьи: крошки-надзаголовок, заголовок, строка «Обновлено». */
 function KbHeadSkeleton({ meta = true }: { meta?: boolean }) {
   return (
-    <div className="pt-2 pb-5 sm:pb-6">
+    <div className={cn("mb-3 p-4 md:p-5", KB_PLAQUE)}>
       <Skeleton className="mb-2 h-4 w-56 max-w-[70%]" />
       <Skeleton className="h-8 w-80 max-w-[85%]" />
       {meta && <Skeleton className="mt-3 h-4 w-60 max-w-[70%]" />}
@@ -2145,7 +2146,7 @@ export function KbArticleBodySkeleton() {
   return (
     <div className="mx-auto flex max-w-6xl gap-8">
       <div className="min-w-0 max-w-3xl flex-1">
-        <div className="px-5 py-5 sm:px-10 sm:py-8">
+        <div className={cn("px-5 py-5 sm:px-10 sm:py-8", KB_PLAQUE)}>
           <Skeleton className="mb-2 h-4 w-56 max-w-[70%]" />
           <Skeleton className="h-8 w-96 max-w-[85%]" />
           <Skeleton className="mt-3 h-4 w-64 max-w-[70%]" />
@@ -2156,7 +2157,7 @@ export function KbArticleBodySkeleton() {
           </div>
         </div>
       </div>
-      <div className="hidden w-56 shrink-0 space-y-2 pt-9 xl:block">
+      <div className="hidden w-56 shrink-0 space-y-2 self-start rounded-lg border bg-background p-4 xl:block">
         <Skeleton className="h-4 w-24" />
         {Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} className="h-3.5 w-full" />
@@ -2180,7 +2181,7 @@ export function KbAnalyticsPageSkeleton() {
   return (
     <ShellSkeleton title="Аналитика" kb>
       <div className="mx-auto max-w-6xl space-y-4">
-        <div className="px-1 pb-1">
+        <div className={cn("px-4 py-3 md:px-5 md:py-4", KB_PLAQUE)}>
           <Skeleton className="h-4 w-40" />
           <Skeleton className="mt-1.5 h-7 w-44" />
         </div>

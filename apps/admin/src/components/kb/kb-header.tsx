@@ -1,3 +1,4 @@
+import { KB_PLAQUE } from "@/lib/backdrop";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Hash } from "lucide-react";
@@ -382,7 +383,8 @@ export function KbPageHeading({ baseId, title }: { baseId: string; title: string
   const { data: bases } = useQuery(kbBasesQuery);
   const base = bases?.find((b) => b.id === baseId);
   return (
-    <div className="px-1 pb-1">
+    // Белой плашкой на градиенте, как шапка раздела базы.
+    <div className={cn("px-4 py-3 md:px-5 md:py-4", KB_PLAQUE)}>
       <Link
         to="/kb/$baseId"
         params={{ baseId }}

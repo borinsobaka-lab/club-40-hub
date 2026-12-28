@@ -11,7 +11,7 @@ import { StaffAvatar } from "@/components/employee-photo";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { StatusChip } from "@/components/ui/status-chip";
 import { MEMBER_ROLE_LABEL, USER_TYPE_LABEL } from "@/lib/access/logic";
-import { CLUB_ROLE_LABEL, usePersonCard, usePersonShort } from "@/lib/people";
+import { CLUB_ROLE_LABEL, usePersonCard, usePersonShort, type PersonCard } from "@/lib/people";
 import { cn } from "@/lib/utils";
 
 /** Нажимаемая обёртка: по нажатию — карточка сотрудника. */
@@ -142,46 +142,53 @@ function PersonCardBody({ userId }: { userId: string }) {
           </StatusChip>
         )}
       </div>
-      <div className="space-y-4 px-6 py-5 text-sm">
-        {(card.email || card.phone) && (
-          <Section title="Контакты">
-            {card.email && <Contact icon={Mail} value={card.email} href={`mailto:${card.email}`} />}
-            {card.phone && (
-              <Contact
-                icon={Phone}
-                value={card.phone}
-                href={`tel:${card.phone.replace(/[^\d+]/g, "")}`}
-              />
-            )}
-          </Section>
-        )}
-        {card.units.length > 0 && (
-          <Section title="Подразделения" icon={Users}>
-            {card.units.map((u) => (
-              <Line key={u.name} label={u.name} value={MEMBER_ROLE_LABEL[u.role]} />
-            ))}
-          </Section>
-        )}
-        {(card.clubs.length > 0 || card.owned_clubs.length > 0) && (
-          <Section title="Клубы" icon={Building2}>
-            {card.owned_clubs.map((c) => (
-              <Line key={`own-${c}`} label={c} value="Собственник" />
-            ))}
-            {card.clubs
-              .filter((c) => !card.owned_clubs.includes(c.name))
-              .map((c) => (
-                <Line key={c.name} label={c.name} value={CLUB_ROLE_LABEL[c.role]} />
-              ))}
-          </Section>
-        )}
-        {!card.email &&
-          !card.phone &&
-          card.units.length === 0 &&
-          card.clubs.length === 0 &&
-          card.owned_clubs.length === 0 && (
-            <p className="text-muted-foreground">Других сведений о сотруднике пока нет.</p>
+      <PersonDetails card={card} />
+    </div>
+  );
+}
+
+/** Контакты, подразделения и клубы — в карточке и в окне «Мой аккаунт». */
+export function PersonDetails({ card }: { card: PersonCard }) {
+  return (
+    <div className="space-y-4 px-6 py-5 text-sm">
+      {(card.email || card.phone) && (
+        <Section title="Контакты">
+          {card.email && <Contact icon={Mail} value={card.email} href={`mailto:${card.email}`} />}
+          {card.phone && (
+            <Contact
+              icon={Phone}
+              value={card.phone}
+              href={`tel:${card.phone.replace(/[^\d+]/g, "")}`}
+            />
           )}
-      </div>
+        </Section>
+      )}
+      {card.units.length > 0 && (
+        <Section title="Подразделения" icon={Users}>
+          {card.units.map((u) => (
+            <Line key={u.name} label={u.name} value={MEMBER_ROLE_LABEL[u.role]} />
+          ))}
+        </Section>
+      )}
+      {(card.clubs.length > 0 || card.owned_clubs.length > 0) && (
+        <Section title="Клубы" icon={Building2}>
+          {card.owned_clubs.map((c) => (
+            <Line key={`own-${c}`} label={c} value="Собственник" />
+          ))}
+          {card.clubs
+            .filter((c) => !card.owned_clubs.includes(c.name))
+            .map((c) => (
+              <Line key={c.name} label={c.name} value={CLUB_ROLE_LABEL[c.role]} />
+            ))}
+        </Section>
+      )}
+      {!card.email &&
+        !card.phone &&
+        card.units.length === 0 &&
+        card.clubs.length === 0 &&
+        card.owned_clubs.length === 0 && (
+          <p className="text-muted-foreground">Других сведений о сотруднике пока нет.</p>
+        )}
     </div>
   );
 }
