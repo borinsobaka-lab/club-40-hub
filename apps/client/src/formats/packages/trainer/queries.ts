@@ -274,6 +274,11 @@ export type TrainerPayouts = {
   period_from: string;
   period_to: string;
   pay_on: string;
+  /**
+   * День выплаты по графику; отличается от pay_on — выплату перенесли (нет —
+   * база ещё без миграции 2026-12-28).
+   */
+  planned_on?: string;
   today: string;
   lessons: PayoutLesson[];
   lessons_count: number;

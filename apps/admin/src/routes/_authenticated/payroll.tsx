@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, Info, Loader2 } from "lucide-react";
+import { CalendarIcon, Check, ChevronDown, Copy, Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminShell } from "@/components/admin-shell";
@@ -50,23 +50,28 @@ import {
   formatPay,
   percentLabel,
   EMPTY_SUMMARY,
+  NO_MOVES,
   PAY_FORMATS,
   addMonths,
   defaultPeriod,
   monthLabel,
+  movedPayDates,
   payDate,
   payoutPeriods,
   payrollBounds,
   periodLabel,
   periodRange,
   periodTitle,
+  plannedPayDate,
   plural,
   rangeLabel,
   studioAbbrs,
   summarize,
   workSummary,
-  type MonthKey,
+  type PayDateMove,
   type PayFormat,
+  type MonthKey,
+  type PayoutKey,
   type PayrollAdjustment,
   type PayrollLine,
   type PayrollPayout,
@@ -94,6 +99,7 @@ import { PeriodStepper } from "@/components/period-stepper";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PayrollPageSkeleton } from "@/components/page-skeletons";
+import { PayDateDialog } from "@/components/pay-date-dialog";
 import { PayrollLessons } from "@/components/payroll-lessons";
 import {
   Dialog,
@@ -125,6 +131,10 @@ export const Route = createFileRoute("/_authenticated/payroll")({
  * оплатой групповых по числу пришедших: 26–10 (выплата 11-го) и 11–25
  * (выплата 26-го) — и администраторы со своим процентом с продаж (2026-11-26).
  * На вкладке — только сотрудники этого формата.
+ *
+ * «Перенести выплату» (решение владельца 2026-12-28) — другой день одной
+ * выплаты формата: вместе с ним меняются конец её периода и начало
+ * следующего (components/pay-date-dialog.tsx, payroll_pay_dates).
  */
 
 const TIPS = {
@@ -170,9 +180,23 @@ function PayrollPage() {
   const { confirm, confirmDialog } = useConfirm();
   const today = todayISO();
   const [format, setFormat] = useState<PayFormat>("classic");
-  const initial = defaultPeriod(today, format);
-  const [month, setMonth] = useState<MonthKey>(initial.month);
-  const [period, setPeriod] = useState<PeriodKey>(initial.period);
+  // Перенесённые выплаты: от них зависят границы периодов, поэтому без них
+  // ничего не считаем (loading ниже).
+  const { data: payDateMoves } = useQuery({
+    queryKey: ["payroll_pay_dates"],
+    queryFn: () =>
+      unwrap<PayDateMove[]>(
+        supabase.from("payroll_pay_dates").select("format, planned_on, pay_on, changed_by_name"),
+      ),
+    meta: { errorMessage: "Не удалось загрузить дни выплат" },
+  });
+  const moves = payDateMoves ? movedPayDates(payDateMoves, format) : NO_MOVES;
+  const initial = defaultPeriod(today, format, moves);
+  // null — ближайшая выплата; иначе — выбранные месяц и период.
+  const [picked, setPicked] = useState<{ month: MonthKey; period: PeriodKey } | null>(null);
+  const { month, period } = picked ?? initial;
+  const setMonth = (next: MonthKey) => setPicked({ month: next, period });
+  const [movingPayout, setMovingPayout] = useState<PayoutKey | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<typeof ALL | TrainerRole>(ALL);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(ALL);
@@ -185,14 +209,12 @@ function PayrollPage() {
   // На вкладке — только сотрудники этого формата оплаты.
   const employees = scopeEmployees.filter((e) => formatOf(e) === format);
   const countOf = (f: PayFormat) => scopeEmployees.filter((e) => formatOf(e) === f).length;
-  const { from, to } = payrollBounds(month, format);
+  const { from, to } = payrollBounds(month, format, moves);
 
   /** Другая вкладка — свои периоды: открываем её ближайшую выплату. */
   const switchFormat = (next: PayFormat) => {
-    const d = defaultPeriod(today, next);
     setFormat(next);
-    setMonth(d.month);
-    setPeriod(d.period);
+    setPicked(null);
     setSelectedId(null);
     setStatusFilter(ALL);
   };
@@ -203,7 +225,7 @@ function PayrollPage() {
       (await unwrap<PayrollLine[]>(supabase.rpc("payroll_lines", { _from: from, _to: to }))).map(
         (l) => ({ ...l, amount: Number(l.amount) || 0 }),
       ),
-    enabled: studios.length > 0,
+    enabled: studios.length > 0 && !!payDateMoves,
     meta: { errorMessage: "Не удалось посчитать зарплаты" },
   });
   const { data: adjustments = [], isLoading: adjustmentsLoading } = usePayrollAdjustments(month, {
@@ -220,13 +242,14 @@ function PayrollPage() {
           .gte("period_start", from)
           .lte("period_end", to),
       ),
+    enabled: !!payDateMoves,
     meta: { errorMessage: "Не удалось загрузить выплаты" },
   });
 
-  const range = periodRange(month, period, format);
+  const range = periodRange(month, period, format, moves);
   const rateOf = (id: string) => salesRateOf(ratesById.get(id));
   const summaries = summarize(lines, adjustments, range, rateOf);
-  const halves = payoutPeriods(month, period, format);
+  const halves = payoutPeriods(month, period, format, moves);
   const halfSummaries = halves.map((h) => summarize(lines, adjustments, h, rateOf));
   const summaryOf = (id: string) =>
     summaries.get(id) ?? { ...EMPTY_SUMMARY, bonusRate: rateOf(id) };
@@ -289,6 +312,8 @@ function PayrollPage() {
     });
     if (error) {
       toast.error("Выплата не отмечена: " + error.message);
+      // День выплаты перенесли, пока страница была открыта, — показать новый период.
+      void queryClient.invalidateQueries({ queryKey: ["payroll_pay_dates"] });
       return;
     }
     toast.success(`${e.full_name}: выплачено ${formatPay(amount)}`);
@@ -318,10 +343,29 @@ function PayrollPage() {
   };
 
   const selected = employees.find((e) => e.id === selectedId) ?? null;
-  const payOn = payDate(month, period, format);
+  const payOn = payDate(month, period, format, moves);
+  const title = periodTitle(month, period, format, moves);
+  const payout: PayoutKey | null = period === "month" ? null : { month, period };
+  // Перенесённые выплаты на экране: «перенесена с 26.12.2026».
+  const shownPayouts: PayoutKey[] = payout
+    ? [payout]
+    : [
+        { month, period: "advance" },
+        { month, period: "main" },
+      ];
+  const moved = shownPayouts.flatMap((p) => {
+    const planned = plannedPayDate(p, format);
+    const move = payDateMoves?.find((m) => m.format === format && m.planned_on === planned);
+    return move ? [move] : [];
+  });
   // Статусы и итоги без выплат и корректировок были бы неправдой — ждём всё.
   const loading =
-    scopeLoading || ratesLoading || linesLoading || adjustmentsLoading || payoutsLoading;
+    !payDateMoves ||
+    scopeLoading ||
+    ratesLoading ||
+    linesLoading ||
+    adjustmentsLoading ||
+    payoutsLoading;
   const columns = 8;
 
   return (
@@ -346,19 +390,16 @@ function PayrollPage() {
             label={monthLabel(month)}
             onPrev={() => setMonth(addMonths(month, -1))}
             onNext={() => setMonth(addMonths(month, 1))}
-            onCurrent={() => {
-              setMonth(initial.month);
-              setPeriod(initial.period);
-            }}
+            onCurrent={() => setPicked(null)}
             isCurrent={month === initial.month}
           />
           <SegmentedControl
             aria-label="Период выплаты"
             value={period}
-            onChange={setPeriod}
+            onChange={(p) => setPicked({ month, period: p })}
             options={(["advance", "main", "month"] as PeriodKey[]).map((p) => ({
               value: p,
-              label: periodLabel(month, p, format),
+              label: periodLabel(month, p, format, moves),
             }))}
             className="toolbar-full max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col"
           />
@@ -386,16 +427,38 @@ function PayrollPage() {
           </div>
         </TableToolbar>
 
-        <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-          <Info className="size-3.5 shrink-0" />
-          {format === "progressive"
-            ? payOn
-              ? `Прогрессивная ставка: выплата ${formatDate(payOn)} — за ${periodTitle(month, period, format)}.`
-              : "Прогрессивная ставка: с 26-го по 10-е выплачивается 11-го, с 11-го по 25-е — 26-го."
-            : payOn
-              ? `${period === "advance" ? "Аванс" : "Основная часть"} выплачивается ${formatDate(payOn)} — за ${periodTitle(month, period)}.`
-              : "Аванс за 1–19 выплачивается 20-го, основная часть за 20–конец месяца — 1-го числа следующего месяца."}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-xs text-muted-foreground">
+          <p className="flex items-center gap-1.5">
+            <Info className="size-3.5 shrink-0" />
+            {!payDateMoves ? (
+              <Skeleton className="h-3.5 w-64" />
+            ) : payOn ? (
+              `${format === "progressive" ? "Прогрессивная ставка: выплата" : period === "advance" ? "Аванс выплачивается" : "Основная часть выплачивается"} ${formatDate(payOn)} — за ${title}.`
+            ) : format === "progressive" ? (
+              "Прогрессивная ставка: с 26-го по 10-е выплачивается 11-го, с 11-го по 25-е — 26-го."
+            ) : (
+              "Аванс за 1–19 выплачивается 20-го, основная часть за 20–конец месяца — 1-го числа следующего месяца."
+            )}
+          </p>
+          {moved.map((m) => (
+            <StatusChip
+              key={m.planned_on}
+              tone="info"
+              size="sm"
+              title={m.changed_by_name ? `Кто перенёс: ${m.changed_by_name}` : undefined}
+            >
+              {payout
+                ? `Перенесена с ${formatDate(m.planned_on)}`
+                : `Выплата ${formatDate(m.planned_on)} перенесена на ${formatDate(m.pay_on)}`}
+            </StatusChip>
+          ))}
+          {payout && payDateMoves && studios.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => setMovingPayout(payout)}>
+              <CalendarIcon />
+              Перенести выплату
+            </Button>
+          )}
+        </div>
 
         {!scopeLoading && studios.length === 0 ? (
           <InfoNote variant="empty">
@@ -583,8 +646,8 @@ function PayrollPage() {
           <EmployeePayroll
             key={selected.id}
             employee={selected}
-            month={month}
-            period={period}
+            range={range}
+            title={title}
             format={format}
             summary={summaryOf(selected.id)}
             lines={lines.filter(
@@ -609,6 +672,15 @@ function PayrollPage() {
           />
         )}
       </SelectedShell>
+      {movingPayout && (
+        <PayDateDialog
+          open
+          onOpenChange={(o) => !o && setMovingPayout(null)}
+          payout={movingPayout}
+          format={format}
+          moves={moves}
+        />
+      )}
       {confirmDialog}
     </AdminShell>
   );
@@ -769,8 +841,8 @@ type Half = {
 
 function EmployeePayroll({
   employee,
-  month,
-  period,
+  range,
+  title,
   format,
   summary,
   lines,
@@ -780,8 +852,9 @@ function EmployeePayroll({
   onUnmark,
 }: {
   employee: Employee;
-  month: MonthKey;
-  period: PeriodKey;
+  range: { from: string; to: string };
+  /** Период словами — в шапке карточки. */
+  title: string;
   format: PayFormat;
   summary: PayrollSummary;
   lines: PayrollLine[];
@@ -886,11 +959,7 @@ function EmployeePayroll({
   );
   const summaryBlock = (
     <section className="space-y-2 rounded-lg border px-3 py-2.5">
-      <SalePayments
-        employeeId={employee.id}
-        range={periodRange(month, period, format)}
-        summary={summary}
-      />
+      <SalePayments employeeId={employee.id} range={range} summary={summary} />
       <div className="flex justify-between text-sm">
         <span className="text-muted-foreground">Бонус {percentLabel(summary.bonusRate)}</span>
         <span className="tabular-nums">{formatPay(summary.bonus - summary.trialBonus)}</span>
@@ -951,13 +1020,13 @@ function EmployeePayroll({
         halves.length > 1 ? "grid grid-cols-2" : "flex flex-col",
       )}
     >
-      {halves.map((h) => {
+      {halves.map((h, i) => {
         const key = `${h.from}|${h.to}`;
         const label =
           halves.length > 1
             ? format === "progressive"
               ? rangeLabel(h)
-              : `${h.from.endsWith("-01") ? "Аванс" : "Основная"} ${Number(h.from.slice(8))}–${Number(h.to.slice(8))}`
+              : `${i === 0 ? "Аванс" : "Основная"} ${rangeLabel(h)}`
             : null;
         return (
           <div key={key} className="space-y-1.5">
@@ -1032,15 +1101,13 @@ function EmployeePayroll({
             />
             <div className="min-w-0">
               <DialogTitle className="truncate">{employee.full_name}</DialogTitle>
-              <DialogDescription>
-                Прогрессивная ставка · {periodTitle(month, period, format)}
-              </DialogDescription>
+              <DialogDescription>Прогрессивная ставка · {title}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
         <DialogBody>
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
-            <PayrollLessons trainerId={employee.id} range={periodRange(month, period, format)} />
+            <PayrollLessons trainerId={employee.id} range={range} />
             <div className="space-y-4 lg:sticky lg:top-0 lg:self-start">
               {shiftsBlock}
               {summaryBlock}
@@ -1062,9 +1129,7 @@ function EmployeePayroll({
             <SheetTitle className="truncate text-base leading-tight">
               {employee.full_name}
             </SheetTitle>
-            <SheetDescription className="text-xs">
-              {periodTitle(month, period, format)}
-            </SheetDescription>
+            <SheetDescription className="text-xs">{title}</SheetDescription>
           </div>
         </div>
       </SheetHeader>
