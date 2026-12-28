@@ -1,11 +1,9 @@
-import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { railBadgeLabel, useRailEntries, type RailEntry } from "@/hooks/use-rail-entries";
 import { ADMIN_SECTIONS, SECTIONS, type RailSection } from "@/lib/nav-sections";
 import { cn } from "@/lib/utils";
 import { RailSkeleton } from "@/components/skeletons";
 import { RailAccount } from "@/components/rail-account";
-import { RailStrip } from "@/components/rail-strip";
 import { CountBadge } from "@/components/ui/status-chip";
 
 function RailItem({
@@ -84,60 +82,17 @@ function RailItem({
 }
 
 /**
- * Свёрнутая рейка: полоска и выезжающая из-за края рейка. Наведение и фокус с
- * клавиатуры обслуживает CSS. Здесь — только планшет, где наведения нет:
- * касание полоски открывает рейку (`data-open`), выбор раздела или касание
- * мимо — закрывает. Атрибут ставим прямо в DOM: перерисовывать рейку незачем.
- */
-function RailDock({ attention, children }: { attention: boolean; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const close = (event: PointerEvent) => {
-      const dock = ref.current;
-      if (dock && !dock.contains(event.target as Node)) delete dock.dataset.open;
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, []);
-  return (
-    <div
-      ref={ref}
-      className="rail-dock relative shrink-0"
-      onClick={(event) => {
-        if ((event.target as Element).closest(".rail-panel a, .rail-panel button"))
-          delete event.currentTarget.dataset.open;
-      }}
-    >
-      <RailStrip
-        attention={attention}
-        onPointerUp={(event) => {
-          // Мышь там, где есть наведение, рейку уже открыла.
-          if (event.pointerType === "mouse" && window.matchMedia("(hover: hover)").matches) return;
-          if (ref.current) ref.current.dataset.open = "";
-        }}
-      />
-      {children}
-    </div>
-  );
-}
-
-/**
  * Рейка разделов — узкая колонка слева от бокового меню: иконка и подпись
  * под ней. Меню справа — пункты клуба («Клуб» — всё, что относится к
  * студии, и общие для студий «Сотрудники») или своё меню раздела
  * («Мобильное приложение», «База знаний», «Управление») — общее для всех
  * студий.
  *
- * На телефоне рейки нет — разделы в нижней панели (mobile-nav.tsx). На
- * широком экране она свёрнута (решение владельца 2026-12-23): видна полоска
- * RailStrip, а сама рейка выезжает поверх меню при наведении или когда в неё
- * пришёл фокус с клавиатуры. Всё — в CSS (`.rail-dock` / `.rail-panel` в
- * styles.css): рейка смонтирована всегда, открытие — сдвиг готового слоя, без
- * состояния React и без пересчёта раскладки страницы.
+ * На широком экране закреплена — видна всегда (решение владельца 2026-12-28).
+ * На телефоне рейки нет — разделы в нижней панели (mobile-nav.tsx).
  */
 export function AppRail() {
   const { activeKey, main, admin } = useRailEntries();
-  const attention = !!main?.some((e) => e.badge > 0);
 
   // Пока права грузятся — скелетоны на месте разделов: иначе рейка сначала
   // пустая, а потом разделы «выпрыгивают».
@@ -156,25 +111,23 @@ export function AppRail() {
     );
 
   return (
-    <RailDock attention={attention}>
-      <nav
-        aria-label="Разделы"
-        className="rail-panel sidebar-scroll flex w-(--rail-width) shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-rail px-1 py-4"
-      >
-        {/*
+    <nav
+      aria-label="Разделы"
+      className="sidebar-scroll flex w-(--rail-width) shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-rail px-1 py-4"
+    >
+      {/*
           Рабочие разделы стоят по центру высоты. my-auto, а не
           justify-center: когда разделов станет больше высоты экрана,
           justify-center обрезал бы верхние без возможности прокрутить к ним.
         */}
-        <div className="my-auto flex w-full flex-col items-center gap-1">
-          {renderGroup(SECTIONS, main)}
-        </div>
-        {/* Внизу: «Управление» и в самом низу — кто вошёл (аватарка, по нажатию — выход). */}
-        <div className="flex w-full flex-col items-center gap-1 border-t border-white/10 pt-2">
-          {renderGroup(ADMIN_SECTIONS, admin)}
-          <RailAccount />
-        </div>
-      </nav>
-    </RailDock>
+      <div className="my-auto flex w-full flex-col items-center gap-1">
+        {renderGroup(SECTIONS, main)}
+      </div>
+      {/* Внизу: «Управление» и в самом низу — кто вошёл (аватарка, по нажатию — выход). */}
+      <div className="flex w-full flex-col items-center gap-1 border-t border-white/10 pt-2">
+        {renderGroup(ADMIN_SECTIONS, admin)}
+        <RailAccount />
+      </div>
+    </nav>
   );
 }
