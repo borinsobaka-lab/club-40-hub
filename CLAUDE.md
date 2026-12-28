@@ -88,7 +88,8 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
   результатов диагностики тела `db/body-diagnostics.test.ts`, схемы
   MCP-сервера `db/mcp.test.ts`, переноса дня выплаты зарплаты
   `db/payroll-pay-dates.test.ts`, массажа и подарочных массажей
-  `db/massage.test.ts`, «Аудиоаналитики» `db/audio.test.ts`
+  `db/massage.test.ts`, «Аудиоаналитики» `db/audio.test.ts`,
+  списков клуба `db/portal-speed-lists.test.ts`
   (`TEST_SCHEMA_DATABASE_URL` — база с полной схемой; собирает её
   `bash db/test/build-schema.sh <url>`: заглушки Supabase, старые db/\*.sql,
   все миграции). Без переменных пропускаются; сценарии откатываются.
@@ -1674,6 +1675,21 @@ AUTH_SETUP.md.
   внесённое руками за прошлый месяц, когда у него нет такой же цели;
   актуальные `manager_guard_item`, `manager_month_copy` — здесь. Оклад, премии и планы — только
   в базе: репозиторий публичный. Тест — `db/manager-goals.test.ts`.
+  **Скорость списков клуба** (решение владельца 2026-12-28):
+  `db/migrations/2026-12-29_zzz_portal_speed_lists.sql` — JIT Postgres выключен
+  для базы и ролей API; `client_packages_list` (актуальное определение — здесь)
+  — платежи и абонемент скалярными подзапросами (новую колонку — тоже
+  подзапросом, не `lateral`); политики `admin_shifts`, `cash_operations`,
+  `client_requests`, `client_trainer_comments`, `client_weights`, `feedback`,
+  `membership_freezes`, `nps_responses`, `other_sales`, `profiles`,
+  `promo_codes`, `refunds`, `sale_items`, `trainer_reviews`, `user_roles` — в виде
+  initplan, права прежние (актуальные определения — здесь). Списки постранично
+  — вью `client_requests_list`, `feedback_list`, `nps_responses_list`
+  (security_invoker), сводка NPS — `nps_response_stats(клубы)` (месяцы по
+  Тбилиси), показы — `nps_prompt_stats_for(клубы)`, очередь продлений одним
+  вызовом — `packages_settle_studios(клубы)` (true — статусы поменялись).
+  Прежние `packages_settle_studio`, `nps_prompt_stats` — для открытых старых
+  вкладок. Тесты — `db/portal-speed-lists.test.ts`.
   **«Лиза»** — раздел старшего тренера (решение владельца 2026-12-29;
   /dashboard/coach): `db/migrations/2026-12-29_manager_coach_board.sql` — те же
   таблицы, у строк раздел `board` (`manager` — «Настя», `coach` — «Лиза»; ключ

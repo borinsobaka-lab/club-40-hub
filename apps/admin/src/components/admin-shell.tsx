@@ -181,15 +181,18 @@ export function AdminShell({
       onRefresh={() => void refresh()}
       extras={
         kb ? (
-          <button
-            type="button"
-            className={MOBILE_HEADER_ICON}
-            aria-pressed={kbDarkTheme}
-            aria-label={kbDarkTheme ? "Светлая тема" : "Тёмная тема"}
-            onClick={toggleKbTheme}
-          >
-            {kbDarkTheme ? <Sun /> : <Moon />}
-          </button>
+          <>
+            <HelpButton compact />
+            <button
+              type="button"
+              className={MOBILE_HEADER_ICON}
+              aria-pressed={kbDarkTheme}
+              aria-label={kbDarkTheme ? "Светлая тема" : "Тёмная тема"}
+              onClick={toggleKbTheme}
+            >
+              {kbDarkTheme ? <Sun /> : <Moon />}
+            </button>
+          </>
         ) : (
           <>
             <HelpButton compact />
@@ -256,6 +259,7 @@ export function AdminShell({
             </Button>
             <div className="flex items-center gap-2">
               <WorkdayButton compact />
+              <HelpButton compact />
               {refreshButton}
             </div>
           </div>

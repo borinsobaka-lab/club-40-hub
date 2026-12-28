@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, FilePlus, Loader2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { KbContent } from "@/components/kb/kb-content";
 import { AdminShell } from "@/components/admin-shell";
 import { KbPageHeading } from "@/components/kb/kb-header";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -45,10 +46,6 @@ import {
   type KbTemplate,
 } from "@/lib/kb/data";
 import { formatDate } from "@/lib/format";
-
-const KbDocument = lazy(() =>
-  import("@/components/kb/kb-document").then((m) => ({ default: m.KbDocument })),
-);
 
 export const Route = createFileRoute("/_authenticated/kb/$baseId/templates")({
   head: () => ({ meta: [{ title: "Шаблоны — Base40 Admin" }] }),
@@ -294,9 +291,7 @@ function TemplatePreview({
           </div>
         ) : (
           <div className="-mx-3">
-            <Suspense fallback={null}>
-              <KbDocument baseId={baseId} nodeId={template.id} initial={content} editable={false} />
-            </Suspense>
+            <KbContent baseId={baseId} nodeId={template.id} initial={content} editable={false} />
           </div>
         )}
       </DialogBody>

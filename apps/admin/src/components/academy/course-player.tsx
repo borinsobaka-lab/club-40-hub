@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Loader2, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { KbContent } from "@/components/kb/kb-content";
 import { CourseCover, ProgressBar, StepIcon } from "@/components/academy/parts";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -35,10 +36,6 @@ import type {
 import { formatDate, todayISO } from "@/lib/format";
 import { formatFileSize, KbFileTooLarge, uploadKbFile } from "@/lib/kb/files";
 import { cn } from "@/lib/utils";
-
-const KbDocument = lazy(() =>
-  import("@/components/kb/kb-document").then((m) => ({ default: m.KbDocument })),
-);
 
 /**
  * Прохождение курса: слева — шаги (по порядку, следующий открывается после
@@ -305,9 +302,7 @@ function LessonView({
         <InfoNote variant="warning">{acadError(error ?? "Урок не найден")}</InfoNote>
       ) : (
         <div className="-mx-3 sm:-mx-[54px]">
-          <Suspense fallback={null}>
-            <KbDocument nodeId={step.id} initial={data.content ?? []} editable={false} />
-          </Suspense>
+          <KbContent nodeId={step.id} initial={data.content ?? []} editable={false} />
         </div>
       )}
       {learner && step.state !== "done" ? (
