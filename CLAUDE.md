@@ -1631,6 +1631,14 @@ AUTH_SETUP.md.
   `audio_metrics`. Звук и загрузка сборок — по пропуску `audio_ticket`, который
   проверяет сервис. Удалённые файлы стирает из R2 сервис. Тесты —
   `db/audio.test.ts`.
+  «Скрипт для ИИ» и отметка «Разобрано» (решение владельца 2026-12-28):
+  `db/migrations/2026-12-28_zzzzzzzzzz_audio_script_review.sql` — `audio_script`
+  (одна строка, `fields` jsonb; RPC `audio_script_get` / `audio_script_save`,
+  право manage), сценарии скрипта — метрики со `script_key` (правятся только
+  скриптом, `audio_metrics_script_guard`); `audio_recordings.reviewed_at` /
+  `review_note` (RPC `audio_review_set`, право view), `audio_dialogs.skip_reason`
+  — почему разговор без оценки. Актуальные определения `audio_recording_json`,
+  `audio_days`, `audio_report`, `audio_metrics_list` — здесь.
   **«Настя»** — цели руководителя клуба (решение владельца 2026-12-28; дашборд
   админки, /dashboard/manager; до переименования — «Руководитель клуба»): `db/migrations/2026-12-28_zzzzzzz_manager_goals.sql` —
   месяц `manager_months` (`draft` → `approved` → `closed`; `preliminary` —

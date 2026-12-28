@@ -12,6 +12,7 @@ import {
   clockAt,
   DIALOG_TYPE,
   formatStamp,
+  noScoreReason,
   splitCues,
   type Dialog,
   type Evaluation,
@@ -112,13 +113,7 @@ export function DialogCard({
             />
           ))}
           {applied.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              {dialog.evaluations.length > 0
-                ? "Ни одна метрика к этому разговору не подошла."
-                : dialog.type === "service"
-                  ? "Сервисные разговоры по метрикам не оцениваются."
-                  : "Разговор не оценивался: в нём слишком мало реплик."}
-            </p>
+            <p className="text-sm text-muted-foreground">{noScoreReason(dialog)}</p>
           )}
           <Turns dialogId={dialog.id} onPlay={onPlay} />
         </div>
@@ -188,7 +183,7 @@ function Points({
 
 /**
  * «Оценка справедлива?» — голос сотрудника. Повторное нажатие снимает его.
- * Несогласия собираются в «Метриках»: по ним правят промпт.
+ * Несогласия собираются в «Метриках»: по ним правят скрипт.
  */
 function VoteRow({
   dialogId,
@@ -239,7 +234,7 @@ function VoteRow({
           <Input
             value={comment}
             aria-label="Что не так с оценкой"
-            placeholder="Что именно не так? По этому поправят метрику"
+            placeholder="Что именно не так? По этому поправят скрипт"
             maxLength={2000}
             onChange={(e) => setComment(e.target.value)}
           />

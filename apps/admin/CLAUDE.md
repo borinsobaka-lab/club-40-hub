@@ -436,7 +436,8 @@ CLAUDE.md, настройка — AGENT_TASKS.md, Задача 17.
     `lib/massage/`, `components/massage/`; пишет только RPC через
     `lib/massage/data.ts` — после записи он зовёт Worker, чтобы ушли письма.
     «Аудиоаналитика» (/audio — дашборд, смены и разбор с плеером,
-    договорённости, метрики, приложение, настройки; 2026-12-28, устройство —
+    договорённости, скрипт для ИИ — поля в `lib/audio/script.ts`, метрики,
+    приложение, настройки; 2026-12-28, устройство —
     AUDIO_ANALYTICS.md): пункты — `AUDIO_ITEMS` в `lib/nav-sections.ts`, права
     `audio.own` / `audio.view` / `audio.manage`, код — `lib/audio/`,
     `components/audio/`; данные — только RPC (`lib/audio/data.ts`), звук и

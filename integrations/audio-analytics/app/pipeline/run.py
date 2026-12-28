@@ -15,6 +15,7 @@ from . import audio_prep
 from .asr import AsrResult, Word, get_asr
 from .cost import compute_cost
 from .llm import PROMPTS, LlmClient, group_metrics
+from .script import knowledge, with_rules
 from .segmentation import Turn, render_transcript, split_into_blocks, words_to_turns
 from .vad import find_speech_regions
 
@@ -61,6 +62,8 @@ class DialogResult:
     # (id метрики, ответ normalize_metric_eval)
     evaluations: list[tuple[uuid.UUID, dict]] = field(default_factory=list)
     id: uuid.UUID = field(default_factory=uuid.uuid4)
+    # Почему без оценки: service / short / no_script / failed — портал объясняет.
+    skip_reason: str | None = None
 
 
 def _saved_words(db: psycopg.Connection, recording_id: uuid.UUID) -> AsrResult | None:
@@ -193,7 +196,11 @@ def _transcribe(
 
 
 def _evaluate(
-    llm: LlmClient, dialogs: list[DialogResult], metrics: list[dict], progress: Callable[[str], None]
+    llm: LlmClient,
+    dialogs: list[DialogResult],
+    metrics: list[dict],
+    progress: Callable[[str], None],
+    about: str = "",
 ) -> dict:
     """Оценить разговоры по метрикам. Упавший запрос не стоит всего отчёта."""
     settings = get_settings()
@@ -203,9 +210,10 @@ def _evaluate(
     count = {"service": 0, "short": 0, "failed": 0, "done": 0, "applicable": 0}
     todo = []
     for d in dialogs:
-        if not d.turns or not metrics:
-            continue
         reason = skip_reason(d.type, len(d.turns), types, settings.llm_min_dialog_turns)
+        if reason is None and not metrics:
+            reason = "no_script"
+        d.skip_reason = reason
         if reason is None:
             todo.append(d)
         elif reason in count:
@@ -216,7 +224,7 @@ def _evaluate(
         text = render_transcript(d.turns)
         for group in groups:
             try:
-                results = llm.evaluate_metrics(text, group, settings.llm_model_stage2)
+                results = llm.evaluate_metrics(text, group, settings.llm_model_stage2, about)
             except Exception as e:  # noqa: BLE001
                 count["failed"] += len(group)
                 logger.warning("metrics failed on dialog at %.1fs: %s", d.start_s, e)
@@ -228,6 +236,8 @@ def _evaluate(
                 d.evaluations.append((metric["id"], result))
                 count["done"] += 1
                 count["applicable"] += bool(result["applicable"])
+        if not d.evaluations:
+            d.skip_reason = "failed"
     return count
 
 
@@ -246,9 +256,9 @@ def _save(
     with db.transaction(), db.cursor() as cur:
         cur.execute("delete from public.audio_dialogs where recording_id = %s", (recording_id,))
         cur.executemany(
-            """insert into public.audio_dialogs (id, recording_id, start_s, end_s, type, brief)
-               values (%s, %s, %s, %s, %s, %s)""",
-            [(d.id, recording_id, d.start_s, d.end_s, d.type, d.brief) for d in dialogs],
+            """insert into public.audio_dialogs (id, recording_id, start_s, end_s, type, brief, skip_reason)
+               values (%s, %s, %s, %s, %s, %s, %s)""",
+            [(d.id, recording_id, d.start_s, d.end_s, d.type, d.brief, d.skip_reason) for d in dialogs],
         )
         cur.executemany(
             """insert into public.audio_turns (dialog_id, speaker, start_s, end_s, text)
@@ -344,10 +354,13 @@ def run_pipeline(db: psycopg.Connection, recording_id: uuid.UUID, tmp: Path) -> 
         )
 
     metrics = db.execute(
-        """select id, name, prompt, scale_max from public.audio_metrics
+        """select id, name, prompt, scale_max, script_key from public.audio_metrics
             where active order by position, created_at"""
     ).fetchall()
-    count = _evaluate(llm, dialogs, metrics, progress)
+    script = db.execute("select fields from public.audio_script where id").fetchone()
+    count = _evaluate(
+        llm, dialogs, [with_rules(m) for m in metrics], progress, knowledge(script and script["fields"])
+    )
 
     names = {m["id"]: m for m in metrics}
     analyses = []
@@ -384,7 +397,7 @@ def run_pipeline(db: psycopg.Connection, recording_id: uuid.UUID, tmp: Path) -> 
 
     parts = [f"разговоров: {len(dialogs)}"]
     if not metrics:
-        parts.append("включённых метрик не было — добавьте их и нажмите «Пересчитать»")
+        parts.append("скрипт для ИИ не заполнен — заполните его и нажмите «Пересчитать»")
     else:
         parts.append(f"метрик: {len(metrics)}")
         parts.append(f"сработало оценок: {count['applicable']} из {count['done']}")

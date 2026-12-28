@@ -6,6 +6,7 @@ import {
   formatStamp,
   formatUsd,
   inFlight,
+  noScoreReason,
   plural,
   presetPeriod,
   recordingStatus,
@@ -13,7 +14,9 @@ import {
   scoreZone,
   shiftActions,
   splitCues,
+  type Dialog,
 } from "./logic";
+import { fullFields, isChanged, scenariosFilled } from "./script";
 
 describe("время и числа", () => {
   test("положение в записи и длительность", () => {
@@ -81,6 +84,24 @@ test("готовые периоды — и через границу года", 
   expect(presetPeriod("7", "2027-01-03")).toEqual({ from: "2026-12-28", to: "2027-01-03" });
   expect(presetPeriod("month", "2027-01-03")).toEqual({ from: "2027-01-01", to: "2027-01-03" });
   expect(presetPeriod("prev", "2027-01-31")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+});
+
+test("почему разговор без оценки", () => {
+  const why = (skip_reason: Dialog["skip_reason"], type: Dialog["type"] = "sale") =>
+    noScoreReason({ type, skip_reason, evaluations: [] });
+  expect(why("short")).toContain("мало реплик");
+  expect(why("no_script")).toContain("Скрипт для ИИ");
+  expect(why("failed")).toContain("Пересчитать");
+  expect(why(null, "service")).toContain("Сервисный");
+  expect(why(null)).toBe("Разговор не оценивался.");
+});
+
+test("скрипт: неизвестные поля отбрасываются, считаются только сценарии", () => {
+  const f = fullFields({ prices: "50 занятий", sale: "1. Спросить", call: "  " });
+  expect(Object.keys(f)).toHaveLength(8);
+  expect(scenariosFilled(f)).toBe(1);
+  expect(isChanged(f, { ...f, sale: "1. Спросить " })).toBe(false);
+  expect(isChanged(f, { ...f, rules: "Не давить" })).toBe(true);
 });
 
 describe("смена", () => {

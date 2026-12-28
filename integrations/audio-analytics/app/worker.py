@@ -147,12 +147,26 @@ class Worker:
                     logger.warning("storage check: %s", e)
                     problems.append("Хранилище R2 не отвечает — проверьте ключи и имя бакета")
             self._problems, self._checked_at = problems, now
+            self.expire_transcripts(db)
         db.execute(
             """update public.audio_settings
                   set service_url = %s, service_seen_at = now(), service_problems = %s where id""",
             (get_settings().public_url.rstrip("/"), self._problems),
         )
         self._seen_at = now
+
+    def expire_transcripts(self, db: psycopg.Connection) -> None:
+        """Файлы пересчёта старше срока — в очередь на стирание."""
+        db.execute(
+            """with old as (
+                 update public.audio_transcripts set key = null
+                  where key = 'transcripts/' || recording_id || '.json'
+                    and created_at < now() - make_interval(days => %s)
+                 returning recording_id)
+               insert into public.audio_file_purge (prefix)
+               select 'transcripts/' || recording_id || '.json' from old""",
+            (get_settings().transcript_keep_days,),
+        )
 
     def purge(self, db: psycopg.Connection) -> None:
         """Стереть файлы удалённых смен и сборок."""

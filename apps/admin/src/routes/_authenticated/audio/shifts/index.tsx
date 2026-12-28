@@ -43,7 +43,8 @@ const STATUSES = [
   { value: "recording", label: "Идёт запись" },
   { value: "uploaded", label: "Ждут разбора" },
   { value: "work", label: "Разбираются" },
-  { value: "done", label: "Разобраны" },
+  { value: "to_review", label: "Не разобраны с сотрудником" },
+  { value: "reviewed", label: "Разобраны с сотрудником" },
   { value: "error", label: "С ошибкой" },
 ];
 
@@ -77,7 +78,7 @@ function AudioShiftsPage() {
           <StudioFilter value={filter.studio} onChange={(studio) => change({ studio })} />
           <PersonFilter value={filter.trainer} onChange={(trainer) => change({ trainer })} />
           <Select value={filter.status} onValueChange={(s) => change({ status: s })}>
-            <SelectTrigger className="w-44" aria-label="Состояние">
+            <SelectTrigger className="w-60" aria-label="Состояние">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -157,6 +158,7 @@ function ShiftRow({ r, manage }: { r: DayRow; manage: boolean }) {
           <span className="font-medium">{r.trainer_name || "Сотрудник не указан"}</span>
           <span className="text-muted-foreground">{r.studio_name}</span>
           <StatusChip tone={status.tone}>{status.label}</StatusChip>
+          {r.reviewed_at && <StatusChip tone="positive">Разобрано</StatusChip>}
         </p>
         <p className="text-xs text-muted-foreground">
           {[

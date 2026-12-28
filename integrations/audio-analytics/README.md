@@ -70,4 +70,5 @@ python -m pytest
 ```
 
 Сценарии с базой — при `TEST_SCHEMA_DATABASE_URL` (полная схема,
-`db/test/build-schema.sh`). `prompts/` — эталонные тексты метрик.
+`db/test/build-schema.sh`). `prompts/` — прежние
+тексты метрик (история): скрипт правят на портале, «Скрипт для ИИ».

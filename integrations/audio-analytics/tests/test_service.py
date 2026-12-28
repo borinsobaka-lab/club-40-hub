@@ -75,6 +75,7 @@ def world(env):
         db.execute("delete from studios where id = %s", (studio,))
         db.execute("delete from trainers where id = %s", (person,))
         db.execute("delete from audio_metrics where id = %s", (metric,))
+        db.execute("update audio_script set fields = '{}'")
         for table in ("audio_file_purge", "audio_releases", "audio_tickets"):
             db.execute(f"delete from {table}")
         db.execute("delete from audio_file_purge")
@@ -226,6 +227,9 @@ def test_pipeline_queue_and_audio(http, world, tmp_path, monkeypatch):
         assert [(d["type"], d["brief"]) for d in dialogs] == [("sale", "Купила абонемент"), ("irrelevant", "")]
         turns = db.execute("select d.type, t.text from audio_turns t join audio_dialogs d on d.id = t.dialog_id where d.recording_id = %s", (rid,)).fetchall()
         assert turns and {t["type"] for t in turns} == {"sale"}
+        assert [d["skip_reason"] for d in dialogs] == [None, "irrelevant"]
+        # Файл пересчёта — отдельно от звука, иначе его сотрёт правило бакета.
+        assert storage.exists(f"transcripts/{rid}.json")
         settings = db.execute("select * from audio_settings").fetchone()
         assert settings["service_url"] == "https://audio.base40.fit" and settings["service_problems"] == []
 
@@ -261,6 +265,59 @@ def test_pipeline_queue_and_audio(http, world, tmp_path, monkeypatch):
         w.purge(service)
         listing = storage.client().list_objects_v2(Bucket=storage.bucket(), Prefix=f"recordings/{rid}/")
         assert listing["KeyCount"] == 0
+        assert not storage.exists(f"transcripts/{rid}.json")
+
+
+def test_script_reaches_model_and_reasons(http, world, tmp_path, monkeypatch):
+    """Скрипт доходит до модели; пустой — причина у разговора; старый файл
+    пересчёта стирается, свежий — нет."""
+    from app import storage, worker
+    from app.db import connect
+    from app.pipeline import llm, run
+
+    db = world["db"]
+    rid = record(http, world, tmp_path)
+    monkeypatch.setattr(run, "get_asr", FakeAsr)
+    monkeypatch.setattr(run, "find_speech_regions", lambda *a, **k: [(1.0, 2.0), (4.5, 6.5)])
+    fake_llm(monkeypatch)
+    answer, prompts = llm.LlmClient.complete_json, []
+    monkeypatch.setattr(llm.LlmClient, "complete_json",
+                        lambda self, prompt, model: prompts.append(prompt) or answer(self, prompt, model))
+    w = worker.Worker()
+    monkeypatch.setattr(w, "run", lambda _db, job: worker.process(job))
+
+    def go(service):
+        db.execute("update audio_recordings set status = 'queued', attempts = 0, queued_at = now() where id = %s", (rid,))
+        w.tick(service)
+        row = db.execute("select status, status_detail from audio_recordings where id = %s", (rid,)).fetchone()
+        assert row["status"] == "done", row["status_detail"]
+        dialogs = db.execute("select skip_reason from audio_dialogs where recording_id = %s order by start_s", (rid,))
+        return row["status_detail"], [d["skip_reason"] for d in dialogs]
+
+    with connect() as service:
+        db.execute("update audio_metrics set active = false")
+        detail, reasons = go(service)
+        assert "скрипт для ИИ не заполнен" in detail and reasons[0] == "no_script"
+
+        db.execute("update audio_script set fields = jsonb_build_object('prices', '50 занятий — 990 {₾}')")
+        db.execute("""insert into audio_metrics (name, prompt, script_key)
+                      values ('Продление абонемента', 'Шаг 1. Напомнить об остатке', 'renewal')
+                      on conflict (script_key) where script_key is not null do update set active = true""")
+        prompts.clear()
+        assert go(service)[1][0] is None
+        sent = next(p for p in prompts if "МЕТРИКА 1" in p)
+        for part in ("50 занятий — 990 {₾}", "Шаг 1. Напомнить об остатке", "ДЕЙСТВУЮЩЕЙ", "КАК СТАВИТЬ"):
+            assert part in sent
+
+        w.expire_transcripts(service)
+        w.purge(service)
+        assert storage.exists(f"transcripts/{rid}.json")
+        db.execute("update audio_transcripts set created_at = now() - interval '181 days' where recording_id = %s", (rid,))
+        w.expire_transcripts(service)
+        w.purge(service)
+        assert not storage.exists(f"transcripts/{rid}.json")
+        db.execute("delete from audio_recordings where id = %s", (rid,))
+        db.execute("delete from audio_metrics where script_key is not null")
 
 
 def test_worker_process(world):

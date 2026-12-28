@@ -50,16 +50,17 @@ function AudioMetricsPage() {
     >
       <div className="max-w-4xl space-y-3">
         <InfoNote>
-          Метрика — это задание, по которому ИИ разбирает каждый разговор: подходит ли она, оценка
-          по шкале, что сработало и что упущено. Вставляйте прямо в текст свой скрипт и критерии.
-          Чтобы применить правку к прошедшей смене, нажмите у неё «Пересчитать».
+          Главные оценки берутся из{" "}
+          <Link to="/audio/script" className="text-link underline-offset-2 hover:underline">
+            «Скрипта для ИИ»
+          </Link>
+          . Здесь видно, с какими из них спорят сотрудники, и можно добавить свою отдельную
+          проверку. Чтобы применить правку к прошедшей смене, нажмите у неё «Пересчитать».
         </InfoNote>
         {isLoading ? (
           <CardSkeleton rows={4} />
         ) : data.length === 0 ? (
-          <InfoNote variant="empty">
-            Метрик пока нет. Добавьте первую — например, «Качество продажи абонемента».
-          </InfoNote>
+          <InfoNote variant="empty">Оценок пока нет — заполните «Скрипт для ИИ».</InfoNote>
         ) : (
           <>
             {!data.some((m) => m.active) && (
@@ -113,30 +114,41 @@ function MetricCard({ m, onEdit }: { m: Metric; onEdit: () => void }) {
         <StatusChip tone={m.active ? "positive" : "neutral"}>
           {m.active ? "Включена" : "Выключена"}
         </StatusChip>
+        {m.script_key && <StatusChip tone="info">Из скрипта</StatusChip>}
         <span className="text-xs text-muted-foreground">
           шкала до {m.scale_max} · оценок: {m.evaluations}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => void run("audio_metric_set_active", { p_id: m.id, p_active: !m.active })}
-          >
-            {m.active ? "Выключить" : "Включить"}
-          </Button>
-          <Button size="icon" variant="ghost" aria-label="Изменить" onClick={onEdit}>
-            <Pencil />
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Удалить"
-            disabled={busy}
-            onClick={() => void remove()}
-          >
-            <Trash2 className="text-destructive" />
-          </Button>
+          {m.script_key ? (
+            <Button asChild size="sm" variant="outline">
+              <Link to="/audio/script">Открыть скрипт</Link>
+            </Button>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void run("audio_metric_set_active", { p_id: m.id, p_active: !m.active })
+                }
+              >
+                {m.active ? "Выключить" : "Включить"}
+              </Button>
+              <Button size="icon" variant="ghost" aria-label="Изменить" onClick={onEdit}>
+                <Pencil />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Удалить"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                <Trash2 className="text-destructive" />
+              </Button>
+            </>
+          )}
         </div>
       </div>
       <p className={cn("whitespace-pre-line text-muted-foreground", !open && "line-clamp-4")}>
