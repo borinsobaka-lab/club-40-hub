@@ -927,7 +927,7 @@ AUTH_SETUP.md.
   `send_hour`. «Кто записал» — `schedule_bookings.booked_by`/`booked_at`
   (триггер `schedule_bookings_booked_by_biu`, `auth.uid()`), статистика —
   `push_trigger_stats` (security invoker). Актуальное определение
-  `push_triggers_run` — `db/migrations/2026-10-15_zzzz_push_review_fixes.sql`
+  `push_triggers_run` — в абзаце о лимите ниже, прежнее — `db/migrations/2026-10-15_zzzz_push_review_fixes.sql`
   («Скоро платёж по рассрочке» с 2026-11-07 — за 3 дня в 12:00, включён:
   `2026-11-07_zz_installment_due_3_days.sql`):
   кандидаты — без уже отправленного (иначе пачку `limit 500` каждый проход
@@ -935,6 +935,21 @@ AUTH_SETUP.md.
   момента отправки, «давно не был» — посещения и записи в клубах формата,
   без диагностик; журнал «давно не был» и дня рождения — свой у формата.
   Тесты — `db/push-triggers.test.ts`.
+  **Перенос, возвраты и лимит триггеров** (решение владельца 2026-12-29):
+  `db/migrations/2026-12-29_zzzzzzzzz_push_return_triggers.sql` —
+  `push_triggers.limited` («Возвраты и абонементы»: клиенту — не больше 2 за
+  любые 7 дней и 1 в день, все вместе; `push_trigger_allowed` по
+  `push_trigger_log`, не прошедшее уйдёт позже, если ещё в своём окне;
+  «Оцените тренера» — только если за 7 дней не было ничего) и `priority`
+  (порядок прохода). Числа повторены в админке (`TRIGGER_LIMIT`). Сервисные —
+  без лимита. Новые: `class_rescheduled` (по `schedule_entries.rescheduled_at`
+  / `rescheduled_from`, ставит триггер; через 2 минуты, напоминание — заново),
+  `booking_removed`, удаление будущего занятия шлёт `class_cancelled`
+  (`schedule_entries_delete_push`); возвраты заведены выключенными:
+  `membership_not_started`, `no_show_followup`, `cancelled_not_rebooked`,
+  `week_no_visits`, `lapsed_return`, `milestone`. Новый триггер о возвратах —
+  сразу с `limited`. Актуальные определения `push_triggers_run`,
+  `push_trigger_send` — здесь. Тесты — `db/push-triggers.test.ts`.
   **NPS-опросы в приложении** (решение владельца 2026-10-15):
   `db/migrations/2026-10-15_zz_nps_surveys.sql` — какой опрос положен
   клиенту, решает база (`nps_pending_survey`: первые занятия — закончилась

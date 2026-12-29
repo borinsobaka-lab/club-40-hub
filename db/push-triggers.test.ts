@@ -378,6 +378,8 @@ describe.skipIf(!url)("триггерные уведомления (база)", 
   test("пакеты: мало тренировок после посещения и оценка тренера (пока не оценил)", async () => {
     await scenario(async (tx) => {
       const s = await seed(tx);
+      // Здесь — сами события; лимит «Возвратов и абонементов» — отдельный тест ниже.
+      await tx`update push_triggers set limited = false`;
       await tx`update memberships set visits_count = 3 where id = ${s.pack}`;
       await tx`
         insert into sales (studio_id, client_id, membership_id, total_amount, sold_at)
@@ -569,6 +571,334 @@ describe.skipIf(!url)("триггерные уведомления (база)", 
         select s.format from push_notifications n join studios s on s.id = n.studio_id
          where n.trigger_key = 'birthday' order by s.format`;
       expect(list.map((r: { format: string }) => r.format)).toEqual(["packages", "subscription"]);
+    });
+  });
+
+  // Перенос, снятая запись, возвраты и лимит (2026-12-29) ------------------------
+
+  /** Включить триггер возврата «давно» — события прошлых дней в счёт. */
+  async function enable(tx: Tx, ...keys: string[]) {
+    for (const key of keys) {
+      await tx`update push_triggers set enabled = true where key = ${key}`;
+      await tx`update push_triggers set active_since = now() - interval '60 days' where key = ${key}`;
+    }
+  }
+
+  /** Сотрудник клуба — вызывающий (для «Посетил» и отмены). */
+  async function actAsStaff(tx: Tx, s: Seed) {
+    const staff = await user(tx, `staff-${s.studio}@example.com`);
+    await tx`insert into user_roles (user_id, studio_id, role) values (${staff}, ${s.studio}, 'admin')`;
+    await tx`select set_config('request.jwt.claim.sub', ${staff}::text, true)`;
+    return staff;
+  }
+
+  async function sell(tx: Tx, s: Seed, daysAgo = 0) {
+    await tx`
+      insert into sales (studio_id, client_id, membership_id, total_amount, sold_at)
+      values (${s.studio}, ${s.client}, ${s.pack}, 100, current_date)`;
+    await tx.unsafe(
+      `update client_memberships set created_at = ${NOON} - make_interval(days => $2::int) where client_id = $1`,
+      [s.client, daysAgo],
+    );
+  }
+
+  async function attend(tx: Tx, s: Seed, startHours: number) {
+    const b = await book(tx, s, await entry(tx, s, startHours));
+    await tx`update schedule_bookings set status = 'attended' where id = ${b}`;
+    return b;
+  }
+
+  test("занятие перенесли: новое и прежнее время, повторное напоминание; вернули — тишина", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      const e = await entry(tx, s, 24);
+      await book(tx, s, e);
+      await tx`update schedule_entries set starts_at = starts_at + interval '3 hours', ends_at = ends_at + interval '3 hours' where id = ${e}`;
+      // Перенос — за час до прохода (сама метка из запроса не правится).
+      await tx`set local session_replication_role = replica`;
+      await tx.unsafe(`update schedule_entries set rescheduled_at = ${NOON} - interval '1 hour' where id = $1`, [e]);
+      await tx`set local session_replication_role = origin`;
+      await run(tx);
+      const list = await sent(tx, "class_rescheduled");
+      expect(list).toHaveLength(1);
+      expect(list[0].message).toBe(
+        "Анна, «Стретчинг» перенесли. Новое время: завтра в 15:00. Было: завтра в 12:00. Если не подходит, отмените запись в приложении.",
+      );
+      expect(list[0].translations.en.message).toContain("New time: tomorrow at 15:00. It was: tomorrow at 12:00");
+      await run(tx, 1);
+      expect(await sent(tx, "class_rescheduled")).toHaveLength(1);
+      // Напоминание — по новому времени.
+      await run(tx, 24 * 60 + 1);
+      expect(await sent(tx, "class_reminder")).toHaveLength(1);
+
+      // Перенесли по ошибке и сразу вернули; без смены времени — тоже ничего.
+      const e2 = await entry(tx, s, 30);
+      await book(tx, s, e2);
+      await tx`update schedule_entries set starts_at = starts_at + interval '1 hour' where id = ${e2}`;
+      await tx`update schedule_entries set starts_at = starts_at - interval '1 hour' where id = ${e2}`;
+      await run(tx, 2);
+      expect(await sent(tx, "class_rescheduled")).toHaveLength(1);
+    });
+  });
+
+  test("удалили будущее занятие — как отмена; прошедшее и удаление клуба — тишина", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      const e = await entry(tx, s, 24);
+      await book(tx, s, e);
+      const past = await entry(tx, s, -72);
+      await book(tx, s, past);
+      await tx`delete from schedule_entries where id in (${e}, ${past})`;
+      const list = await sent(tx, "class_cancelled");
+      expect(list).toHaveLength(1);
+      expect(list[0].message).toContain("к сожалению, «Стретчинг»");
+      expect(await tx`select 1 from schedule_entries where id = ${e}`).toHaveLength(0);
+
+      await book(tx, s, await entry(tx, s, 48));
+      await tx`delete from studios where id = ${s.studio}`;
+      expect(await tx`select 1 from schedule_entries where studio_id = ${s.studio}`).toHaveLength(0);
+    });
+  });
+
+  test("администратор снял запись — уведомление; клиент отменил сам — нет", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      const byStaff = await book(tx, s, await entry(tx, s, 24));
+      const own = await book(tx, s, await entry(tx, s, 48));
+      await actAsStaff(tx, s);
+      await tx`update schedule_bookings set status = 'cancelled', cancelled_at = now() where id = ${byStaff}`;
+      await tx`select set_config('request.jwt.claim.sub', ${s.user}::text, true)`;
+      await tx`update schedule_bookings set status = 'cancelled', cancelled_at = now() where id = ${own}`;
+      await asServer(tx);
+      await tx.unsafe(
+        `update schedule_bookings set cancelled_at = ${NOON} - interval '1 hour' where client_id = $1`,
+        [s.client],
+      );
+      await run(tx);
+      const list = await sent(tx, "booking_removed");
+      expect(list).toHaveLength(1);
+      expect(list[0].message).toContain("администратор отменил вашу запись на «Стретчинг» завтра в 12:00");
+    });
+  });
+
+  test("возвраты выключены, пока их не включат; лимитированы только они", async () => {
+    await scenario(async (tx) => {
+      const rows = await tx`
+        select key, enabled, limited from push_triggers where format = 'packages' order by key`;
+      const off = rows.filter((r: { enabled: boolean }) => !r.enabled).map((r: { key: string }) => r.key);
+      expect(off).toEqual([
+        "cancelled_not_rebooked", "lapsed_return", "membership_not_started",
+        "milestone", "no_show_followup", "week_no_visits",
+      ]);
+      const limited = rows.filter((r: { limited: boolean }) => r.limited).map((r: { key: string }) => r.key);
+      expect(limited).toHaveLength(14);
+      expect(limited).not.toContain("class_cancelled");
+      expect(limited).not.toContain("installment_due");
+    });
+  });
+
+  test("купили и не начали: через 5 дней; записанному и новому — нет", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      await enable(tx, "membership_not_started");
+      await sell(tx, s, 4);
+      await run(tx);
+      expect(await sent(tx, "membership_not_started")).toHaveLength(0);
+      await tx`update client_memberships set created_at = created_at - interval '1 day' where client_id = ${s.client}`;
+      const b = await book(tx, s, await entry(tx, s, 24));
+      await run(tx, 1);
+      expect(await sent(tx, "membership_not_started")).toHaveLength(0);
+      await tx`delete from schedule_bookings where id = ${b}`;
+      await run(tx, 2);
+      const list = await sent(tx, "membership_not_started");
+      expect(list).toHaveLength(1);
+      expect(list[0].message).toContain("абонемент «Пакет 4» ждёт вас");
+      await run(tx, 3);
+      expect(await sent(tx, "membership_not_started")).toHaveLength(1);
+    });
+  });
+
+  test("не пришли: на следующий день, кроме уважительной причины", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      await enable(tx, "no_show_followup");
+      await sell(tx, s, 3);
+      await actAsStaff(tx, s);
+      const b = await book(tx, s, await entry(tx, s, -20));
+      await tx`update schedule_bookings set status = 'no_show', no_show_excused = true where id = ${b}`;
+      await asServer(tx);
+      await run(tx);
+      expect(await sent(tx, "no_show_followup")).toHaveLength(0);
+      await tx`update schedule_bookings set no_show_excused = false where id = ${b}`;
+      await run(tx, 1);
+      const list = await sent(tx, "no_show_followup");
+      expect(list).toHaveLength(1);
+      expect(list[0].message).toContain("вас не было на «Стретчинг»");
+    });
+  });
+
+  test("отменили и не записались: через сутки, один раз на несколько отмен", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      await enable(tx, "cancelled_not_rebooked");
+      await sell(tx, s, 3);
+      await tx`select set_config('request.jwt.claim.sub', ${s.user}::text, true)`;
+      for (const h of [24, 48]) {
+        const b = await book(tx, s, await entry(tx, s, h));
+        await tx`update schedule_bookings set status = 'cancelled', cancelled_at = now() where id = ${b}`;
+      }
+      await asServer(tx);
+      const ago = (h: number) =>
+        tx.unsafe(
+          `update schedule_bookings set cancelled_at = ${NOON} - make_interval(hours => $2::int) where client_id = $1`,
+          [s.client, h],
+        );
+      await ago(23);
+      await run(tx);
+      expect(await sent(tx, "cancelled_not_rebooked")).toHaveLength(0);
+      await ago(25);
+      await run(tx, 1);
+      await run(tx, 2);
+      expect(await sent(tx, "cancelled_not_rebooked")).toHaveLength(1);
+    });
+  });
+
+  test("неделя без тренировок: до срока «Давно не был», с записью — нет", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      await enable(tx, "week_no_visits");
+      await tx`update push_triggers set enabled = false where key = 'rate_trainer'`;
+      await actAsStaff(tx, s);
+      await sell(tx, s, 20);
+      await attend(tx, s, -8 * 24);
+      await asServer(tx);
+      const b = await book(tx, s, await entry(tx, s, 24));
+      await run(tx);
+      expect(await sent(tx, "week_no_visits")).toHaveLength(0);
+      await tx`delete from schedule_bookings where id = ${b}`;
+      await run(tx, 1);
+      expect(await sent(tx, "week_no_visits")).toHaveLength(1);
+      expect(await sent(tx, "no_visits")).toHaveLength(0);
+    });
+  });
+
+  test("абонемент закончился 2 недели назад: без нового — да, с новым — нет", async () => {
+    for (const renewed of [false, true]) {
+      await scenario(async (tx) => {
+        const s = await seed(tx);
+        await enable(tx, "lapsed_return");
+        await sell(tx, s, 45);
+        await tx.unsafe(
+          `update client_memberships set status = 'expired', starts_on_first_visit = false,
+                  started_at = (${NOON} at time zone 'Asia/Tbilisi')::date - 44,
+                  ends_at = (${NOON} at time zone 'Asia/Tbilisi')::date - 14 where client_id = $1`,
+          [s.client],
+        );
+        if (renewed)
+          await tx`
+            insert into sales (studio_id, client_id, membership_id, total_amount, sold_at)
+            values (${s.studio}, ${s.client}, ${s.pack}, 100, current_date)`;
+        await run(tx);
+        expect(await sent(tx, "lapsed_return")).toHaveLength(renewed ? 0 : 1);
+      });
+    }
+  });
+
+  test("юбилейная тренировка: 10-я — да, 9-я — нет", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      await enable(tx, "milestone");
+      await tx`update push_triggers set enabled = false where key = 'rate_trainer'`;
+      await tx`update memberships set visits_count = 40 where id = ${s.pack}`;
+      await actAsStaff(tx, s);
+      await sell(tx, s, 25);
+      for (let i = 9; i >= 1; i--) await attend(tx, s, -5 - 24 * (i - 1) - 2);
+      await asServer(tx);
+      await run(tx);
+      expect(await sent(tx, "milestone")).toHaveLength(0);
+      await actAsStaffAgain(tx, s);
+      await attend(tx, s, -5);
+      await asServer(tx);
+      await run(tx, 1);
+      const list = await sent(tx, "milestone");
+      expect(list).toHaveLength(1);
+      expect(list[0].title).toBe("Уже 10 тренировок! 🎉");
+      await run(tx, 2);
+      expect(await sent(tx, "milestone")).toHaveLength(1);
+    });
+  });
+
+  async function actAsStaffAgain(tx: Tx, s: Seed) {
+    const [{ user_id }] = await tx`
+      select user_id from user_roles where studio_id = ${s.studio} and role = 'admin' limit 1`;
+    await tx`select set_config('request.jwt.claim.sub', ${user_id}::text, true)`;
+  }
+
+  test("лимит: один в день, два за 7 дней, важное первым; сервисные — всегда", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      await sell(tx, s, 10);
+      // Сразу два повода: день рождения и конец срока.
+      await tx.unsafe(
+        `update clients set birthday = (${NOON} at time zone 'Asia/Tbilisi')::date - interval '30 years' where id = $1`,
+        [s.client],
+      );
+      await tx.unsafe(
+        `update client_memberships set starts_on_first_visit = false,
+                started_at = (${NOON} at time zone 'Asia/Tbilisi')::date - 9,
+                ends_at = (${NOON} at time zone 'Asia/Tbilisi')::date + 2 where client_id = $1`,
+        [s.client],
+      );
+      const limitedSent = async () =>
+        (
+          await tx`
+            select lg.trigger_key as k from push_trigger_log lg
+              join push_triggers pt on pt.key = lg.trigger_key and pt.format = 'packages' and pt.limited
+             where lg.user_id = ${s.user} order by lg.created_at desc`
+        ).map((r: { k: string }) => r.k);
+      const age = (days: number) =>
+        tx`update push_trigger_log set created_at = created_at - make_interval(days => ${days}::int) where user_id = ${s.user}`;
+
+      await run(tx);
+      expect(await limitedSent()).toEqual(["birthday"]);
+      // На следующий день — второе, ещё не отправленное.
+      await age(1);
+      await run(tx, 1);
+      expect(await limitedSent()).toEqual(["membership_expiring", "birthday"]);
+
+      // Третий повод за неделю ждёт; служебное (отмена занятия) уходит.
+      await age(1);
+      await enable(tx, "membership_not_started");
+      await tx`update client_memberships set created_at = created_at + interval '5 days' where client_id = ${s.client}`;
+      const e = await entry(tx, s, 24);
+      await book(tx, s, e);
+      await tx`delete from schedule_entries where id = ${e}`;
+      await run(tx, 2);
+      expect(await limitedSent()).toHaveLength(2);
+      expect(await sent(tx, "class_cancelled")).toHaveLength(1);
+
+      // Первое старше 7 дней — место освободилось.
+      await age(5);
+      await run(tx, 3);
+      expect((await limitedSent())[0]).toBe("membership_not_started");
+    });
+  });
+
+  test("после пробного просьба оценить тренера не занимает место предложения", async () => {
+    await scenario(async (tx) => {
+      const s = await seed(tx);
+      const [{ id: trial }] = await tx`
+        insert into memberships (studio_id, name, kind, visits_count, personal_count, duration_days, price, max_payments)
+        values (${s.studio}, 'Пробное', 'trial', 1, 0, 30, 14, 1) returning id`;
+      await tx`
+        insert into sales (studio_id, client_id, membership_id, total_amount, sold_at)
+        values (${s.studio}, ${s.client}, ${trial}, 14, current_date)`;
+      await actAsStaff(tx, s);
+      await attend(tx, s, -5);
+      await asServer(tx);
+      await run(tx);
+      expect(await sent(tx, "trial_followup")).toHaveLength(1);
+      expect(await sent(tx, "rate_trainer")).toHaveLength(0);
     });
   });
 

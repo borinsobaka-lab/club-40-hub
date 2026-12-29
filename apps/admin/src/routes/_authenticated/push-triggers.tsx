@@ -50,7 +50,9 @@ import { getPushServiceStatus } from "@/lib/push.functions";
 import { plural } from "@/lib/payroll";
 import {
   PUSH_TRIGGERS,
+  TRIGGER_BLOCKS,
   TRIGGER_GROUPS,
+  TRIGGER_LIMIT,
   cleanParams,
   hourLabel,
   insertAt,
@@ -66,7 +68,8 @@ import { cn } from "@/lib/utils";
  * Триггерные уведомления: автоматические пуши клиентам по событиям
  * (напоминание о занятии, отмена, абонемент заканчивается, платёж…):
  * включение, тексты на трёх языках, параметры. Когда и кому уходит — решает база
- * (db/migrations/2026-10-15_push_triggers.sql), отправляет сервер админки
+ * (db/migrations/2026-10-15_push_triggers.sql; блоки и лимит —
+ * 2026-12-29_zzzzzzzzz_push_return_triggers.sql), отправляет сервер админки
  * вместе с рассылками (lib/push/push-worker.server.ts); каталог с подписями
  * и переменными — lib/push-triggers.ts.
  */
@@ -198,28 +201,39 @@ function PushTriggersPage() {
             2026-10-15_push_triggers.sql).
           </InfoNote>
         ) : (
-          TRIGGER_GROUPS.map((g) => {
-            const items = defs
-              .filter((d) => d.group === g.key)
-              .map((def) => ({ def, row: formatRows.find((r) => r.key === def.key) }))
-              .filter((x): x is { def: TriggerDef; row: TriggerRow } => !!x.row);
-            if (items.length === 0) return null;
-            return (
-              <section key={g.key} className="space-y-3">
-                <h2 className="text-lg font-semibold">{g.title}</h2>
-                {items.map(({ def, row }) => (
-                  <TriggerCard
-                    key={def.key}
-                    def={def}
-                    row={row}
-                    stats={stats.find((s) => s.trigger_key === def.key)}
-                    onToggle={(v) => toggle(row, v)}
-                    onEdit={() => setEditing({ def, row })}
-                  />
-                ))}
-              </section>
-            );
-          })
+          TRIGGER_BLOCKS.map((block) => (
+            <section key={block.title} className="space-y-5 pt-2">
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <h2 className="text-xl font-semibold">{block.title}</h2>
+                  <p className="text-sm text-muted-foreground">{block.lead}</p>
+                </div>
+                {block.limited ? <LimitNote /> : null}
+              </div>
+              {TRIGGER_GROUPS.map((g) => {
+                const items = defs
+                  .filter((d) => d.group === g.key && !!d.limited === block.limited)
+                  .map((def) => ({ def, row: formatRows.find((r) => r.key === def.key) }))
+                  .filter((x): x is { def: TriggerDef; row: TriggerRow } => !!x.row);
+                if (items.length === 0) return null;
+                return (
+                  <div key={g.key} className="space-y-3">
+                    <h3 className="font-semibold">{g.title}</h3>
+                    {items.map(({ def, row }) => (
+                      <TriggerCard
+                        key={def.key}
+                        def={def}
+                        row={row}
+                        stats={stats.find((s) => s.trigger_key === def.key)}
+                        onToggle={(v) => toggle(row, v)}
+                        onEdit={() => setEditing({ def, row })}
+                      />
+                    ))}
+                  </div>
+                );
+              })}
+            </section>
+          ))
         )}
       </div>
 
@@ -237,6 +251,26 @@ function PushTriggersPage() {
         </DialogContent>
       </Dialog>
     </AdminShell>
+  );
+}
+
+/** Лимит блока «Возвраты и абонементы» — чтобы администраторы знали, почему пуш не ушёл. */
+function LimitNote() {
+  const { perWeek, perDay } = TRIGGER_LIMIT;
+  const n = (v: number) => `${v} ${plural(v, ["уведомления", "уведомлений", "уведомлений"])}`;
+  return (
+    <InfoNote variant="info" className="space-y-1">
+      <div className="font-medium">
+        Один клиент получает не больше {n(perWeek)} этого блока за 7 дней и не больше {perDay} в
+        день
+      </div>
+      <p>
+        Считаются все триггеры блока вместе. Если подошло сразу несколько, первым уходит более
+        важный: например, конец абонемента важнее просьбы оценить тренера. Остальные ждут своей
+        очереди и уходят позже, если ещё актуальны.
+      </p>
+      <p>Рассылки из «Пуш-уведомлений» и сервисные триггеры в лимит не входят.</p>
+    </InfoNote>
   );
 }
 
@@ -336,6 +370,8 @@ const SAMPLES: Record<ContentLang, Record<string, string>> = {
     amount: "150",
     substitute: "Нино",
     replaced: "Ольга",
+    was: "сегодня в 15:00",
+    count: "10",
   },
   en: {
     name: "Anna",
@@ -351,6 +387,8 @@ const SAMPLES: Record<ContentLang, Record<string, string>> = {
     amount: "150",
     substitute: "Nino",
     replaced: "Olga",
+    was: "today at 15:00",
+    count: "10",
   },
   ka: {
     name: "ანა",
@@ -366,6 +404,8 @@ const SAMPLES: Record<ContentLang, Record<string, string>> = {
     amount: "150",
     substitute: "ნინო",
     replaced: "ოლგა",
+    was: "დღეს 15:00-ზე",
+    count: "10",
   },
 };
 

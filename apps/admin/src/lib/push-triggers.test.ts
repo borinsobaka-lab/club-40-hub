@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   MASSAGE_TRIGGERS,
   PUSH_TRIGGERS,
+  TRIGGER_LIMIT,
   cleanParams,
   insertAt,
   templateVars,
@@ -17,9 +18,18 @@ const MIGRATION = [
   "2026-10-15_push_triggers.sql",
   "2026-11-05_zz_trainer_app.sql",
   "2026-11-17_waitlist_spot_push.sql",
+  "2026-12-29_zzzzzzzzz_push_return_triggers.sql",
 ]
   .map((f) => readFileSync(new URL(`../../../../db/migrations/${f}`, import.meta.url), "utf8"))
   .join("\n");
+
+const RETURNS_SQL = readFileSync(
+  new URL(
+    "../../../../db/migrations/2026-12-29_zzzzzzzzz_push_return_triggers.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
 
 const MASSAGE_SQL = readFileSync(
   new URL(
@@ -64,6 +74,21 @@ describe("каталог триггеров", () => {
       expect(chunk).toContain("{name}");
       expect(unknownVars([chunk], t.vars)).toEqual([]);
     }
+  });
+
+  test("блок с лимитом и числа лимита — как в базе", () => {
+    const start = RETURNS_SQL.indexOf("set limited = true, priority = v.priority");
+    const chunk = RETURNS_SQL.slice(start, RETURNS_SQL.indexOf(") as v(key, priority)", start));
+    const inBase = [...chunk.matchAll(/\('(\w+)', \d+\)/g)].map((m) => m[1]).sort();
+    expect(inBase.length).toBeGreaterThan(0);
+    expect(
+      PUSH_TRIGGERS.filter((t) => t.limited)
+        .map((t) => t.key)
+        .sort(),
+    ).toEqual(inBase);
+    expect(RETURNS_SQL).toContain(`then 1 else ${TRIGGER_LIMIT.perWeek} end`);
+    expect(TRIGGER_LIMIT.perDay).toBe(1);
+    expect(RETURNS_SQL).toContain("v_today = 0");
   });
 
   test("описание учитывает параметры", () => {
