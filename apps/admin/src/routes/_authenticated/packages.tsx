@@ -9,6 +9,7 @@ import { useActiveStudioId } from "@/hooks/use-active-studio";
 import { useCatalogStudioIds } from "@/hooks/use-catalog-studios";
 import { supabase } from "@/integrations/supabase/client";
 import { unwrap } from "@/lib/query";
+import { getAppPaymentsMode } from "@/lib/app-payments/payments.functions";
 import { formatMoney } from "@/lib/format";
 import {
   MEMBERSHIP_KIND_LABEL,
@@ -156,6 +157,8 @@ type Package = {
   /** Подарочных массажей (2026-12-28_zzz_massage.sql). */
   massages_count: number;
   is_active: boolean;
+  /** Доступна покупка в приложении — кнопка «Оплатить» (2026-12-29, KEEPZ). */
+  app_purchase: boolean;
   /** Порядок в таблице и в приложении (по возрастанию, перетаскивание строк). */
   sort_order: number;
   /** Тег справа от названия в приложении и его вид. */
@@ -178,7 +181,7 @@ type Package = {
 type PackageDraft = Omit<Package, "id" | "studio_id" | "sort_order">;
 
 const COLUMNS =
-  "id, studio_id, name, description, visits_count, duration_days, price, max_payments, kind, personal_count, diagnostics_count, massages_count, is_active, sort_order, tag_text, tag_style, gift_text, full_price, savings_amount, price_per_class, benefits, translations";
+  "id, studio_id, name, description, visits_count, duration_days, price, max_payments, kind, personal_count, diagnostics_count, massages_count, is_active, app_purchase, sort_order, tag_text, tag_style, gift_text, full_price, savings_amount, price_per_class, benefits, translations";
 
 /** «Тренировок» в таблице: обычные и персональные по типу номенклатуры. */
 function trainingsLabel(p: Package) {
@@ -431,7 +434,12 @@ function PackagesPage() {
                           label: "Дублировать",
                           icon: Copy,
                           onSelect: () =>
-                            openCreate({ ...p, name: `${p.name} (копия)`, is_active: true }),
+                            openCreate({
+                              ...p,
+                              name: `${p.name} (копия)`,
+                              is_active: true,
+                              app_purchase: false,
+                            }),
                         },
                         { label: "Редактировать", icon: Pencil, onSelect: () => openEdit(p) },
                         {
@@ -505,6 +513,9 @@ function PackagesPage() {
                                 <StatusChip tone="positive">Активен</StatusChip>
                               ) : (
                                 <StatusChip tone="neutral">Скрыт</StatusChip>
+                              )}
+                              {p.is_active && p.app_purchase && (
+                                <Badge variant="outline">Оплата в приложении</Badge>
                               )}
                             </div>
                           )}
@@ -607,6 +618,14 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
     !!item && (item.kind === "carryover") !== (k === "carryover");
   const [maxPayments, setMaxPayments] = useState(String(init?.max_payments ?? 1));
   const [isActive, setIsActive] = useState(init?.is_active ?? true);
+  const [appPurchase, setAppPurchase] = useState(init?.app_purchase ?? false);
+  // Оплачивают в приложении только пакеты тренировок и персональных.
+  const canPurchase = kind === "package" || kind === "personal";
+  const { data: payments } = useQuery({
+    queryKey: ["app-payments-mode"],
+    queryFn: () => getAppPaymentsMode(),
+    staleTime: 60_000,
+  });
   const [tagText, setTagText] = useState(init?.tag_text ?? "");
   const [tagStyle, setTagStyle] = useState<TagStyle>(init?.tag_style ?? "soft");
   const [giftText, setGiftText] = useState(init?.gift_text ?? "");
@@ -641,6 +660,7 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
         kind,
         // В приложении не продаётся: витрина показывает только is_active.
         is_active: false,
+        app_purchase: false,
         tag_text: null,
         tag_style: null,
         gift_text: null,
@@ -706,6 +726,11 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
       toast.error("Укажите стоимость");
       return;
     }
+    const purchase = canPurchase && isActive && appPurchase;
+    if (purchase && priceNum <= 0) {
+      toast.error("Для покупки в приложении стоимость должна быть больше 0");
+      return;
+    }
     // Витринные «полная стоимость» и «выгода» — необязательные, вручную.
     const optionalMoney = (v: string) => {
       const t = v.trim().replace(",", ".");
@@ -759,6 +784,7 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
       // Разовое в приложении не показывается (его отсекает тип), is_active
       // ему не нужен — держим включённым.
       is_active: isSingle ? true : isActive,
+      app_purchase: purchase,
       tag_text: tagText.trim() || null,
       tag_style: hasTag ? tagStyle : null,
       gift_text: giftText.trim() || null,
@@ -1061,6 +1087,25 @@ function PackageForm({ onOpenChange, studioId, item, draft, nextSortOrder, onSav
                   checked={isActive}
                   onCheckedChange={setIsActive}
                 />
+
+                {canPurchase && (
+                  <SwitchRow
+                    title="Доступна покупка в приложении"
+                    hint={
+                      (isActive
+                        ? "Клиент без действующего абонемента увидит кнопку «Оплатить» и заплатит полную стоимость одним платежом."
+                        : "Сначала включите показ в мобильном приложении.") +
+                      (payments?.mode === "off"
+                        ? " Оплата KEEPZ ещё не подключена: пока кнопки не будет."
+                        : payments?.mode === "test"
+                          ? " KEEPZ в тестовом режиме: кнопку видят только сотрудники портала."
+                          : "")
+                    }
+                    checked={isActive && appPurchase}
+                    onCheckedChange={setAppPurchase}
+                    disabled={!isActive}
+                  />
+                )}
               </>
             )}
 

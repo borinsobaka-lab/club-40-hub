@@ -15,7 +15,9 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as LCodeRouteImport } from './routes/l/$code'
 import { Route as ApiVersionRouteImport } from './routes/api/version'
 import { Route as ApiPhoneLoginRouteImport } from './routes/api/phone-login'
+import { Route as ApiKeepzCallbackRouteImport } from './routes/api/keepz-callback'
 import { Route as ApiAuthEmailRouteImport } from './routes/api/auth-email'
+import { Route as ApiAppPaymentsRouteImport } from './routes/api/app-payments'
 import { Route as AuthenticatedWorkoutsRouteImport } from './routes/_authenticated/workouts'
 import { Route as AuthenticatedWorkdaySettingsRouteImport } from './routes/_authenticated/workday-settings'
 import { Route as AuthenticatedTrainersRouteImport } from './routes/_authenticated/trainers'
@@ -149,9 +151,19 @@ const ApiPhoneLoginRoute = ApiPhoneLoginRouteImport.update({
   path: '/api/phone-login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiKeepzCallbackRoute = ApiKeepzCallbackRouteImport.update({
+  id: '/api/keepz-callback',
+  path: '/api/keepz-callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthEmailRoute = ApiAuthEmailRouteImport.update({
   id: '/api/auth-email',
   path: '/api/auth-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppPaymentsRoute = ApiAppPaymentsRouteImport.update({
+  id: '/api/app-payments',
+  path: '/api/app-payments',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedWorkoutsRoute = AuthenticatedWorkoutsRouteImport.update({
@@ -769,7 +781,9 @@ export interface FileRoutesByFullPath {
   '/trainers': typeof AuthenticatedTrainersRoute
   '/workday-settings': typeof AuthenticatedWorkdaySettingsRoute
   '/workouts': typeof AuthenticatedWorkoutsRoute
+  '/api/app-payments': typeof ApiAppPaymentsRoute
   '/api/auth-email': typeof ApiAuthEmailRoute
+  '/api/keepz-callback': typeof ApiKeepzCallbackRoute
   '/api/phone-login': typeof ApiPhoneLoginRoute
   '/api/version': typeof ApiVersionRoute
   '/l/$code': typeof LCodeRoute
@@ -879,7 +893,9 @@ export interface FileRoutesByTo {
   '/trainers': typeof AuthenticatedTrainersRoute
   '/workday-settings': typeof AuthenticatedWorkdaySettingsRoute
   '/workouts': typeof AuthenticatedWorkoutsRoute
+  '/api/app-payments': typeof ApiAppPaymentsRoute
   '/api/auth-email': typeof ApiAuthEmailRoute
+  '/api/keepz-callback': typeof ApiKeepzCallbackRoute
   '/api/phone-login': typeof ApiPhoneLoginRoute
   '/api/version': typeof ApiVersionRoute
   '/l/$code': typeof LCodeRoute
@@ -992,7 +1008,9 @@ export interface FileRoutesById {
   '/_authenticated/trainers': typeof AuthenticatedTrainersRoute
   '/_authenticated/workday-settings': typeof AuthenticatedWorkdaySettingsRoute
   '/_authenticated/workouts': typeof AuthenticatedWorkoutsRoute
+  '/api/app-payments': typeof ApiAppPaymentsRoute
   '/api/auth-email': typeof ApiAuthEmailRoute
+  '/api/keepz-callback': typeof ApiKeepzCallbackRoute
   '/api/phone-login': typeof ApiPhoneLoginRoute
   '/api/version': typeof ApiVersionRoute
   '/l/$code': typeof LCodeRoute
@@ -1106,7 +1124,9 @@ export interface FileRouteTypes {
     | '/trainers'
     | '/workday-settings'
     | '/workouts'
+    | '/api/app-payments'
     | '/api/auth-email'
+    | '/api/keepz-callback'
     | '/api/phone-login'
     | '/api/version'
     | '/l/$code'
@@ -1216,7 +1236,9 @@ export interface FileRouteTypes {
     | '/trainers'
     | '/workday-settings'
     | '/workouts'
+    | '/api/app-payments'
     | '/api/auth-email'
+    | '/api/keepz-callback'
     | '/api/phone-login'
     | '/api/version'
     | '/l/$code'
@@ -1328,7 +1350,9 @@ export interface FileRouteTypes {
     | '/_authenticated/trainers'
     | '/_authenticated/workday-settings'
     | '/_authenticated/workouts'
+    | '/api/app-payments'
     | '/api/auth-email'
+    | '/api/keepz-callback'
     | '/api/phone-login'
     | '/api/version'
     | '/l/$code'
@@ -1412,7 +1436,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiAppPaymentsRoute: typeof ApiAppPaymentsRoute
   ApiAuthEmailRoute: typeof ApiAuthEmailRoute
+  ApiKeepzCallbackRoute: typeof ApiKeepzCallbackRoute
   ApiPhoneLoginRoute: typeof ApiPhoneLoginRoute
   ApiVersionRoute: typeof ApiVersionRoute
   LCodeRoute: typeof LCodeRoute
@@ -1469,11 +1495,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPhoneLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/keepz-callback': {
+      id: '/api/keepz-callback'
+      path: '/api/keepz-callback'
+      fullPath: '/api/keepz-callback'
+      preLoaderRoute: typeof ApiKeepzCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth-email': {
       id: '/api/auth-email'
       path: '/api/auth-email'
       fullPath: '/api/auth-email'
       preLoaderRoute: typeof ApiAuthEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app-payments': {
+      id: '/api/app-payments'
+      path: '/api/app-payments'
+      fullPath: '/api/app-payments'
+      preLoaderRoute: typeof ApiAppPaymentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/workouts': {
@@ -2412,7 +2452,9 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiAppPaymentsRoute: ApiAppPaymentsRoute,
   ApiAuthEmailRoute: ApiAuthEmailRoute,
+  ApiKeepzCallbackRoute: ApiKeepzCallbackRoute,
   ApiPhoneLoginRoute: ApiPhoneLoginRoute,
   ApiVersionRoute: ApiVersionRoute,
   LCodeRoute: LCodeRoute,

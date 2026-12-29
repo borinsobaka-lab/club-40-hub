@@ -2,6 +2,7 @@ import { startAccessSync } from "./lib/access/sync.server";
 import { startCrmAutomations } from "./lib/crm/automation-worker.server";
 import { errorResponse } from "./lib/error-page";
 import { startKbTrashPurge } from "./lib/kb/trash-purge.server";
+import { startAppPayments } from "./lib/app-payments/service.server";
 import { startPushWorker } from "./lib/push/push-worker.server";
 
 // Серверная точка входа (vite.config: tanstackStart({ server: { entry: "server" } })).
@@ -16,6 +17,8 @@ startKbTrashPurge();
 startAccessSync();
 // CRM: автоматизации этапов — задачи, очередь ответственных, сообщения.
 startCrmAutomations();
+// Оплата абонементов в приложении: статусы у KEEPZ, выдача оплаченного.
+startAppPayments();
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
