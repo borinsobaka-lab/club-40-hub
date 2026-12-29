@@ -1644,9 +1644,15 @@ AUTH_SETUP.md.
   AUDIO_ANALYTICS.md): `db/migrations/2026-12-28_zzzz_audio_analytics.sql` —
   таблицы `audio_*` закрыты всем, кроме роли `audio_worker` (сервис
   `integrations/audio-analytics`, пароль ставит владелец); портал — только RPC
-  `audio_*`, они сами проверяют права. Права — сетевые `audio.own` (свои смены:
-  сотрудник по имени или `audio_people`) / `audio.view` / `audio.manage`, вне
-  модели прав — владелец клуба (`audio_has`). Смена — `audio_recordings`
+  `audio_*`, они сами проверяют права. Права — сетевые, по
+  подразделам (решение владельца 2026-12-29,
+  `db/migrations/2026-12-29_zzzzz_audio_sections_access.sql`): `audio.dashboard` /
+  `.shifts` / `.agreements` / `.script` / `.metrics` / `.app` / `.settings`, чужие
+  смены — `audio.view` (иначе только свои: `audio_people`), разбор и удаление —
+  `audio.manage`; `audio.own` больше нет; вне модели прав — владелец клуба
+  (`audio_has`). Там же актуальные `audio_need`, `audio_status`, `audio_directory`,
+  `audio_people_list`, `access_grant_problem`; в остальных `audio_*` заменена
+  строка проверки права. Смена — `audio_recordings`
   (статус = очередь: `recording` → `uploaded` → `queued` → `processing` → `done`
   / `error`; разбор платный, запускает только кнопка), разговоры
   `audio_dialogs`, реплики `audio_turns`, оценки `audio_evaluations` по

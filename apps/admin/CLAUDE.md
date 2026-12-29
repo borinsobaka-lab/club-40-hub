@@ -462,7 +462,8 @@ CLAUDE.md, настройка — AGENT_TASKS.md, Задача 17.
     договорённости, скрипт для ИИ — поля в `lib/audio/script.ts`, метрики,
     приложение, настройки; 2026-12-28, устройство —
     AUDIO_ANALYTICS.md): пункты — `AUDIO_ITEMS` в `lib/nav-sections.ts`, права
-    `audio.own` / `audio.view` / `audio.manage`, код — `lib/audio/`,
+    у каждого подраздела свои (`AUDIO_PAGE_RIGHT`), чужие смены — `audio.view`,
+    разбор — `audio.manage`, код — `lib/audio/`,
     `components/audio/`; данные — только RPC (`lib/audio/data.ts`), звук и
     загрузка сборки — сервис по пропуску (`audioFileUrl`, `uploadRelease`).
     «База знаний» (/kb — в последнюю открытую базу; см. «База знаний»

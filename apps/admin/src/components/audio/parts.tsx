@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 
+import { StaffOption } from "@/components/employee-photo";
 import {
   Select,
   SelectContent,
@@ -134,8 +135,8 @@ export function PersonFilter({
       <SelectContent>
         <SelectItem value={ALL}>Все сотрудники</SelectItem>
         {data?.trainers.map((t) => (
-          <SelectItem key={t.id} value={t.id}>
-            {t.name}
+          <SelectItem key={t.id} value={t.id} textValue={t.name}>
+            <StaffOption name={t.name} photo={t.photo_url} />
           </SelectItem>
         ))}
       </SelectContent>

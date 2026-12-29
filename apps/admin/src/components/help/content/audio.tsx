@@ -121,7 +121,10 @@ export const topics: HelpTopic[] = [
     lead: "По каким правилам ИИ ставит оценки.",
     icon: Settings,
     pages: ["/audio/script", "/audio/metrics", "/audio/app", "/audio/settings"],
-    visible: opens("/audio/settings"),
+    visible: (access) =>
+      ["/audio/script", "/audio/metrics", "/audio/app", "/audio/settings"].some((p) =>
+        opens(p)(access),
+      ),
     Body: Setup,
   },
 ];

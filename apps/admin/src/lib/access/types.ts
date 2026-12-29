@@ -4,7 +4,7 @@
  */
 
 export type PermScope = "studio" | "network";
-export type PermBlock = "club" | "dashboard" | "sections" | "knowledge" | "admin";
+export type PermBlock = "club" | "dashboard" | "audio" | "sections" | "knowledge" | "admin";
 
 /** Право из каталога access_permissions. */
 export type PermissionDef = {
