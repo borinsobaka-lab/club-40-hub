@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 
+import { useAdminAccess } from "@/hooks/use-admin-access";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -15,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
+import { hasRight } from "@/lib/admin-access";
 import { audioStatusQuery, useAudioAction } from "@/lib/audio/data";
 import {
   AGREEMENT_STATUS,
@@ -41,6 +43,7 @@ export function AgreementList({
   shiftId?: string;
   showPerson?: boolean;
 }) {
+  const access = useAdminAccess();
   const { data: status } = useQuery(audioStatusQuery);
   const { run, busy } = useAudioAction();
   const { confirm, confirmDialog } = useConfirm();
@@ -68,6 +71,8 @@ export function AgreementList({
               <p className="text-xs text-muted-foreground">
                 {a.recording_id === shiftId ? (
                   "Эта смена"
+                ) : !hasRight(access, "audio.shifts") ? (
+                  `Смена ${formatDate(a.day_date)}`
                 ) : (
                   <Link
                     to="/audio/shifts/$shiftId"

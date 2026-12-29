@@ -392,7 +392,9 @@ export function AppSidebar() {
                             {
                               key: "audio",
                               label: "Разговоры",
-                              items: AUDIO_WORK_ITEMS.map((i) =>
+                              items: AUDIO_WORK_ITEMS.filter((i) =>
+                                canOpenPath(access, studioId, i.url),
+                              ).map((i) =>
                                 i.url === AUDIO_AGREEMENTS_URL ? { ...i, badge: audioOpen } : i,
                               ),
                             },

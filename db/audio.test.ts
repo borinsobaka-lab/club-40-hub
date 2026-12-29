@@ -93,9 +93,11 @@ describe.skipIf(!url)("Аудиоаналитика (база)", () => {
       await tx`insert into studios (name, format) values ('Клуб Б', 'packages') returning id`;
     const anna = await trainer(tx, "Анна", "admin", a);
     const keto = await trainer(tx, "Кето", "senior_admin", b);
-    const boss = await person(tx, a, "Босс", ["audio.manage"]);
-    const viewer = await person(tx, a, "Старшая", ["audio.view"]);
-    const desk = await person(tx, a, "Анна Админ", ["audio.own"]);
+    const work = ["audio.dashboard", "audio.shifts", "audio.agreements"];
+    const setup = ["audio.script", "audio.metrics", "audio.app", "audio.settings"];
+    const boss = await person(tx, a, "Босс", [...work, ...setup, "audio.manage"]);
+    const viewer = await person(tx, a, "Старшая", [...work, "audio.view"]);
+    const desk = await person(tx, a, "Анна Админ", work);
     const other = await person(tx, a, "Посторонний", []);
     const [{ id: metric }] =
       await tx`insert into audio_metrics (name, prompt) values ('Продажа', 'Оцени качество продажи') returning id`;
@@ -158,6 +160,71 @@ describe.skipIf(!url)("Аудиоаналитика (база)", () => {
       expect((await tx`select audio_days(${tx.array([s.b], "uuid")}) as d`)[0].d.total).toBe(2);
       expect((await tx`select audio_turns_of(${dlg}) as t`)[0].t[0].text).toBe("Здравствуйте");
       expect(await failure(tx, () => tx`select audio_delete(${mine})`)).toContain("Нет доступа");
+    }));
+
+  test("подразделы: право открывает только свой, «все смены» — отдельно", () =>
+    scenario(async (tx) => {
+      const s = await setup(tx);
+      const id = await shift(tx, { studio_id: s.a, trainer_id: s.anna, date: "2026-12-01" });
+      const calls: Record<string, () => Promise<unknown>> = {
+        dashboard: () => tx`select audio_summary('2026-12-01', '2026-12-02')`,
+        shifts: () => tx`select audio_days()`,
+        agreements: () => tx`select audio_agreements_list()`,
+        script: () => tx`select audio_script_get()`,
+        metrics: () => tx`select audio_metrics_list()`,
+        app: () => tx`select audio_releases_list()`,
+        settings: () => tx`select audio_people_list()`,
+      };
+      for (const own of Object.keys(calls)) {
+        await asOwner(tx);
+        const user = await person(tx, s.a, `Только ${own}`, [`audio.${own}`]);
+        await as(tx, user);
+        expect((await tx`select audio_status() as s`)[0].s.can_view_all).toBe(false);
+        for (const [key, run] of Object.entries(calls)) {
+          const error = await failure(tx, run);
+          if (key === own) expect(error).toBeNull();
+          else expect(error).toContain("Нет доступа");
+        }
+        // Имена сотрудников — только тому, кто видит все смены или связывает людей.
+        const dir = (await tx`select audio_directory() as d`)[0].d;
+        expect(dir.trainers.length > 0).toBe(own === "settings");
+      }
+      // «Все смены» без «Смен» саму смену не открывают.
+      await asOwner(tx);
+      const lead = await person(tx, s.a, "Без смен", ["audio.agreements", "audio.view"]);
+      await as(tx, lead);
+      for (const run of [
+        () => tx`select audio_report(${id})`,
+        () => tx`select audio_ticket('audio', ${id})`,
+        () => tx`select audio_review_set(${id}, true)`,
+        () => tx`select audio_process(${id})`,
+      ])
+        expect(await failure(tx, run)).toContain("Нет доступа");
+    }));
+
+  test("роль «Администратор клуба»: три подраздела и только свои; суперадминистратору — всё", () =>
+    scenario(async (tx) => {
+      const keys = async (system: string) =>
+        (
+          await tx`select rp.perm_key as k from access_role_permissions rp join access_roles r on r.id = rp.role_id
+                    where r.system_key = ${system} and rp.perm_key like 'audio.%' order by 1`
+        ).map((r) => r.k);
+      expect(await keys("studio_admin")).toEqual([
+        "audio.agreements",
+        "audio.dashboard",
+        "audio.shifts",
+      ]);
+      await tx`set local session_replication_role = replica`;
+      const [{ id }] =
+        await tx`insert into auth.users (email) values (${`u-${crypto.randomUUID()}@example.com`}) returning id`;
+      await tx`set local session_replication_role = origin`;
+      await tx`insert into portal_users (user_id) values (${id}) on conflict do nothing`;
+      await tx`insert into access_assignments (role_id, subject_type, user_id, scope_type)
+               select id, 'user', ${id}, 'all' from access_roles where system_key = 'superadmin'`;
+      await tx`select access_flush()`;
+      const [{ rights }] =
+        await tx`select array_to_json(rights) as rights from access_user_rights where user_id = ${id}`;
+      expect(rights.filter((r: string) => r.startsWith("audio."))).toHaveLength(9);
     }));
 
   test("очередь: завершить, обработать, удалить; файлы уходят на стирание", () =>

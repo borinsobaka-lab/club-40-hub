@@ -6,6 +6,7 @@ import { canOpenRail, hasRight } from "@/lib/admin-access";
 import { useUnreadConversations } from "@/lib/crm/data";
 import {
   ADMIN_SECTIONS,
+  AUDIO_ITEMS,
   CRM_URL,
   DASHBOARD_ITEMS,
   MANAGE_GROUPS,
@@ -60,9 +61,11 @@ export function useRailEntries(): {
   const withUrl = (section: RailSection): RailSection => {
     if (section.key === "crm")
       return canOpenPath(access, studioId, CRM_URL) ? section : { ...section, url: SCRIPTS_URL };
-    // «Дашборд» старшего тренера — только его раздел.
-    if (section.key === "dashboard") {
-      const url = DASHBOARD_ITEMS.map((i) => i.url).find((u) => canOpenPath(access, studioId, u));
+    // «Дашборд» старшего тренера — только его раздел; у «Аудиоаналитики»
+    // подразделы тоже открываются по одному.
+    if (section.key === "dashboard" || section.key === "audio") {
+      const items = section.key === "audio" ? AUDIO_ITEMS : DASHBOARD_ITEMS;
+      const url = items.map((i) => i.url).find((u) => canOpenPath(access, studioId, u));
       return { ...section, url: url ?? section.url };
     }
     if (section.key !== "manage") return section;
