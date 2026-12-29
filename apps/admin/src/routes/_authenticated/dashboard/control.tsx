@@ -23,9 +23,11 @@ import { useCommentStats, type CommentStats } from "@/lib/client-comments";
 import { formatPhoneDisplay } from "@/lib/contacts";
 import {
   CONTROL_BALANCE,
+  CONTROL_INACTIVE_DAYS,
   CONTROL_LIVE_STATES,
   CONTROL_NEXT_STATES,
   CONTROL_RULES,
+  CONTROL_COLUMNS,
   CONTROL_RULE_ORDER,
   commentLag,
   controlClientName,
@@ -40,6 +42,7 @@ import {
   type ControlItem,
   type ControlRuleKey,
   type ControlSale,
+  type InactiveClient,
   type QueuedRenewal,
 } from "@/lib/dashboard-control";
 import { loadSnapshotMetrics, reportErrors } from "@/lib/dashboard-data";
@@ -82,8 +85,8 @@ export const Route = createFileRoute("/_authenticated/dashboard/control")({
  * день клубов и анализ (WorkdayTeam, 2026-12-28, только руководству), ниже — сводка за секунду
  * (lib/dashboard-pulse.ts): «Бизнес» с начала месяца и «Работа
  * администраторов» сейчас. Ниже — абонементы, по клиентам которых давно не
- * писали комментарий, — просрочен платёж, заканчивается срок, мало
- * тренировок. Правила и подписи — lib/dashboard-control.ts. Данные — вью
+ * писали комментарий, — перестали ходить (2026-12-29), просрочен платёж,
+ * заканчивается срок, мало тренировок. Правила и подписи — lib/dashboard-control.ts. Данные — вью
  * client_packages_list (как «Абонементы»: продажи выбранных клубов) и
  * сводка комментариев client_comment_stats. Период дашборда не нужен —
  * всё «на сейчас» и «с начала месяца».
@@ -128,6 +131,28 @@ function chunks<T>(items: T[], size = 100) {
   return out;
 }
 
+/** «Перестали ходить»: кого показать — решает база, строки — из той же вью. */
+async function loadInactive(clubIds: string[]): Promise<ControlSale[]> {
+  const found = await loadAll<InactiveClient>((lo, hi) =>
+    supabase
+      .rpc("control_inactive_clients", { p_studio_ids: clubIds, p_days: CONTROL_INACTIVE_DAYS })
+      .order("sale_id")
+      .range(lo, hi),
+  );
+  const bySale = new Map(found.map((x) => [x.sale_id, x]));
+  const rows = await Promise.all(
+    chunks([...bySale.keys()]).map(async (part) => {
+      const { data, error } = await supabase
+        .from("client_packages_list")
+        .select(COLUMNS)
+        .in("id", part);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as unknown as ControlSale[];
+    }),
+  );
+  return rows.flat().map((r) => ({ ...r, inactive: bySale.get(r.id) }));
+}
+
 type ControlData = {
   rules: Record<ControlRuleKey, ControlSale[]>;
   /** Ссылки amoCRM клиентов: строкам не нужно запрашивать каждой свою. */
@@ -138,7 +163,8 @@ async function loadControl(clubIds: string[]): Promise<ControlData> {
   const today = todayISO();
   const ending = endingWindow(today);
   const base = () => supabase.from("client_packages_list").select(COLUMNS).in("studio_id", clubIds);
-  const [overdue, endingRows, balance] = await Promise.all([
+  const [inactive, overdue, endingRows, balance] = await Promise.all([
+    loadInactive(clubIds),
     loadAll<ControlSale>((lo, hi) =>
       base().eq("payment_state", "overdue").order("id").range(lo, hi),
     ),
@@ -164,7 +190,9 @@ async function loadControl(clubIds: string[]): Promise<ControlData> {
   // посещения) — в любом клубе сети: такому клиенту про окончание и
   // остаток писать нечего.
   const candidates = [...new Set([...endingRows, ...balance].map((r) => r.client_id))];
-  const all = [...new Set([...overdue, ...endingRows, ...balance].map((r) => r.client_id))];
+  const all = [
+    ...new Set([...inactive, ...overdue, ...endingRows, ...balance].map((r) => r.client_id)),
+  ];
   const [queued, crmRows] = await Promise.all([
     Promise.all(
       chunks(candidates).map((part) =>
@@ -194,6 +222,7 @@ async function loadControl(clubIds: string[]): Promise<ControlData> {
   const crm = new Map(crmRows.flat().map((c) => [c.id, c.crm_link ?? null]));
   return {
     rules: {
+      inactive,
       overdue,
       ending: endingRows.filter((r) => !isRenewed(r, renewed)),
       balance: balance.filter((r) => !isRenewed(r, renewed)),
@@ -257,20 +286,24 @@ function ControlBody(view: DashboardView) {
     <>
       <WorkdayTeam clubs={view.clubs} />
       <Pulse view={view} control={summary} controlFailed={query.isError || comments.isError} />
-      <div id="control-lists" className="grid scroll-mt-4 items-start gap-3 xl:grid-cols-3">
-        {CONTROL_RULE_ORDER.map((key) => (
-          <RulePanel
-            key={key}
-            rule={key}
-            sales={rules?.[key]}
-            stats={comments.byClient}
-            seen={seen}
-            loading={query.isLoading || (!!rules && !statsReady)}
-            error={query.isError || comments.isError}
-            today={today}
-            crm={query.data?.crm}
-            showClub={multiClub}
-          />
+      <div id="control-lists" className="grid scroll-mt-4 items-start gap-3 lg:grid-cols-2">
+        {CONTROL_COLUMNS.map((keys) => (
+          <div key={keys[0]} className="min-w-0 space-y-3">
+            {keys.map((key) => (
+              <RulePanel
+                key={key}
+                rule={key}
+                sales={rules?.[key]}
+                stats={comments.byClient}
+                seen={seen}
+                loading={query.isLoading || (!!rules && !statsReady)}
+                error={query.isError || comments.isError}
+                today={today}
+                crm={query.data?.crm}
+                showClub={multiClub}
+              />
+            ))}
+          </div>
         ))}
       </div>
     </>
@@ -555,7 +588,7 @@ function Pulse({
         href: "#control-lists",
         lines: control && [
           control.clients
-            ? `просрочка ${control.byRule.overdue} · срок ${control.byRule.ending} · остаток ${control.byRule.balance}`
+            ? `не ходят ${control.byRule.inactive} · просрочка ${control.byRule.overdue} · срок ${control.byRule.ending} · остаток ${control.byRule.balance}`
             : "со всеми на связи",
         ],
       },
@@ -631,8 +664,11 @@ function RulePanel({
   const [limit, setLimit] = useState(PAGE);
   const spec = CONTROL_RULES[rule];
   const items = useMemo(
-    () => (sales && !loading ? controlItems(sales, stats, seen) : undefined),
-    [sales, stats, seen, loading],
+    () =>
+      sales && !loading
+        ? controlItems(sales, stats, seen, new Date(), rule === "inactive")
+        : undefined,
+    [sales, stats, seen, loading, rule],
   );
   const open = items?.filter((x) => !x.done).length;
 
@@ -654,6 +690,7 @@ function RulePanel({
         )
       }
     >
+      {spec.note && <p className="-mt-1 mb-3 text-xs text-muted-foreground">{spec.note}</p>}
       {loading ? (
         <DashboardControlRowsSkeleton />
       ) : error || !items || !sales ? (

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/format";
 import { defaultPeriod, periodLabel, type PeriodKey } from "@/lib/payroll";
 import { STAFF_ITEMS } from "@/lib/nav-sections";
-import { CONTROL_RULES, CONTROL_RULE_ORDER } from "@/lib/dashboard-control";
+import { CONTROL_RULES, CONTROL_COLUMNS } from "@/lib/dashboard-control";
 import { PULSE_GROUPS } from "@/lib/dashboard-pulse";
 import { PulseSection, PulseTile } from "@/components/dashboard/pulse-tiles";
 import { SCHEDULE_SKELETON_HOURS, isScheduleSkeletonCell } from "@/lib/page-skeleton-layout";
@@ -2732,7 +2732,7 @@ export function DashboardCoachPageSkeleton() {
   );
 }
 
-/** «Руководителю»: три списка проверок (routes/_authenticated/dashboard/control.tsx). */
+/** «Руководителю»: четыре списка проверок (routes/_authenticated/dashboard/control.tsx). */
 export function DashboardControlSkeleton() {
   return (
     <>
@@ -2747,11 +2747,20 @@ export function DashboardControlSkeleton() {
           </PulseSection>
         ))}
       </div>
-      <div className="grid gap-3 xl:grid-cols-3">
-        {CONTROL_RULE_ORDER.map((key) => (
-          <DashboardChartSkeleton key={key} title={CONTROL_RULES[key].title}>
-            <DashboardControlRowsSkeleton />
-          </DashboardChartSkeleton>
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        {CONTROL_COLUMNS.map((keys) => (
+          <div key={keys[0]} className="min-w-0 space-y-3">
+            {keys.map((key) => (
+              <DashboardChartSkeleton key={key} title={CONTROL_RULES[key].title}>
+                {CONTROL_RULES[key].note && (
+                  <p className="-mt-1 mb-3 text-xs text-muted-foreground">
+                    {CONTROL_RULES[key].note}
+                  </p>
+                )}
+                <DashboardControlRowsSkeleton />
+              </DashboardChartSkeleton>
+            ))}
+          </div>
         ))}
       </div>
     </>
