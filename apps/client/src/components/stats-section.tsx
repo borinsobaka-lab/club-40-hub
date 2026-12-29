@@ -6,7 +6,6 @@ import {
   DumbbellLargeMinimalistic,
   ChartSquare,
   Cup,
-  Target,
   Fire as FireIcon,
   ChartSquare as DonutIcon,
 } from "@solar-icons/react";
@@ -385,57 +384,86 @@ function MonthGoalCard({ goal: g, hint }: { goal: MonthGoal; hint: string | null
   const left = Math.max(0, g.goal - g.done);
   const reached = left === 0;
   return (
-    <div className={`mx-4 mb-3 rounded-2xl p-5 ${reached ? "bg-emerald-500/10" : "bg-primary/10"}`}>
-      <div className="flex items-center gap-3">
-        <span
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ${
-            reached ? "bg-emerald-500" : "bg-primary"
-          }`}
-        >
-          {reached ? <Cup size={24} weight="Bold" /> : <Target size={24} weight="Bold" />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-lg font-semibold leading-tight">{t("Цель на месяц")}</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {t.plural(g.daysLeft, "остался {n} день|осталось {n} дня|осталось {n} дней")}
-          </p>
-        </div>
-        <div className="shrink-0 whitespace-nowrap tabular-nums">
-          <span className="text-4xl font-bold leading-none">{g.done}</span>
-          <span className="text-lg font-medium text-muted-foreground">
-            {" "}
-            {t("из {n}", { n: g.goal })}
-          </span>
-        </div>
+    <div
+      className={`mx-4 mb-3 flex items-center gap-4 rounded-2xl p-5 ${
+        reached ? "bg-emerald-500/10" : "bg-primary/10"
+      }`}
+    >
+      <GoalRing goal={g.goal} done={g.done} reached={reached} />
+      <div className="min-w-0 flex-1">
+        <h3 className="text-lg font-semibold leading-tight">{t("Цель на месяц")}</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {t.plural(g.daysLeft, "остался {n} день|осталось {n} дня|осталось {n} дней")}
+        </p>
+        <p className="mt-2 text-sm font-medium leading-snug">
+          {reached
+            ? t("Цель выполнена — вы молодец!")
+            : g.done === 0
+              ? t("Начните с первой тренировки")
+              : t.plural(
+                  left,
+                  "До цели осталась {n} тренировка|До цели осталось {n} тренировки|До цели осталось {n} тренировок",
+                )}
+        </p>
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       </div>
-      <div
-        role="progressbar"
-        aria-label={t("Цель на месяц")}
-        aria-valuemin={0}
-        aria-valuemax={g.goal}
-        aria-valuenow={Math.min(g.done, g.goal)}
-        className="mt-4 flex gap-1"
+    </div>
+  );
+}
+
+const RING_SIZE = 104;
+const RING_STROKE = 10;
+const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+/** Кольцо цели: заполняется с каждой тренировкой, внутри — «5 из 8». */
+function GoalRing({ goal, done, reached }: { goal: number; done: number; reached: boolean }) {
+  const t = useT();
+  const share = Math.min(done / goal, 1);
+  return (
+    <div
+      role="progressbar"
+      aria-label={t("Цель на месяц")}
+      aria-valuemin={0}
+      aria-valuemax={goal}
+      aria-valuenow={Math.min(done, goal)}
+      className={`relative shrink-0 ${reached ? "text-emerald-500" : "text-primary"}`}
+      style={{ width: RING_SIZE, height: RING_SIZE }}
+    >
+      <svg
+        viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
+        className="h-full w-full -rotate-90"
+        aria-hidden
       >
-        {Array.from({ length: g.goal }, (_, i) => (
-          <span
-            key={i}
-            className={`h-2.5 min-w-0 flex-1 rounded-full ${
-              i >= g.done ? "bg-foreground/10" : reached ? "bg-emerald-500" : "bg-primary"
-            }`}
+        <circle
+          cx={RING_SIZE / 2}
+          cy={RING_SIZE / 2}
+          r={RING_RADIUS}
+          fill="none"
+          strokeWidth={RING_STROKE}
+          className="stroke-foreground/10"
+        />
+        {share > 0 && (
+          <circle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={RING_RADIUS}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={RING_STROKE}
+            strokeLinecap="round"
+            strokeDasharray={RING_LENGTH}
+            strokeDashoffset={RING_LENGTH * (1 - share)}
+            className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none"
           />
-        ))}
+        )}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums text-foreground">
+        <span className="text-3xl font-bold leading-none">{done}</span>
+        <span className="mt-1 text-xs font-medium leading-none text-muted-foreground">
+          {t("из {n}", { n: goal })}
+        </span>
       </div>
-      <p className="mt-3 text-sm font-medium">
-        {reached
-          ? t("Цель выполнена — вы молодец!")
-          : g.done === 0
-            ? t("Начните с первой тренировки")
-            : t.plural(
-                left,
-                "До цели осталась {n} тренировка|До цели осталось {n} тренировки|До цели осталось {n} тренировок",
-              )}
-      </p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
