@@ -158,6 +158,22 @@ GoTrue и видит только хук писем — в браузер он �
 без него роут отвечает `not_configured`). Схема и учётные записи — корневой
 CLAUDE.md, настройка — AGENT_TASKS.md, Задача 17.
 
+## Оплата абонементов в приложении — KEEPZ (2026-12-29)
+
+Сервер — `src/lib/app-payments/`: `keepz.ts` (шифр AES-256-CBC + RSA-OAEP и API
+KEEPZ), `service.server.ts` (создать оплату, узнать статус, раз в минуту
+добрать незавершённые — `startAppPayments` в `server.ts`), тест рядом. Роуты:
+`/api/app-payments` (`available` / `start` / `status`, токен клиента, CORS как
+у входа по телефону) и `/api/keepz-callback` — из колбэка берётся только номер
+заказа, статус сервер спрашивает у KEEPZ сам (подпись колбэка у KEEPZ не
+описана). Env (runtime): `KEEPZ_INTEGRATOR_ID`, `KEEPZ_RECEIVER_ID`,
+`KEEPZ_PUBLIC_KEY` (ключ KEEPZ), `KEEPZ_PRIVATE_KEY` (наш), необязательный
+`KEEPZ_IDENTIFIER`; `KEEPZ_MODE=live` — боевой шлюз. Без ключей кнопки
+«Оплатить» нет ни у кого; без `live` — тестовый шлюз, кнопку видят только
+сотрудники портала (абонемент при этом выдаётся настоящий). Возврат денег —
+в кабинете KEEPZ и «Возврат» в портале. Галочка — «Номенклатуры».
+Документация KEEPZ — https://www.developers.keepz.me.
+
 ## Код
 
 - Клиент Supabase в браузере НЕтипизированный (без `<Database>`); свежие типы
