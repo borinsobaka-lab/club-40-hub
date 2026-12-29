@@ -51,7 +51,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(data.t || "Base40", {
       body: data.b || "",
       tag: data.n || undefined,
-      icon: "/icon-192.png",
+      icon: "/icon-192.png?v=2",
       data: { u: data.u || "/crm" },
     }),
   );

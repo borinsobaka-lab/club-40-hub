@@ -79,7 +79,7 @@ export function InstallBanner() {
           aria-label="Установка портала"
           className="flex shrink-0 items-center gap-2 bg-[#1a2027] px-3 pt-[calc(0.375rem+env(safe-area-inset-top,0px))] pb-1.5 text-white"
         >
-          <img src="/icon-192.png" alt="" className="size-7 shrink-0" />
+          <img src="/icon-192.png?v=2" alt="" className="size-7 shrink-0" />
           <p className="min-w-0 flex-1 truncate text-sm font-semibold max-[359px]:text-xs">
             Установите портал
           </p>

@@ -89,7 +89,7 @@ if (app === "admin") {
   patch("src/lib/legal.ts", [[/= IS_PACKAGES\s*\? \{[\s\S]*?\}\s*: null;/, "= null;"]]);
   copyFileSync(join(import.meta.dir, "assets/logo.svg"), join(dir, "src/assets/packages-logo.svg"));
 }
-for (const icon of ["favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
+for (const icon of ["favicon-32.png", "favicon-180.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
   copyFileSync(join(import.meta.dir, "assets/icons", icon), join(dir, "public", icon));
 }
 for (const f of ["manifest.webmanifest", "offline.html"]) {
