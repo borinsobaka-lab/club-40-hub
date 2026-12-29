@@ -1726,6 +1726,11 @@ AUTH_SETUP.md.
   блок каталога `dashboard` — вместе с `manager.*` и `coach.*`. Как и разделы
   клуба, скрывает интерфейс, данные клуба ограничивает RLS. Тест —
   `db/access.test.ts`.
+  **«Информация для клиентов» у тренировки** (решение владельца 2026-12-29):
+  `db/migrations/2026-12-29_zzzzzzzz_workout_client_info.sql` —
+  `workouts.client_info` (правила и просьбы, разметка — как у описания; перевод —
+  `translations.*.client_info`): в приложении — плашка под тренером, над
+  описанием. Актуальное определение `trainer_entries_view` — здесь.
   Язык клиентов для «Экспорта» (решение владельца 2026-12-10, рассылки и
   прозвон под акцию): `db/migrations/2026-12-10_client_languages.sql` — RPC
   `client_languages(p_studio_ids)` (security definer, клубы сети вызывающего
