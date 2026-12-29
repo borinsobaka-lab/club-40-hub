@@ -306,6 +306,8 @@ export type StudioTrainer = {
   rating_avg: number | null;
   rating_count: number;
   tip_url: string | null;
+  /** Отмечен в «Сотрудниках» портала для блока «Персональные тренировки». */
+  show_in_personal: boolean;
   /** Переводы имени и «О тренере» (src/i18n/content.ts). */
   translations?: ContentTranslations | null;
   /** В каких из выбранных студий работает — только в списке «Студии». */
@@ -313,7 +315,7 @@ export type StudioTrainer = {
 };
 
 const TRAINER_CARD_COLUMNS =
-  "id, full_name, photo_url, bio, role, rating_avg, rating_count, tip_url, translations";
+  "id, full_name, photo_url, bio, role, rating_avg, rating_count, tip_url, show_in_personal, translations";
 
 /** numeric приходит строкой. */
 function normalizeTrainer(t: StudioTrainer): StudioTrainer {
