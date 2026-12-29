@@ -5,7 +5,12 @@ const dict: Dictionary = {
   "Главное — {brand}": "Home — {brand}",
   "Главная страница {brand}: новости, акции и быстрый доступ к профилю.":
     "{brand} home: news, offers and quick access to your profile.",
-  Участник: "Member",
+  "Доброе утро": "Good morning",
+  "Добрый день": "Good afternoon",
+  "Добрый вечер": "Good evening",
+  Здравствуйте: "Hello",
+  "Персональное занятие": "Personal training",
+  "Выбрать, куда записаться": "Choose what to book",
   "Пригласи подругу": "Invite a friend",
   Подарки: "Gifts",
   "Уведомления: непрочитанных {n}": "Notifications: {n} unread",
