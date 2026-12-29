@@ -2,11 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  SquircleAvatar,
-  SquircleAvatarFallback,
-  SquircleAvatarImage,
-} from "@/components/ui/squircle-avatar";
-import {
   AltArrowRight,
   Bell,
   ChatSquare,
@@ -22,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { untypedDb } from "@/lib/untyped-db";
+import { useGreeting } from "@/lib/greeting";
 import { mediaUrl } from "@/lib/media";
 import { clientCardQuery } from "@/lib/client-card";
 import { homeBookingsQuery, type MyBooking } from "@/lib/home-queries";
@@ -38,6 +34,7 @@ import { InstagramNoticePlate } from "@/components/instagram-notice";
 import { APP_BRAND, IS_PACKAGES } from "@/lib/terms";
 import { ContactAction } from "@/components/contact-chooser";
 import { mergeSameContent, partialStudios } from "@/lib/studio-selection";
+import { BookButton } from "@/formats/packages/book-button";
 import { isDiagnostic, packEntryToDrawerData, type PackEntry } from "@/formats/packages/entries";
 import { PackWorkoutCard } from "@/formats/packages/workout-card";
 import { MassageBookingDrawer, MassageCard } from "@/formats/packages/massage/my-booking";
@@ -103,11 +100,6 @@ function startOfDay(d: Date) {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
   return x;
-}
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
 /** Студия записи (в подписочном её в запросе нет). */
@@ -282,15 +274,15 @@ function HomePage() {
     }
   }
 
-  // Имя и аватар — та же карточка клиента, что у «Профиля» (общий кэш).
-  const { data: client } = useQuery(clientCardQuery(userId));
-  const fullName =
+  // Имя — из той же карточки клиента, что у «Профиля» (общий кэш).
+  const greeting = useGreeting();
+  const { data: client, isPending: clientPending } = useQuery(clientCardQuery(userId));
+  const firstName =
     client?.first_name?.trim() ||
     firstNameOnly(client?.full_name) ||
     firstNameOnly(user?.user_metadata?.first_name as string | undefined) ||
-    firstNameOnly(user?.user_metadata?.full_name as string | undefined) ||
-    t("Участник");
-  const avatarUrl = client?.photo_url ?? null;
+    firstNameOnly(user?.user_metadata?.full_name as string | undefined);
+  const headline = firstName || (clientPending ? "" : t(greeting));
 
   // Новости — тех студий, что выбраны у новости в админке (studio_ids);
   // клиент отметил несколько студий — новости любой из них, одинаковые — раз
@@ -349,7 +341,7 @@ function HomePage() {
       header={
         <div className="relative pt-2 pb-4">
           {/* Зимой — лёгкий снег за шапкой главной (2026-12-07): -z-10 —
-              позади аватарки, новостей и плашек, поверх тёмной подложки. */}
+              позади приветствия, новостей и плашек, поверх тёмной подложки. */}
           {snow && <Snowfall className="-z-10" />}
           {/* Новогодняя акция (2026-12-10): после закрытия окна — полоска во
               всю ширину над профилем, нажатие снова открывает окно. */}
@@ -360,19 +352,24 @@ function HomePage() {
           <div className="px-4 flex items-center justify-between">
             <Link
               to="/profile"
-              className="flex items-center gap-3 min-w-0 flex-1 -ml-1 rounded-xl px-1 py-1 active:bg-accent/50 transition"
+              className="min-w-0 flex-1 -ml-1 rounded-xl px-1 py-1 active:bg-accent/50 transition"
             >
-              <SquircleAvatar size={44}>
-                {avatarUrl && <SquircleAvatarImage src={avatarUrl} alt={fullName} />}
-                <SquircleAvatarFallback className="bg-muted text-foreground text-sm font-semibold">
-                  {initials(fullName)}
-                </SquircleAvatarFallback>
-              </SquircleAvatar>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1 min-w-0">
-                  <span className="font-semibold truncate">{fullName}</span>
-                  <AltArrowRight className="h-4 w-4 text-white/70 shrink-0" weight="BoldDuotone" />
-                </div>
+              {/* Приветствие вместо аватарки (решение владельца 2026-12-29):
+                  аватарки почти никто не ставит. Имя ещё грузится — место под
+                  него держим; имени нет совсем — крупно само приветствие. */}
+              <div className="truncate text-[15px] leading-5 text-white/70">
+                {firstName ? `${t(greeting)},` : clientPending ? t(greeting) : null}
+              </div>
+              <div className="flex h-8 min-w-0 items-center gap-1">
+                {headline && (
+                  <>
+                    <span className="truncate text-2xl font-semibold leading-8">{headline}</span>
+                    <AltArrowRight
+                      className="h-5 w-5 shrink-0 text-white/70"
+                      weight="BoldDuotone"
+                    />
+                  </>
+                )}
               </div>
             </Link>
 
@@ -559,9 +556,13 @@ function HomePage() {
                     ? t("У вас нет предстоящих записей")
                     : t("У вас нет запланированных тренировок")}
                 </div>
-                <Button asChild>
-                  <Link to="/schedule">{IS_PACKAGES ? t("Записаться") : t("Забронировать")}</Link>
-                </Button>
+                {IS_PACKAGES ? (
+                  <BookButton />
+                ) : (
+                  <Button asChild>
+                    <Link to="/schedule">{t("Забронировать")}</Link>
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="px-4 space-y-5">
