@@ -255,7 +255,7 @@ type Look = {
 
 const LOOK: Record<EmailBrand, Look> = {
   base40: {
-    mark: `<img src="${ASSETS_URL}/icon-192.png" width="60" height="60" alt="Base40" style="display:block;width:60px;height:60px;border:0;color:${INK};font-size:18px;font-weight:700">`,
+    mark: `<img src="${ASSETS_URL}/base40-192.png" width="60" height="60" alt="Base40" style="display:block;width:60px;height:60px;border:0;color:${INK};font-size:18px;font-weight:700">`,
     cellBg: "#ffffff",
     cellBorder: "#d5d9df",
     footer: "Base40",
