@@ -265,7 +265,7 @@ function AppInstallSection({
 function AppIcon({ iconPath, className }: { iconPath: string | null; className?: string }) {
   return (
     <img
-      src={iconPath ? appIconUrl(iconPath, "icon192") : "/icon-192.png"}
+      src={iconPath ? appIconUrl(iconPath, "icon192") : "/base40-192.png"}
       alt=""
       className={cn("object-cover", className)}
     />

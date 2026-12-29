@@ -130,11 +130,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // (решение владельца 2026-10-20; раньше — жёлтый / розовый круг по
       // формату клуба). png 32/180 — вкладка и HiDPI, ico — фолбэк (часть
       // браузеров дёргает /favicon.ico напрямую, минуя разметку). ?v= —
-      // сбросить закэшированную браузерами прежнюю иконку.
+      // сбросить закэшированную браузерами прежнюю иконку. Иконка приложения
+      // (PWA) — та же картинка, но во весь квадрат: углы скругляет система, а
+      // прозрачные iOS залил бы чёрным (решение владельца 2026-12-29).
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png?v=5" },
-      { rel: "icon", type: "image/png", sizes: "180x180", href: "/apple-touch-icon.png?v=5" },
+      { rel: "icon", type: "image/png", sizes: "180x180", href: "/favicon-180.png?v=5" },
       { rel: "icon", href: "/favicon.ico?v=5", sizes: "any" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=5" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=6" },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
