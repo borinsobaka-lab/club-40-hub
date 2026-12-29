@@ -65,6 +65,8 @@ export type Employee = {
   tip_url: string | null;
   /** Когда деактивирован (бывший сотрудник); null — работает. */
   deactivated_at: string | null;
+  /** Аватарка — в блоке «Персональные тренировки» приложения (галочка в таблице). */
+  show_in_personal: boolean;
   /**
    * Рейтинг до сотых и число отзывов: прежний сервис (rating_base_*) +
    * оценки клиентов в приложении (trainer_reviews). Итог считает база —
@@ -82,7 +84,7 @@ export type Employee = {
 };
 
 const EMPLOYEE_SELECT =
-  "id, full_name, role, photo_url, telegram, bio, translations, tip_url, deactivated_at, rating_avg, rating_count, rating_base_avg, rating_base_count, trainer_studios(studio_id, studio:studios(name)), bank_details:trainer_bank_details(bank, account_number, account_holder)";
+  "id, full_name, role, photo_url, telegram, bio, translations, tip_url, deactivated_at, show_in_personal, rating_avg, rating_count, rating_base_avg, rating_base_count, trainer_studios(studio_id, studio:studios(name)), bank_details:trainer_bank_details(bank, account_number, account_holder)";
 
 /** Все сотрудники справочника — общий кэш обеих страниц раздела. */
 export function useEmployees() {

@@ -252,6 +252,10 @@ AUTH_SETUP.md.
   Актуальные определения этих функций, `audio_app_staff`, `audio_directory`
   и вью `mcp.staff` (+ `is_active`) — здесь. Вход на портал — отдельно
   («Пользователи»). Тесты — `db/trainer-app.test.ts`, `db/massage.test.ts`.
+  Тренеры на вкладке «Персональные» приложения (решение владельца 2026-12-29):
+  `db/migrations/2026-12-29_zzzzzzzzzz_trainer_personal_promo.sql` —
+  `trainers.show_in_personal`, галочка в «Сотрудниках»; приложение показывает до
+  пяти случайных отмеченных с фото (в студии не отмечен никто — из всех её).
   Справочник сотрудников над студиями: `db/migrations/2026-10-10_staff_directory.sql`
   — `trainers` (тренеры и администраторы, `role`) без `studio_id`, студии —
   `trainer_studios`; реквизиты `trainer_bank_details` и зарплатные ставки
