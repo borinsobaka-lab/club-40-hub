@@ -90,7 +90,8 @@ Start (SSR) + React 19 + Tailwind 4 + shadcn/radix, пакетный менед�
   `db/payroll-pay-dates.test.ts`, массажа и подарочных массажей
   `db/massage.test.ts`, «Аудиоаналитики» `db/audio.test.ts`,
   списков клуба `db/portal-speed-lists.test.ts`, оплаты абонементов в
-  приложении `db/app-payments.test.ts`
+  приложении `db/app-payments.test.ts`, списка «Перестали ходить»
+  `db/control-inactive.test.ts`
   (`TEST_SCHEMA_DATABASE_URL` — база с полной схемой; собирает её
   `bash db/test/build-schema.sh <url>`: заглушки Supabase, старые db/\*.sql,
   все миграции). Без переменных пропускаются; сценарии откатываются.
@@ -1765,6 +1766,12 @@ AUTH_SETUP.md.
   приложение и колбэк ничего не подтверждают: сервер админки сам спрашивает
   статус заказа. Устройство — `apps/admin/CLAUDE.md`, настройка —
   AGENT_TASKS.md, Задача 24. Тесты — `db/app-payments.test.ts`.
+  **«Перестали ходить»** в «Руководителю» дашборда (решение владельца
+  2026-12-29): `db/migrations/2026-12-30_control_inactive_clients.sql` — RPC
+  `control_inactive_clients(клубы, дней)` (security definer, клубы сети
+  вызывающего): действующий абонемент (не пробное, не разовое), не был и не
+  покупал N дней, не записан; строка на клиента. Комментарий за 7 дней
+  проверяет админка. Тесты — `db/control-inactive.test.ts`.
   Язык клиентов для «Экспорта» (решение владельца 2026-12-10, рассылки и
   прозвон под акцию): `db/migrations/2026-12-10_client_languages.sql` — RPC
   `client_languages(p_studio_ids)` (security definer, клубы сети вызывающего

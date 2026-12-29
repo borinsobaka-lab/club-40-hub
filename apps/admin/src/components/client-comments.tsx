@@ -507,7 +507,9 @@ function NewComment({
         className="field-sizing-content max-h-60 min-h-20"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Select value={target} onValueChange={setPicked}>
+        {/* Пустое значение присылает сам Select, когда абонементы догрузились, — это
+            не выбор: с ним комментарий не сохранялся. */}
+        <Select value={target} onValueChange={(v) => v && setPicked(v)}>
           <SelectTrigger className="w-72 max-w-full" aria-label="К чему комментарий">
             <SelectValue />
           </SelectTrigger>

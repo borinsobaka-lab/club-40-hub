@@ -14,7 +14,11 @@ import { plural } from "@/lib/payroll";
  * 2. срок заканчивается сегодня или в ближайшие 7 дней (действующий или
  *    замороженный);
  * 3. на балансе осталось 2–4 тренировки (действующий или замороженный; у
- *    пакета персональных — персональных).
+ *    пакета персональных — персональных);
+ * 4. «Перестали ходить» (решение владельца 2026-12-29; первым в списке
+ *    блоков): действующий абонемент, 14 дней не был и никуда не записан —
+ *    кого показать, решает база (RPC control_inactive_clients). Строка на
+ *    клиента; чей абонемент сгорит раньше — выше.
  *
  * У каждого такого абонемента должен быть комментарий по клиенту не старше
  * 7 дней — та же лента, что в колонке «Комментарии» «Абонементов» (о клиенте
@@ -35,6 +39,8 @@ export const CONTROL_COMMENT_DAYS = 7;
 export const CONTROL_ENDING_DAYS = 7;
 /** «Мало тренировок»: остаток баланса от и до (включительно). */
 export const CONTROL_BALANCE = { min: 2, max: 4 } as const;
+/** «Перестали ходить»: столько дней без посещений. */
+export const CONTROL_INACTIVE_DAYS = 14;
 /** Абонементы, которые ещё идут: у них срок и остаток что-то значат. */
 export const CONTROL_LIVE_STATES = ["active", "frozen"] as const;
 /** Куплен и ещё не начат: в очереди или ждёт первого посещения. */
@@ -42,12 +48,26 @@ export const CONTROL_NEXT_STATES = ["pending", "awaiting"] as const;
 /** Разовое и пробное продлением не считаются. */
 const NOT_RENEWAL_KINDS = new Set(["single", "trial"]);
 
-export type ControlRuleKey = "overdue" | "ending" | "balance";
+export type ControlRuleKey = "inactive" | "overdue" | "ending" | "balance";
 
 export const CONTROL_RULES: Record<
   ControlRuleKey,
-  { title: string; tip: string; empty: string; ok: string }
+  {
+    title: string;
+    tip: string;
+    /** Кто в списке и что делать — текстом под заголовком. */
+    note?: string;
+    empty: string;
+    ok: string;
+  }
 > = {
+  inactive: {
+    title: "Перестали ходить",
+    tip: `Действующие абонементы, кроме пробных, разовых и замороженных. Посещения и записи считаются во всех клубах. Кто купил абонемент и ${CONTROL_INACTIVE_DAYS} дней не начал ходить — тоже здесь. Сверху те, у кого абонемент закончится раньше.`,
+    note: `Клиенты с действующим абонементом, которые не были ${CONTROL_INACTIVE_DAYS} дней и никуда не записаны. Свяжитесь и оставьте комментарий: клиент уйдёт из списка на ${CONTROL_COMMENT_DAYS} дней. Если за это время не придёт и не запишется — появится снова.`,
+    empty: "Все клиенты с абонементом ходят или записаны",
+    ok: "Со всеми, кто перестал ходить, уже связались",
+  },
   overdue: {
     title: "Просроченные платежи",
     tip: `Абонементы с просроченным платежом (в «Абонементах» — фильтр «С просрочкой»), у клиента которых нет комментария за последние ${CONTROL_COMMENT_DAYS} дней. Договоритесь с клиентом и запишите договорённость комментарием.`,
@@ -68,7 +88,9 @@ export const CONTROL_RULES: Record<
   },
 };
 
-export const CONTROL_RULE_ORDER: ControlRuleKey[] = ["overdue", "ending", "balance"];
+export const CONTROL_RULE_ORDER: ControlRuleKey[] = ["inactive", "overdue", "ending", "balance"];
+/** Колонки страницы: слева длинный «Перестали ходить», справа остальные. */
+export const CONTROL_COLUMNS: ControlRuleKey[][] = [["inactive"], ["overdue", "ending", "balance"]];
 
 /** Платёж из client_packages_list.payments. */
 export type ControlPayment = {
@@ -100,7 +122,12 @@ export type ControlSale = {
   ends_at: string | null;
   balance_left: number | null;
   payments: ControlPayment[] | null;
+  /** «Перестали ходить»: последнее посещение (null — ещё не был) и покупка. */
+  inactive?: { last_visit: string | null; bought_on: string };
 };
+
+/** Строка RPC control_inactive_clients. */
+export type InactiveClient = { sale_id: string; last_visit: string | null; bought_on: string };
 
 /** Купленный и не начатый абонемент клиента: чей и какого типа. */
 export type QueuedRenewal = { client_id: string; memberships: { kind: string | null } | null };
@@ -175,6 +202,21 @@ function daysBetween(from: string, to: string) {
 
 /** Что с абонементом по правилу — строка под именем клиента. */
 export function controlFact(rule: ControlRuleKey, sale: ControlSale, today: string): string {
+  if (rule === "inactive") {
+    const { last_visit = null, bought_on = null } = sale.inactive ?? {};
+    const since = last_visit ?? bought_on;
+    const days = since ? daysBetween(since, today) : 0;
+    const ago = since
+      ? ` ${formatDate(since)} (${formatNumber(days)} ${plural(days, DAYS)} назад)`
+      : "";
+    // Посещения до переноса из 1С портал не знает — поэтому «в портале».
+    const visit = last_visit
+      ? `Последнее посещение${ago}`
+      : `Посещений в портале нет${ago && `, покупка${ago}`}`;
+    const left = sale.balance_left === null ? "" : ` · ${balanceText(sale)}`;
+    const ends = sale.ends_at ? ` · до ${formatDate(sale.ends_at)}` : "";
+    return `${visit}${left}${ends}`;
+  }
   if (rule === "overdue") {
     const { amount, since } = overdueDebt(sale.payments, today);
     if (!since) return "Просрочен платёж";
@@ -217,13 +259,16 @@ export type ControlItem = {
  * Строки правила: без свежего комментария, плюс те, что были в списке, пока
  * страница открыта (`seen`), — им только что написали, они остаются с
  * отметкой «Готово», а не пропадают из-под руки. Сверху — без комментариев
- * совсем, дальше — кому писали давнее всего; готовые — внизу.
+ * совсем, дальше — кому писали давнее всего; готовые — внизу. `byEnd`
+ * («Перестали ходить») — сначала те, у кого абонемент закончится раньше,
+ * без срока — в конце.
  */
 export function controlItems(
   sales: ControlSale[],
   stats: Map<string, CommentStats>,
   seen: ReadonlySet<string>,
   now = new Date(),
+  byEnd = false,
 ): ControlItem[] {
   const lastAt = (s: ControlSale) => {
     const st = stats.get(s.client_id);
@@ -235,6 +280,7 @@ export function controlItems(
     .sort(
       (a, b) =>
         Number(a.done) - Number(b.done) ||
+        (byEnd ? (a.sale.ends_at ?? "9999").localeCompare(b.sale.ends_at ?? "9999") : 0) ||
         lastAt(a.sale).localeCompare(lastAt(b.sale)) ||
         a.sale.id.localeCompare(b.sale.id),
     );

@@ -202,3 +202,41 @@ describe("«Руководителю» — копирование списка",
     );
   });
 });
+
+describe("«Руководителю» — «Перестали ходить»", () => {
+  test("подпись: сколько не был, остаток и срок; не начинал — от покупки", () => {
+    const inactive = { last_visit: "2026-10-20", bought_on: "2026-10-01" };
+    expect(controlFact("inactive", sale({ inactive, ends_at: "2026-12-01" }), today)).toBe(
+      "Последнее посещение 20.10.2026 (21 день назад) · на балансе 3 из 8 тренировок · до 01.12.2026",
+    );
+    expect(
+      controlFact(
+        "inactive",
+        sale({ inactive: { ...inactive, last_visit: null }, ends_at: null, balance_left: 8 }),
+        today,
+      ),
+    ).toBe(
+      "Посещений в портале нет, покупка 01.10.2026 (40 дней назад) · на балансе 8 из 8 тренировок",
+    );
+  });
+
+  test("комментарий убирает на 7 дней, на восьмой клиент снова в списке", () => {
+    const sales = [sale()];
+    const written = new Map([["c1", stats("c1", new Date(2026, 10, 10, 12, 0))]]);
+    const at = (day: number) =>
+      controlItems(sales, written, new Set(), new Date(2026, 10, day, 15, 0), true).length;
+    expect(at(10)).toBe(0);
+    expect(at(17)).toBe(0);
+    expect(at(18)).toBe(1);
+  });
+
+  test("сначала — у кого абонемент закончится раньше, без срока — в конце", () => {
+    const sales = [
+      sale({ id: "a", client_id: "a", ends_at: null }),
+      sale({ id: "b", client_id: "b", ends_at: "2027-02-01" }),
+      sale({ id: "c", client_id: "c", ends_at: "2026-11-20" }),
+    ];
+    const items = controlItems(sales, new Map(), new Set(), now, true);
+    expect(items.map((x) => x.sale.id)).toEqual(["c", "b", "a"]);
+  });
+});
