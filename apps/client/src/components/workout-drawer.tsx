@@ -5,7 +5,6 @@ import {
   AltArrowRight,
   Calendar,
   CloseCircle,
-  InfoCircle,
   Gift,
   MapPoint,
   Star,
@@ -560,23 +559,19 @@ function PackHeader({
 
 /**
  * «Важно знать» — «Информация для клиентов» тренировки из админки (решение
- * владельца 2026-12-29): правила и просьбы отдельно от описания.
+ * владельца 2026-12-29): правила и просьбы отдельно от описания. Компактно:
+ * без иконки, шрифт мельче описания, отступы небольшие.
  */
 function ClientInfo({ text }: { text: string }) {
   const t = useT();
   return (
-    <div className="mt-4 flex items-start gap-3 rounded-2xl bg-primary/10 p-3">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background text-primary">
-        <InfoCircle className="h-[18px] w-[18px]" weight="BoldDuotone" />
-      </span>
-      <div className="min-w-0 flex-1 pt-1.5">
-        <div className="text-sm font-semibold leading-snug">{t("Важно знать")}</div>
-        <FormattedText
-          text={text}
-          className="mt-1 break-words text-sm leading-relaxed text-foreground/90"
-          linkClass="font-medium text-foreground underline decoration-primary decoration-2 underline-offset-2"
-        />
-      </div>
+    <div className="mt-3 rounded-xl bg-primary/10 px-3 py-2 text-[13px] leading-snug">
+      <div className="font-semibold">{t("Важно знать")}</div>
+      <FormattedText
+        text={text}
+        className="mt-0.5 space-y-1 text-foreground/90 [&_ol]:space-y-0.5 [&_ol]:pl-4 [&_ul]:space-y-0.5 [&_ul]:pl-4"
+        linkClass="font-medium text-foreground underline decoration-primary decoration-2 underline-offset-2"
+      />
     </div>
   );
 }
