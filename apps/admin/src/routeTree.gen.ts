@@ -34,7 +34,6 @@ import { Route as AuthenticatedNpsRouteImport } from './routes/_authenticated/np
 import { Route as AuthenticatedNewsRouteImport } from './routes/_authenticated/news'
 import { Route as AuthenticatedKbBasesRouteImport } from './routes/_authenticated/kb-bases'
 import { Route as AuthenticatedImportCarryoverRouteImport } from './routes/_authenticated/import-carryover'
-import { Route as AuthenticatedImport1cRouteImport } from './routes/_authenticated/import-1c'
 import { Route as AuthenticatedFeedbackRouteImport } from './routes/_authenticated/feedback'
 import { Route as AuthenticatedExportRouteImport } from './routes/_authenticated/export'
 import { Route as AuthenticatedEmployeesRouteImport } from './routes/_authenticated/employees'
@@ -98,8 +97,6 @@ import { Route as AuthenticatedAnalyticsRatingRouteImport } from './routes/_auth
 import { Route as AuthenticatedAnalyticsPartnersRouteImport } from './routes/_authenticated/analytics/partners'
 import { Route as AuthenticatedAnalyticsNomenclatureRouteImport } from './routes/_authenticated/analytics/nomenclature'
 import { Route as AuthenticatedAnalyticsClassesRouteImport } from './routes/_authenticated/analytics/classes'
-import { Route as AuthenticatedAccessStructureRouteImport } from './routes/_authenticated/access/structure'
-import { Route as AuthenticatedAccessLogRouteImport } from './routes/_authenticated/access/log'
 import { Route as AuthenticatedAcademySettingsRouteImport } from './routes/_authenticated/academy/settings'
 import { Route as AuthenticatedAcademyReportRouteImport } from './routes/_authenticated/academy/report'
 import { Route as AuthenticatedKbBaseIdIndexRouteImport } from './routes/_authenticated/kb/$baseId/index'
@@ -250,11 +247,6 @@ const AuthenticatedImportCarryoverRoute =
     path: '/import-carryover',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedImport1cRoute = AuthenticatedImport1cRouteImport.update({
-  id: '/import-1c',
-  path: '/import-1c',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedFeedbackRoute = AuthenticatedFeedbackRouteImport.update({
   id: '/feedback',
   path: '/feedback',
@@ -614,17 +606,6 @@ const AuthenticatedAnalyticsClassesRoute =
     path: '/analytics/classes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAccessStructureRoute =
-  AuthenticatedAccessStructureRouteImport.update({
-    id: '/access/structure',
-    path: '/access/structure',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedAccessLogRoute = AuthenticatedAccessLogRouteImport.update({
-  id: '/access/log',
-  path: '/access/log',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedAcademySettingsRoute =
   AuthenticatedAcademySettingsRouteImport.update({
     id: '/academy/settings',
@@ -770,7 +751,6 @@ export interface FileRoutesByFullPath {
   '/employees': typeof AuthenticatedEmployeesRoute
   '/export': typeof AuthenticatedExportRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
-  '/import-1c': typeof AuthenticatedImport1cRoute
   '/import-carryover': typeof AuthenticatedImportCarryoverRoute
   '/kb-bases': typeof AuthenticatedKbBasesRoute
   '/news': typeof AuthenticatedNewsRoute
@@ -795,8 +775,6 @@ export interface FileRoutesByFullPath {
   '/l/$code': typeof LCodeRoute
   '/academy/report': typeof AuthenticatedAcademyReportRoute
   '/academy/settings': typeof AuthenticatedAcademySettingsRoute
-  '/access/log': typeof AuthenticatedAccessLogRoute
-  '/access/structure': typeof AuthenticatedAccessStructureRoute
   '/analytics/classes': typeof AuthenticatedAnalyticsClassesRoute
   '/analytics/nomenclature': typeof AuthenticatedAnalyticsNomenclatureRoute
   '/analytics/partners': typeof AuthenticatedAnalyticsPartnersRoute
@@ -883,7 +861,6 @@ export interface FileRoutesByTo {
   '/employees': typeof AuthenticatedEmployeesRoute
   '/export': typeof AuthenticatedExportRoute
   '/feedback': typeof AuthenticatedFeedbackRoute
-  '/import-1c': typeof AuthenticatedImport1cRoute
   '/import-carryover': typeof AuthenticatedImportCarryoverRoute
   '/kb-bases': typeof AuthenticatedKbBasesRoute
   '/news': typeof AuthenticatedNewsRoute
@@ -909,8 +886,6 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/academy/report': typeof AuthenticatedAcademyReportRoute
   '/academy/settings': typeof AuthenticatedAcademySettingsRoute
-  '/access/log': typeof AuthenticatedAccessLogRoute
-  '/access/structure': typeof AuthenticatedAccessStructureRoute
   '/analytics/classes': typeof AuthenticatedAnalyticsClassesRoute
   '/analytics/nomenclature': typeof AuthenticatedAnalyticsNomenclatureRoute
   '/analytics/partners': typeof AuthenticatedAnalyticsPartnersRoute
@@ -999,7 +974,6 @@ export interface FileRoutesById {
   '/_authenticated/employees': typeof AuthenticatedEmployeesRoute
   '/_authenticated/export': typeof AuthenticatedExportRoute
   '/_authenticated/feedback': typeof AuthenticatedFeedbackRoute
-  '/_authenticated/import-1c': typeof AuthenticatedImport1cRoute
   '/_authenticated/import-carryover': typeof AuthenticatedImportCarryoverRoute
   '/_authenticated/kb-bases': typeof AuthenticatedKbBasesRoute
   '/_authenticated/news': typeof AuthenticatedNewsRoute
@@ -1025,8 +999,6 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/academy/report': typeof AuthenticatedAcademyReportRoute
   '/_authenticated/academy/settings': typeof AuthenticatedAcademySettingsRoute
-  '/_authenticated/access/log': typeof AuthenticatedAccessLogRoute
-  '/_authenticated/access/structure': typeof AuthenticatedAccessStructureRoute
   '/_authenticated/analytics/classes': typeof AuthenticatedAnalyticsClassesRoute
   '/_authenticated/analytics/nomenclature': typeof AuthenticatedAnalyticsNomenclatureRoute
   '/_authenticated/analytics/partners': typeof AuthenticatedAnalyticsPartnersRoute
@@ -1116,7 +1088,6 @@ export interface FileRouteTypes {
     | '/employees'
     | '/export'
     | '/feedback'
-    | '/import-1c'
     | '/import-carryover'
     | '/kb-bases'
     | '/news'
@@ -1141,8 +1112,6 @@ export interface FileRouteTypes {
     | '/l/$code'
     | '/academy/report'
     | '/academy/settings'
-    | '/access/log'
-    | '/access/structure'
     | '/analytics/classes'
     | '/analytics/nomenclature'
     | '/analytics/partners'
@@ -1229,7 +1198,6 @@ export interface FileRouteTypes {
     | '/employees'
     | '/export'
     | '/feedback'
-    | '/import-1c'
     | '/import-carryover'
     | '/kb-bases'
     | '/news'
@@ -1255,8 +1223,6 @@ export interface FileRouteTypes {
     | '/'
     | '/academy/report'
     | '/academy/settings'
-    | '/access/log'
-    | '/access/structure'
     | '/analytics/classes'
     | '/analytics/nomenclature'
     | '/analytics/partners'
@@ -1344,7 +1310,6 @@ export interface FileRouteTypes {
     | '/_authenticated/employees'
     | '/_authenticated/export'
     | '/_authenticated/feedback'
-    | '/_authenticated/import-1c'
     | '/_authenticated/import-carryover'
     | '/_authenticated/kb-bases'
     | '/_authenticated/news'
@@ -1370,8 +1335,6 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/academy/report'
     | '/_authenticated/academy/settings'
-    | '/_authenticated/access/log'
-    | '/_authenticated/access/structure'
     | '/_authenticated/analytics/classes'
     | '/_authenticated/analytics/nomenclature'
     | '/_authenticated/analytics/partners'
@@ -1637,13 +1600,6 @@ declare module '@tanstack/react-router' {
       path: '/import-carryover'
       fullPath: '/import-carryover'
       preLoaderRoute: typeof AuthenticatedImportCarryoverRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/import-1c': {
-      id: '/_authenticated/import-1c'
-      path: '/import-1c'
-      fullPath: '/import-1c'
-      preLoaderRoute: typeof AuthenticatedImport1cRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/feedback': {
@@ -2087,20 +2043,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAnalyticsClassesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/access/structure': {
-      id: '/_authenticated/access/structure'
-      path: '/access/structure'
-      fullPath: '/access/structure'
-      preLoaderRoute: typeof AuthenticatedAccessStructureRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/access/log': {
-      id: '/_authenticated/access/log'
-      path: '/access/log'
-      fullPath: '/access/log'
-      preLoaderRoute: typeof AuthenticatedAccessLogRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/academy/settings': {
       id: '/_authenticated/academy/settings'
       path: '/academy/settings'
@@ -2270,7 +2212,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEmployeesRoute: typeof AuthenticatedEmployeesRoute
   AuthenticatedExportRoute: typeof AuthenticatedExportRoute
   AuthenticatedFeedbackRoute: typeof AuthenticatedFeedbackRoute
-  AuthenticatedImport1cRoute: typeof AuthenticatedImport1cRoute
   AuthenticatedImportCarryoverRoute: typeof AuthenticatedImportCarryoverRoute
   AuthenticatedKbBasesRoute: typeof AuthenticatedKbBasesRoute
   AuthenticatedNewsRoute: typeof AuthenticatedNewsRoute
@@ -2292,8 +2233,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAcademyReportRoute: typeof AuthenticatedAcademyReportRoute
   AuthenticatedAcademySettingsRoute: typeof AuthenticatedAcademySettingsRoute
-  AuthenticatedAccessLogRoute: typeof AuthenticatedAccessLogRoute
-  AuthenticatedAccessStructureRoute: typeof AuthenticatedAccessStructureRoute
   AuthenticatedAnalyticsClassesRoute: typeof AuthenticatedAnalyticsClassesRoute
   AuthenticatedAnalyticsNomenclatureRoute: typeof AuthenticatedAnalyticsNomenclatureRoute
   AuthenticatedAnalyticsPartnersRoute: typeof AuthenticatedAnalyticsPartnersRoute
@@ -2373,7 +2312,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEmployeesRoute: AuthenticatedEmployeesRoute,
   AuthenticatedExportRoute: AuthenticatedExportRoute,
   AuthenticatedFeedbackRoute: AuthenticatedFeedbackRoute,
-  AuthenticatedImport1cRoute: AuthenticatedImport1cRoute,
   AuthenticatedImportCarryoverRoute: AuthenticatedImportCarryoverRoute,
   AuthenticatedKbBasesRoute: AuthenticatedKbBasesRoute,
   AuthenticatedNewsRoute: AuthenticatedNewsRoute,
@@ -2395,8 +2333,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAcademyReportRoute: AuthenticatedAcademyReportRoute,
   AuthenticatedAcademySettingsRoute: AuthenticatedAcademySettingsRoute,
-  AuthenticatedAccessLogRoute: AuthenticatedAccessLogRoute,
-  AuthenticatedAccessStructureRoute: AuthenticatedAccessStructureRoute,
   AuthenticatedAnalyticsClassesRoute: AuthenticatedAnalyticsClassesRoute,
   AuthenticatedAnalyticsNomenclatureRoute:
     AuthenticatedAnalyticsNomenclatureRoute,

@@ -34,19 +34,11 @@ import {
   accessRpc,
   accessUsersQuery,
   invalidateAccess,
-  orgPositionsQuery,
-  orgUnitsQuery,
 } from "@/lib/access/data";
-import {
-  hasStudioPerms,
-  isoToLocalInput,
-  localInputToIso,
-  roleSummary,
-  unitTree,
-} from "@/lib/access/logic";
-import type { Assignment, SubjectType } from "@/lib/access/types";
+import { hasStudioPerms, isoToLocalInput, localInputToIso, roleSummary } from "@/lib/access/logic";
+import type { Assignment } from "@/lib/access/types";
 
-export type AssignSubject = { type: SubjectType; id: string; label: string };
+export type AssignSubject = { id: string; label: string };
 
 const TIPS = {
   role: "Права роли — в «Ролях». Недоступные вам роли выключены: выдавать можно не больше своих прав.",
@@ -54,14 +46,11 @@ const TIPS = {
     "Права роли «в клубе» (данные и разделы клуба, управление людьми) действуют только здесь. Сетевые права (базы знаний, Академия, разделы админки) — везде.",
   until:
     "Временный или демо-доступ: после этого момента роль перестаёт действовать сама. Пусто — бессрочно.",
-  heads: "Только руководители и заместители подразделения — например, кураторам их отделов.",
-  subunits: "Роль получат и сотрудники подразделений ниже по дереву — в том числе будущие.",
 };
 
 /**
- * Назначить роль человеку, подразделению или должности (или изменить
- * назначение). База проверит, можно ли вызывающему (access_assignment_save):
- * управляющий клубами выдаёт роли только в своих клубах и не больше своих
+ * Назначить роль человеку (или изменить назначение). База проверит, можно ли
+ * вызывающему (access_assignment_save): управляющий клубами выдаёт роли только в своих клубах и не больше своих
  * прав.
  */
 export function AssignDialog({
@@ -111,23 +100,14 @@ function AssignForm({
   const { data: roles } = useQuery(accessRolesQuery);
   const { data: catalog } = useQuery(accessCatalogQuery);
   const { data: users } = useQuery({ ...accessUsersQuery, enabled: !fixedSubject });
-  const { data: units } = useQuery({ ...orgUnitsQuery, enabled: !fixedSubject });
-  const { data: positions } = useQuery({ ...orgPositionsQuery, enabled: !fixedSubject });
   const restricted = !access?.manageAll && !hasRight(access, "portal.admin");
-  const [subjectType, setSubjectType] = useState<SubjectType>("user");
   const [subjectId, setSubjectId] = useState("");
   const subject: AssignSubject | null =
     fixedSubject ??
     (subjectId
       ? {
-          type: subjectType,
           id: subjectId,
-          label:
-            subjectType === "user"
-              ? (users?.find((u) => u.user_id === subjectId)?.full_name ?? "")
-              : subjectType === "unit"
-                ? (units?.find((u) => u.id === subjectId)?.name ?? "")
-                : (positions?.find((p) => p.id === subjectId)?.name ?? ""),
+          label: users?.find((u) => u.user_id === subjectId)?.full_name ?? "",
         }
       : null);
   const [roleId, setRoleId] = useState(existing?.role_id ?? defaultRoleId ?? "");
@@ -138,8 +118,6 @@ function AssignForm({
         ? { scope_type: "studios", scope_ids: [] }
         : { scope_type: "all", scope_ids: [] },
   );
-  const [heads, setHeads] = useState(existing?.unit_members === "heads");
-  const [subunits, setSubunits] = useState(existing?.with_subunits ?? true);
   const [from, setFrom] = useState(isoToLocalInput(existing?.valid_from ?? null));
   const [until, setUntil] = useState(isoToLocalInput(existing?.valid_until ?? null));
   const [note, setNote] = useState(existing?.note ?? "");
@@ -175,12 +153,8 @@ function AssignForm({
         p: {
           id: existing?.id ?? null,
           role_id: role.id,
-          subject_type: subject.type,
-          user_id: subject.type === "user" ? subject.id : null,
-          unit_id: subject.type === "unit" ? subject.id : null,
-          position_id: subject.type === "position" ? subject.id : null,
-          unit_members: heads ? "heads" : "all",
-          with_subunits: subunits,
+          subject_type: "user",
+          user_id: subject.id,
           scope_type: finalScope.scope_type,
           scope_ids: finalScope.scope_ids,
           valid_from: validFrom,
@@ -203,7 +177,7 @@ function AssignForm({
       <DialogHeader>
         <DialogTitle>{existing ? "Назначение роли" : "Назначить роль"}</DialogTitle>
         <DialogDescription>
-          {fixedSubject ? fixedSubject.label : "Человеку, подразделению или должности."}
+          {fixedSubject ? fixedSubject.label : "Выберите человека и роль."}
         </DialogDescription>
       </DialogHeader>
       <DialogForm onSubmit={save}>
@@ -211,53 +185,20 @@ function AssignForm({
           <div className="space-y-4">
             {!fixedSubject && (
               <FormField label="Кому" htmlFor={null} required>
-                <div className="space-y-2">
-                  <SegmentedControl
-                    aria-label="Кому"
-                    fullWidth
-                    value={subjectType}
-                    onChange={(v) => {
-                      setSubjectType(v);
-                      setSubjectId("");
-                    }}
-                    options={[
-                      { value: "user", label: "Человеку" },
-                      ...(restricted
-                        ? []
-                        : [
-                            { value: "unit" as const, label: "Подразделению" },
-                            { value: "position" as const, label: "Должности" },
-                          ]),
-                    ]}
-                  />
-                  <Select value={subjectId} onValueChange={setSubjectId}>
-                    <SelectTrigger aria-label="Кому">
-                      <SelectValue placeholder="Выберите" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {subjectType === "user"
-                        ? (users ?? [])
-                            .filter((u) => u.can_manage)
-                            .map((u) => (
-                              <SelectItem key={u.user_id} value={u.user_id}>
-                                {u.full_name || u.email}
-                              </SelectItem>
-                            ))
-                        : subjectType === "unit"
-                          ? unitTree(units ?? []).map(({ unit, depth }) => (
-                              <SelectItem key={unit.id} value={unit.id}>
-                                {"\u00A0\u00A0".repeat(depth)}
-                                {unit.name}
-                              </SelectItem>
-                            ))
-                          : (positions ?? []).map((p) => (
-                              <SelectItem key={p.id} value={p.id}>
-                                {p.name}
-                              </SelectItem>
-                            ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <Select value={subjectId} onValueChange={setSubjectId}>
+                  <SelectTrigger aria-label="Кому">
+                    <SelectValue placeholder="Выберите" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(users ?? [])
+                      .filter((u) => u.can_manage)
+                      .map((u) => (
+                        <SelectItem key={u.user_id} value={u.user_id}>
+                          {u.full_name || u.email}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
               </FormField>
             )}
             <FormField label="Роль" tip={TIPS.role} required>
@@ -295,28 +236,6 @@ function AssignForm({
                   </span>
                 )}
               </div>
-            )}
-
-            {subject?.type === "unit" && (
-              <FormField label="Кому в подразделении" htmlFor={null}>
-                <div className="space-y-2 rounded-md border p-3">
-                  <SegmentedControl
-                    aria-label="Кому в подразделении"
-                    fullWidth
-                    value={heads ? "heads" : "all"}
-                    onChange={(v) => setHeads(v === "heads")}
-                    options={[
-                      { value: "all", label: "Всем сотрудникам" },
-                      { value: "heads", label: "Руководителям" },
-                    ]}
-                  />
-                  <p className="text-xs text-muted-foreground">{heads ? TIPS.heads : null}</p>
-                  <CheckboxOption checked={subunits} onCheckedChange={setSubunits}>
-                    И в подразделениях ниже
-                  </CheckboxOption>
-                  <p className="text-xs text-muted-foreground">{TIPS.subunits}</p>
-                </div>
-              </FormField>
             )}
 
             {role && studioPerms ? (

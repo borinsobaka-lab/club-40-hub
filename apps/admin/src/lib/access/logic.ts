@@ -73,13 +73,13 @@ export const BLOCK_LABEL: Record<PermBlock, string> = {
   admin: "Управление порталом",
 };
 export const BLOCK_HINT: Record<PermBlock, string> = {
-  club: "Действуют в клубах, выбранных при назначении роли: во всех, в клубах бренда или в отдельных.",
+  club: "Действуют в клубах, выбранных при назначении роли: во всех или в отдельных.",
   dashboard: "Каждый подраздел — отдельно. Показатели — по клубам, выбранным при назначении роли.",
   audio:
     "Каждый подраздел — отдельно. По умолчанию человек видит только свои смены. «О приложении» открыто всем, у кого есть хоть один подраздел.",
   sections: "Общие для всей сети.",
   knowledge: "Базы знаний и курсы общие для сети.",
-  admin: "Кто управляет людьми, ролями и структурой.",
+  admin: "Кто управляет людьми и ролями.",
 };
 
 export const USER_TYPE_LABEL: Record<UserType, string> = {
@@ -260,8 +260,6 @@ export function roleSummary(perms: RolePerm[], catalog: PermissionDef[]): string
 export type Names = {
   studio: Map<string, string>;
   brand: Map<string, string>;
-  unit: Map<string, string>;
-  position: Map<string, string>;
   user: Map<string, string>;
 };
 
@@ -289,13 +287,11 @@ export function scopeText(
 }
 
 /** Кому выдано назначение. */
-export function subjectText(a: Assignment, names: Names): string {
+export function subjectText(a: Assignment, names: Pick<Names, "user">): string {
   if (a.subject_type === "user") return names.user.get(a.user_id ?? "") ?? "Пользователь";
-  if (a.subject_type === "position")
-    return `Должность «${names.position.get(a.position_id ?? "") ?? "—"}»`;
-  const unit = names.unit.get(a.unit_id ?? "") ?? "—";
-  const who = a.unit_members === "heads" ? "руководители" : "все";
-  return `«${unit}»: ${who}${a.with_subunits ? ", и ниже" : ""}`;
+  // Назначения подразделениям и должностям база умеет, но в портале их больше
+  // нет: «Оргструктура» убрана 2026-12-29.
+  return a.subject_type === "position" ? "Должность" : "Подразделение";
 }
 
 /** Срок назначения: «до 12.11.2026 18:00», «с …», «истёк …»; null — бессрочно. */
@@ -310,63 +306,6 @@ export function validityText(
     return `с ${formatDateTime(a.valid_from)}${until ? ` до ${formatDateTime(a.valid_until)}` : ""}`;
   if (until) return `до ${formatDateTime(a.valid_until)}`;
   return null;
-}
-
-// --- Оргструктура ---------------------------------------------------------------
-
-export type UnitLike = { id: string; parent_id: string | null; name: string; sort_order: number };
-
-/** Дерево подразделений по порядку: родитель, потом его ветка. */
-export function unitTree<T extends UnitLike>(units: T[]): { unit: T; depth: number }[] {
-  const byParent = new Map<string | null, T[]>();
-  for (const u of units) {
-    const key = units.some((x) => x.id === u.parent_id) ? u.parent_id : null;
-    byParent.set(key, [...(byParent.get(key) ?? []), u]);
-  }
-  for (const list of byParent.values())
-    list.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, "ru"));
-  const out: { unit: T; depth: number }[] = [];
-  const seen = new Set<string>();
-  const walk = (parent: string | null, depth: number) => {
-    for (const u of byParent.get(parent) ?? []) {
-      if (seen.has(u.id)) continue;
-      seen.add(u.id);
-      out.push({ unit: u, depth });
-      walk(u.id, depth + 1);
-    }
-  };
-  walk(null, 0);
-  return out;
-}
-
-/** Подразделение и всё ниже него. */
-export function unitSubtree(units: UnitLike[], id: string): Set<string> {
-  const out = new Set([id]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const u of units) {
-      if (u.parent_id && out.has(u.parent_id) && !out.has(u.id)) {
-        out.add(u.id);
-        grew = true;
-      }
-    }
-  }
-  return out;
-}
-
-/** «Отдел развития › Кураторы». */
-export function unitPathText(units: UnitLike[], id: string): string {
-  const byId = new Map(units.map((u) => [u.id, u]));
-  const parts: string[] = [];
-  let cur = byId.get(id);
-  const guard = new Set<string>();
-  while (cur && !guard.has(cur.id)) {
-    guard.add(cur.id);
-    parts.unshift(cur.name);
-    cur = cur.parent_id ? byId.get(cur.parent_id) : undefined;
-  }
-  return parts.join(" › ");
 }
 
 // --- Прочее --------------------------------------------------------------------
@@ -417,16 +356,8 @@ const ERRORS: Record<string, string> = {
     "В личных правах — только сетевые права; права в клубе выдаются ролью",
   access_bad_level: "Неверный уровень права",
   access_bad_target: "База знаний не найдена — обновите страницу",
-  org_unit_cycle: "Нельзя перенести подразделение внутрь самого себя",
-  org_unit_has_children: "Сначала перенесите или удалите вложенные подразделения",
-  org_unit_not_found: "Подразделение не найдено — обновите страницу",
-  org_brand_in_use: "У бренда есть клубы — сначала переведите их в другой бренд",
 };
-const UNIQUE: [RegExp, string][] = [
-  [/access_roles_name_uidx/, "Роль с таким названием уже есть"],
-  [/org_positions_name_uidx/, "Такая должность уже есть"],
-  [/org_brands_name_uidx/, "Такой бренд уже есть"],
-];
+const UNIQUE: [RegExp, string][] = [[/access_roles_name_uidx/, "Роль с таким названием уже есть"]];
 
 /** Текст ошибки базы для тоста; detail — причина у access_grant_denied. */
 export function accessErrorText(message: string, detail?: string | null): string {
@@ -438,7 +369,7 @@ export function accessErrorText(message: string, detail?: string | null): string
   return message;
 }
 
-// --- Журнал: что изменилось в правах ------------------------------------------
+// --- История: что изменилось в правах ------------------------------------------
 
 export type EffectiveNames = {
   studio: Map<string, string>;
@@ -463,7 +394,7 @@ export function effectiveLines(e: Effective | null | undefined, names: Effective
   }
   for (const [id, level] of Object.entries(e.kb ?? {}))
     out.push(`База знаний «${names.kbBase.get(id) ?? "—"}»: ${LEVEL_LABEL[level]}`);
-  for (const r of e.rights ?? []) out.push(names.perm.get(r) ?? r);
+  for (const r of e.rights ?? []) if (r !== "structure.manage") out.push(names.perm.get(r) ?? r);
   if (e.rails === null) out.push("Все разделы админки");
   else if (e.rails?.includes("scripts-edit")) out.push("Скрипты LS: правка");
   else if (e.rails?.includes("scripts")) out.push("Скрипты LS: просмотр");

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
 import { InfoNote } from "@/components/ui/form-field";
@@ -37,38 +36,26 @@ const ACTION_LABEL: Record<string, string> = {
   import: "Перенос «Доступов»",
 };
 
-export const LOG_ACTION_LABEL = ACTION_LABEL;
-
 /**
- * Журнал изменений доступа: кто, когда, что. У строки «Права пересчитаны» —
+ * История изменений доступа человека (в его карточке): кто, когда, что. У строки «Права пересчитаны» —
  * что именно добавилось и что ушло (из итога прав до и после).
  */
-export function AccessLogList({
-  userId,
-  limit = 200,
-  compact,
-  filter,
-}: {
-  userId: string | null;
-  limit?: number;
-  compact?: boolean;
-  filter?: (row: AccessLogRow) => boolean;
-}) {
+export function AccessLogList({ userId, limit = 200 }: { userId: string; limit?: number }) {
   const { data, error, isLoading } = useQuery(accessLogQuery(userId, limit));
-  const rows = (data ?? []).filter((r) => !filter || filter(r));
+  const rows = data ?? [];
   if (error && !data) return <InfoNote variant="warning">{error.message}</InfoNote>;
-  if (isLoading) return <p className="text-sm text-muted-foreground">Загружаем журнал…</p>;
+  if (isLoading) return <p className="text-sm text-muted-foreground">Загружаем историю…</p>;
   if (rows.length === 0) return <InfoNote variant="empty">Записей нет.</InfoNote>;
   return (
     <ul className="divide-y">
       {rows.map((r) => (
-        <LogRow key={r.id} row={r} compact={compact} />
+        <LogRow key={r.id} row={r} />
       ))}
     </ul>
   );
 }
 
-function LogRow({ row, compact }: { row: AccessLogRow; compact?: boolean }) {
+function LogRow({ row }: { row: AccessLogRow }) {
   const [open, setOpen] = useState(false);
   const names = useAccessNames(false);
   const { data: catalog } = useQuery(accessCatalogQuery);
@@ -95,15 +82,6 @@ function LogRow({ row, compact }: { row: AccessLogRow; compact?: boolean }) {
         <span className="min-w-0">
           {row.summary !== ACTION_LABEL[row.action] ? row.summary : ""}
         </span>
-        {!compact && row.target_user && row.action === "effective" && (
-          <Link
-            to="/access/users/$userId"
-            params={{ userId: row.target_user }}
-            className="text-brand-on-light hover:underline"
-          >
-            {row.target_name}
-          </Link>
-        )}
         <span className="text-xs text-muted-foreground">
           {row.actor_id ? `· ${row.actor_name}` : "· автоматически"}
         </span>
