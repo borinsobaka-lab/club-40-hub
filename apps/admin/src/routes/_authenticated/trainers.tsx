@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CheckboxOption, FormField, InfoNote, SwitchRow } from "@/components/ui/form-field";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -78,6 +79,8 @@ const TIPS = {
     "Как тренеру считается зарплата: «Классическая» — ставка за тренировку и бонус с продажи, «Прогрессивная» — групповые по числу пришедших. Суммы — во вкладке «Ставки»; от формата зависит вкладка в «Зарплатах» и дни выплат.",
   studios: "Где работает сотрудник. Только в этих клубах его можно поставить на занятие.",
   bio: "Описание — клиенты читают его в приложении: «Студия» → «Тренеры», «Администраторы» или «Массажисты». Можно выделять жирным, делать списки и ссылки.",
+  personal:
+    "Чьи аватарки показывать в приложении: «Запись» → «Персональные». Отмечено больше пяти — при каждом открытии случайные пять. Если в клубе не отмечен никто — случайные из всех его тренеров с фото.",
   rating:
     "Средняя оценка до сотых и число отзывов: отзывы из прежнего сервиса и оценки клиентов в приложении («Студия» → «Тренеры» / «Массажисты»). Администраторов клиенты не оценивают.",
   ratingBase:
@@ -150,6 +153,7 @@ const SORT_GETTERS: SortGetters<Employee> = {
       .map((s) => s.studio?.name ?? "")
       .sort()
       .join(", "),
+  personal: (e) => (e.role === "trainer" ? Number(e.show_in_personal) : null),
   rating: (e) =>
     hasRating(e.role) && e.rating_avg != null && e.rating_count ? Number(e.rating_avg) : null,
   telegram: (e) => e.telegram,
@@ -280,8 +284,28 @@ function EmployeesTable({
   onChanged: () => void;
 }) {
   const { confirm, confirmDialog } = useConfirm();
+  const queryClient = useQueryClient();
+  const columns = inactive ? 9 : 10;
   const sort = useTableSort(SORT_GETTERS);
   const pg = usePagination(sort.apply(employees), undefined, sort.key);
+
+  // Галочка меняется сразу, ошибка возвращает как было.
+  const setPersonal = async (e: Employee, show: boolean) => {
+    const apply = (value: boolean) =>
+      queryClient.setQueryData<Employee[]>(["trainers", "all"], (prev) =>
+        prev?.map((x) => (x.id === e.id ? { ...x, show_in_personal: value } : x)),
+      );
+    apply(show);
+    const { data, error } = await supabase
+      .from("trainers")
+      .update({ show_in_personal: show })
+      .eq("id", e.id)
+      .select("id");
+    if (error || !data?.length) {
+      apply(!show);
+      toast.error("Не сохранено: " + (error?.message ?? "нет доступа к сотруднику"));
+    }
+  };
 
   const setActive = async (e: Employee, active: boolean) => {
     if (!active) {
@@ -344,6 +368,11 @@ function EmployeesTable({
             <TableHead tip={TIPS.role} {...sort.head("role")}>
               Роль
             </TableHead>
+            {!inactive && (
+              <TableHead tip={TIPS.personal} {...sort.head("personal")}>
+                В персональных
+              </TableHead>
+            )}
             <TableHead tip={TIPS.studios} {...sort.head("studios")}>
               Клубы
             </TableHead>
@@ -364,10 +393,13 @@ function EmployeesTable({
         </TableHeader>
         <TableBody>
           {loading ? (
-            <TableSkeletonRows columns={9} />
+            <TableSkeletonRows columns={columns} />
           ) : employees.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={9} className="py-8 text-center text-sm text-muted-foreground">
+              <TableCell
+                colSpan={columns}
+                className="py-8 text-center text-sm text-muted-foreground"
+              >
                 {inactive
                   ? "Неактивных сотрудников нет. Сюда попадают бывшие — выключите «Работает сейчас» в карточке сотрудника."
                   : "Пока нет сотрудников. Нажмите «Добавить сотрудника»."}
@@ -408,6 +440,22 @@ function EmployeesTable({
                     <TableCell>
                       <TrainerRoleBadge role={e.role} />
                     </TableCell>
+                    {!inactive && (
+                      <TableCell>
+                        {e.role === "trainer" ? (
+                          <span title={e.photo_url ? undefined : "Сначала загрузите фото"}>
+                            <Checkbox
+                              checked={e.show_in_personal}
+                              disabled={!e.photo_url && !e.show_in_personal}
+                              onCheckedChange={(v) => setPersonal(e, v === true)}
+                              aria-label={`Показывать в «Персональных»: ${e.full_name}`}
+                            />
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    )}
                     <TableCell>
                       {e.trainer_studios.length ? (
                         <div className="flex flex-wrap gap-1">
