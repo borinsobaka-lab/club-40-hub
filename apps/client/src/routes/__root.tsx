@@ -9,11 +9,12 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Refresh, SolarProvider } from "@solar-icons/react";
 import { BottomNav } from "@/components/bottom-nav";
 import { HeaderBackdrop } from "@/components/page-shell";
-import { resetPageScrollPosition } from "@/lib/page-scroll";
+import { SectionStack } from "@/components/section-stack";
+import { installSheetMemory } from "@/lib/page-scroll";
 
 import appCss from "../styles.css?url";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
@@ -261,6 +262,9 @@ function RootComponent() {
   // Отклик на нажатие: кнопки и карточки «приседают» (src/lib/press-feedback.ts).
   useEffect(() => installPressFeedback(), []);
 
+  // Белый «лист» плавно переезжает между экранами (src/lib/page-scroll.ts).
+  useEffect(() => installSheetMemory(), []);
+
   // Service worker (public/sw.js): пуш-уведомления и файлы сборки из кэша
   // телефона — повторный запуск не ждёт загрузки JS и CSS. У обоих приложений
   // (с 2026-10-15: без него нет пушей).
@@ -293,56 +297,6 @@ function LoadingOverlay() {
       <Refresh className="h-6 w-6 text-muted-foreground animate-spin" weight="BoldDuotone" />
     </div>
   );
-}
-
-function useRouteScrollReset(scrollKey: string) {
-  useLayoutEffect(() => {
-    resetPageScrollPosition();
-    const frameId = window.requestAnimationFrame(resetPageScrollPosition);
-    const timeoutId = window.setTimeout(resetPageScrollPosition, 50);
-
-    return () => {
-      window.cancelAnimationFrame(frameId);
-      window.clearTimeout(timeoutId);
-    };
-  }, [scrollKey]);
-}
-
-// Только click: pointerdown/touchstart срабатывают и в начале жеста прокрутки,
-// так что палец, поставленный на ссылку («Перейти в профиль», «Забронировать»),
-// чтобы пролистать страницу, сбрасывал прокрутку наверх. Click приходит лишь
-// при настоящем нажатии и (capture на document) раньше навигации роутера.
-function useInternalNavigationScrollReset() {
-  useEffect(() => {
-    const handleNavigationStart = (event: MouseEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      ) {
-        return;
-      }
-
-      const target = event.target instanceof Element ? event.target : null;
-      const link = target?.closest<HTMLAnchorElement>("a[href]");
-      if (!link || link.target || link.hasAttribute("download")) return;
-
-      const url = new URL(link.href);
-      if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search)
-        return;
-
-      resetPageScrollPosition();
-    };
-
-    document.addEventListener("click", handleNavigationStart, true);
-    return () => {
-      document.removeEventListener("click", handleNavigationStart, true);
-    };
-  }, []);
 }
 
 /**
@@ -415,14 +369,15 @@ function markOnboarded(userId: string) {
  * и (в пакетном приложении) их данные: переход по нижнему меню открывает
  * экран сразу, без скелетона и ожидания сети. Данные главной (карточка,
  * записи) запрашиваются ещё раньше — сразу после входа, параллельно с
- * проверкой анкеты.
+ * проверкой анкеты. Возвращает true, когда всё подгрузилось.
  */
-function usePrefetchScreens(ready: boolean) {
+function usePrefetchScreens(ready: boolean): boolean {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { studioIds, studioReady } = useViewedStudios();
   const userId = user?.id ?? null;
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
@@ -436,31 +391,49 @@ function usePrefetchScreens(ready: boolean) {
     let timer: number | null = null;
     let idleId: number | null = null;
     const run = () => {
-      for (const to of ["/", "/schedule", "/club", "/memberships", "/profile"] as const) {
+      for (const to of [
+        "/notifications",
+        ...(IS_PACKAGES ? (["/invite"] as const) : []),
+      ] as const) {
         router.preloadRoute({ to }).catch(() => {});
       }
-      if (!IS_PACKAGES) return;
-      const today = startOfDay(new Date());
-      queryClient.prefetchQuery(packScheduleQuery(studioIds, today));
-      queryClient.prefetchQuery(packMyBookingsQuery(userId, today));
-      queryClient.prefetchQuery(packCatalogQuery());
-      queryClient.prefetchQuery(packMyMembershipsQuery(userId));
-      queryClient.prefetchQuery(aboutQuery());
-      // «Студия»: сотрудники, свои оценки тренерам и число отзывов — чтобы
-      // список тренеров и карточка тренера открывались целиком, а не
-      // достраивались по частям.
-      queryClient.prefetchQuery(myTrainerReviewsQuery(userId));
-      if (studioIds.length > 0) {
-        void queryClient
-          .fetchQuery(studioStaffQuery(studioIds))
-          .then((staff) => {
-            for (const role of ["trainer", "masseur"] as const) {
-              const ids = staff.filter((s) => staffRole(s) === role).map((s) => s.id);
-              if (ids.length > 0) queryClient.prefetchQuery(trainerCommentCountsQuery(ids, true));
-            }
-          })
-          .catch(() => {});
+      const waits: Promise<unknown>[] = (
+        ["/", "/schedule", "/club", "/memberships", "/profile"] as const
+      ).map((to) => router.preloadRoute({ to }).catch(() => {}));
+      if (IS_PACKAGES) {
+        const today = startOfDay(new Date());
+        waits.push(
+          queryClient.prefetchQuery(packScheduleQuery(studioIds, today)),
+          queryClient.prefetchQuery(packMyBookingsQuery(userId, today)),
+          queryClient.prefetchQuery(packCatalogQuery()),
+          queryClient.prefetchQuery(packMyMembershipsQuery(userId)),
+          queryClient.prefetchQuery(aboutQuery()),
+          // «Студия»: сотрудники, свои оценки тренерам и число отзывов — чтобы
+          // список тренеров и карточка тренера открывались целиком, а не
+          // достраивались по частям.
+          queryClient.prefetchQuery(myTrainerReviewsQuery(userId)),
+        );
+        if (studioIds.length > 0) {
+          waits.push(
+            queryClient
+              .fetchQuery(studioStaffQuery(studioIds))
+              .then((staff) =>
+                Promise.all(
+                  (["trainer", "masseur"] as const).map((role) => {
+                    const ids = staff.filter((s) => staffRole(s) === role).map((s) => s.id);
+                    return ids.length > 0
+                      ? queryClient.prefetchQuery(trainerCommentCountsQuery(ids, true))
+                      : null;
+                  }),
+                ),
+              )
+              .catch(() => {}),
+          );
+        }
       }
+      // Разделы собираем, когда их данные уже здесь: сразу готовыми, а не
+      // скелетонами (SectionStack).
+      void Promise.all(waits).then(() => setDone(true));
     };
     // Сначала — запросы самого экрана (ждём, пока догрузятся, но не дольше
     // ~5 секунд), потом, когда браузер свободен, — остальное.
@@ -483,6 +456,8 @@ function usePrefetchScreens(ready: boolean) {
       if (idleId !== null) window.cancelIdleCallback(idleId);
     };
   }, [ready, userId, studioIds, studioReady, router, queryClient]);
+
+  return done;
 }
 
 /**
@@ -527,8 +502,6 @@ function AppShell() {
   const onPublicRoute = PUBLIC_ROUTES.has(pathname);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
 
-  useRouteScrollReset(pathname);
-  useInternalNavigationScrollReset();
   usePushSync();
   useAppActivity();
 
@@ -590,7 +563,7 @@ function AppShell() {
   }, [loading, user, onAuthRoute, onOnboardingRoute, onPublicRoute, navigate]);
 
   const onboardedCached = !!user && readOnboarded(user.id);
-  usePrefetchScreens(
+  const screensReady = usePrefetchScreens(
     !loading &&
       !!session &&
       !onAuthRoute &&
@@ -658,10 +631,17 @@ function AppShell() {
       <div className="w-full max-w-md flex h-full min-h-0 flex-col relative bg-muted/60 overflow-hidden">
         {/* Шапка с огоньками — одна на все разделы (не пересоздаётся при переходе). */}
         <HeaderBackdrop />
-        <main key={pathname} className="flex-1 min-h-0 overflow-hidden relative">
-          {!showAppLoading && <Outlet />}
-          {showAppLoading && <LoadingOverlay />}
-        </main>
+        {showAppLoading ? (
+          <main className="flex-1 min-h-0 overflow-hidden relative">
+            <LoadingOverlay />
+          </main>
+        ) : (
+          <SectionStack
+            userId={user?.id ?? null}
+            warm={screensReady}
+            errorComponent={ErrorComponent}
+          />
+        )}
 
         {!showAppLoading && <BottomNav />}
         {/* NPS-опрос модальным окном — на главной, когда база его назначила. */}

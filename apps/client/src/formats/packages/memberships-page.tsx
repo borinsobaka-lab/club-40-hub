@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AddCircle, Gift, SaleSquare, Ticket } from "@solar-icons/react";
 
 import { PageShell } from "@/components/page-shell";
+import { TabPanels } from "@/components/tab-panels";
 import { UnderlineTabs } from "@/components/underline-tabs";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -76,12 +77,45 @@ export function PackagesMembershipsPage() {
   const mine = useQuery(packMyMembershipsQuery(user?.id ?? null));
   const card = useQuery(clientCardQuery(user?.id ?? null));
   const name = clientName(card.data);
-  const renewalPrice = tab === "packages" && hasActivePackage(mine.data ?? []);
-
-  const items = (catalog.data ?? []).filter((m) =>
-    // Пробное посещение в приложении не показываем (решение владельца 2026-10-11).
-    tab === "personal" ? m.kind === "personal" : (m.kind ?? "package") === "package",
-  );
+  const hasPackage = hasActivePackage(mine.data ?? []);
+  const packs = (kind: TabKey) =>
+    (catalog.data ?? []).filter((m) =>
+      // Пробное посещение в приложении не показываем (решение владельца 2026-10-11).
+      kind === "personal" ? m.kind === "personal" : (m.kind ?? "package") === "package",
+    );
+  const list = (kind: TabKey) => {
+    const items = packs(kind);
+    return (
+      <div className="space-y-3 p-4 pb-24">
+        {!user && !authLoading ? (
+          <Card className="p-4 text-sm text-muted-foreground">
+            {t("Войдите в аккаунт, чтобы увидеть абонементы.")}
+          </Card>
+        ) : catalog.isPending ? (
+          <PackCardsSkeleton />
+        ) : catalog.error ? (
+          <Card className="p-4 text-sm text-destructive">
+            {t("Не удалось загрузить абонементы. Обновите страницу.")}
+          </Card>
+        ) : items.length === 0 ? (
+          <Card className="p-6 text-center text-sm text-muted-foreground">
+            {kind === "personal"
+              ? t("Пакетов персональных занятий пока нет")
+              : t("Абонементов пока нет")}
+          </Card>
+        ) : (
+          items.map((m) => (
+            <PackCard
+              key={m.id}
+              m={m}
+              clientName={name}
+              renewalPrice={kind === "packages" && hasPackage}
+            />
+          ))
+        )}
+      </div>
+    );
+  };
 
   return (
     // scrollKey не зависит от вкладки: иначе смена вкладки пересоздавала
@@ -116,30 +150,7 @@ export function PackagesMembershipsPage() {
         gapClass="gap-6"
       />
 
-      {/* key — список проявляется заново при смене вкладки. */}
-      <div key={tab} className="content-enter space-y-3 p-4 pb-24">
-        {!user && !authLoading ? (
-          <Card className="p-4 text-sm text-muted-foreground">
-            {t("Войдите в аккаунт, чтобы увидеть абонементы.")}
-          </Card>
-        ) : catalog.isPending ? (
-          <PackCardsSkeleton />
-        ) : catalog.error ? (
-          <Card className="p-4 text-sm text-destructive">
-            {t("Не удалось загрузить абонементы. Обновите страницу.")}
-          </Card>
-        ) : items.length === 0 ? (
-          <Card className="p-6 text-center text-sm text-muted-foreground">
-            {tab === "personal"
-              ? t("Пакетов персональных занятий пока нет")
-              : t("Абонементов пока нет")}
-          </Card>
-        ) : (
-          items.map((m) => (
-            <PackCard key={m.id} m={m} clientName={name} renewalPrice={renewalPrice} />
-          ))
-        )}
-      </div>
+      <TabPanels value={tab} panels={TABS.map(({ key }) => ({ key, content: list(key) }))} />
     </PageShell>
   );
 }

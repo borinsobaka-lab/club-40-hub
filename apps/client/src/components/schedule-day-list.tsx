@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 
 import { Card } from "@/components/ui/card";
+import { useTimeTick } from "@/hooks/use-time-tick";
 import { useT } from "@/i18n";
 
 /**
@@ -24,6 +25,11 @@ export function ScheduleDayList<E extends { id: string; starts_at: string }>({
   const [showPast, setShowPast] = useState(false);
   const now = Date.now();
   const isPast = (e: E) => new Date(e.starts_at).getTime() < now;
+  // Занятие началось, пока расписание открыто, — уходит в «Прошедшие».
+  useTimeTick(() => {
+    const at = Date.now();
+    return entries.reduce((n, e) => n + (new Date(e.starts_at).getTime() < at ? 1 : 0), 0);
+  });
   const past = entries.filter(isPast);
   const upcoming = entries.filter((e) => !isPast(e));
 

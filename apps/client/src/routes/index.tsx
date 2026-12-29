@@ -15,6 +15,7 @@ import inviteGiftButton from "@/assets/invite-gift-button.webp";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
+import { useTimeTick } from "@/hooks/use-time-tick";
 import { supabase } from "@/integrations/supabase/client";
 import { untypedDb } from "@/lib/untyped-db";
 import { useGreeting } from "@/lib/greeting";
@@ -196,7 +197,17 @@ function HomePage() {
   // обновления не стираются.
   const bookingsQuery = useQuery(homeBookingsQuery(userId));
   const bookingsError = !bookingsQuery.data && bookingsQuery.isError;
-  // Прошедшие отсекаем при показе: данные из кэша могут быть вчерашними.
+  const massageQuery = useQuery(myMassageQuery(IS_PACKAGES ? userId : null));
+  // Прошедшие отсекаем при показе: данные из кэша могут быть вчерашними, а сама
+  // главная остаётся собранной, пока открыто приложение.
+  const tick = useTimeTick(() => {
+    const now = Date.now();
+    const ahead = (iso: string | undefined) => !!iso && new Date(iso).getTime() >= now;
+    return (
+      (bookingsQuery.data ?? []).filter((r) => ahead(r.entry?.starts_at)).length * 1000 +
+      (massageQuery.data?.bookings ?? []).filter((m) => ahead(m.endsAt)).length
+    );
+  });
   const myBookings = useMemo(() => {
     if (!userId) return [];
     if (!bookingsQuery.data) return null;
@@ -206,7 +217,9 @@ function HomePage() {
       .sort(
         (a, b) => new Date(a.entry!.starts_at).getTime() - new Date(b.entry!.starts_at).getTime(),
       );
-  }, [userId, bookingsQuery.data]);
+    // tick — время прошло: список тот же, но часть записей уже позади.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, bookingsQuery.data, tick]);
 
   // Название студии на карточке записи: выбрано несколько студий, записи в
   // разных студиях или не в своей (абонемент действует во всех студиях сети).
@@ -217,11 +230,11 @@ function HomePage() {
 
   // Массаж — рядом с тренировками (решение владельца 2026-12-28). Не загрузился
   // — тренировки показываем как обычно.
-  const massageQuery = useQuery(myMassageQuery(IS_PACKAGES ? userId : null));
   const massages = useMemo(
     () =>
       (massageQuery.data?.bookings ?? []).filter((m) => new Date(m.endsAt).getTime() > Date.now()),
-    [massageQuery.data],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [massageQuery.data, tick],
   );
   const [openMassage, setOpenMassage] = useState<MassageBooking | null>(null);
 

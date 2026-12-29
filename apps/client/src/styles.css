@@ -231,11 +231,12 @@
 }
 
 /* Появление содержимого. Только opacity и translate — без перерисовки.
-   - page-enter: белый «лист» раздела при переходе по меню;
-   - content-enter: содержимое вкладки и то, что пришло на место скелетона;
+   - page-enter: шапка и содержимое «листа» при открытии экрана, въезжают с
+     той стороны, где раздел в меню (--enter-x ставит SectionStack);
+   - content-enter: шаг внутри экрана и то, что пришло на место скелетона;
    - pop-in: отметка появилась (звезда, галочка). */
 @utility page-enter {
-  animation: page-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: page-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 @utility content-enter {
   animation: content-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -245,8 +246,8 @@
 }
 @keyframes page-enter {
   from {
-    opacity: 0;
-    translate: 0 10px;
+    opacity: 0.15;
+    translate: var(--enter-x, 0) 0;
   }
 }
 @keyframes content-enter {

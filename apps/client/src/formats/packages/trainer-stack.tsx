@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,6 +18,11 @@ const SIZE = 56;
 const RING = 3;
 const OVERLAP = 14;
 
+const newDraw = () => ({
+  count: Math.random() < 0.5 ? 3 : 4,
+  weights: new Map<string, number>(),
+});
+
 /**
  * Стопка аватарок тренеров выбранных студий (решение владельца 2026-12-29,
  * вместо иконки на вкладке «Персональные»): при каждом открытии — случайные
@@ -28,10 +33,10 @@ export function TrainerStack({ fallback }: { fallback: ReactNode }) {
   const { studioIds, studioReady } = useViewedStudios();
   const { data, isPending } = useQuery(studioStaffQuery(studioIds, studioReady));
   // Жребий — один на открытие: обновление списка в фоне не меняет лица на экране.
-  const [draw] = useState(() => ({
-    count: Math.random() < 0.5 ? 3 : 4,
-    weights: new Map<string, number>(),
-  }));
+  const [draw, setDraw] = useState(newDraw);
+  // Вкладка остаётся собранной (tab-panels.tsx) — новый жребий тянем, когда её
+  // закрыли: к следующему открытию лица уже другие.
+  useEffect(() => () => setDraw(newDraw()), []);
 
   const trainers = useMemo(() => {
     const weight = (id: string) => {
