@@ -37,6 +37,7 @@ import {
   History,
   HomeSmile,
   Microphone,
+  Notebook,
   MoneyBag,
   PieChart2,
   Settings,
@@ -318,10 +319,13 @@ export const MASSAGE_ITEMS: NavItem[] = [...MASSAGE_WORK_ITEMS, ...MASSAGE_SETUP
 export const AUDIO_URL = "/audio";
 export const AUDIO_SHIFTS_URL = "/audio/shifts";
 export const AUDIO_AGREEMENTS_URL = "/audio/agreements";
+export const AUDIO_ABOUT_URL = "/audio/about";
 export const AUDIO_WORK_ITEMS: NavItem[] = [
   { title: "Дашборд", url: AUDIO_URL, icon: GraphUp, exact: true },
   { title: "Смены", url: AUDIO_SHIFTS_URL, icon: Microphone },
   { title: "Договорённости", url: AUDIO_AGREEMENTS_URL, icon: HandShake },
+  // Инструкция для администраторов — всем, кому открыт раздел.
+  { title: "О приложении", url: AUDIO_ABOUT_URL, icon: Notebook },
 ];
 export const AUDIO_SETUP_ITEMS: NavItem[] = [
   { title: "Скрипт для ИИ", url: "/audio/script", icon: DocumentText },

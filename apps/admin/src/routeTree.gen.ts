@@ -86,6 +86,7 @@ import { Route as AuthenticatedAudioScriptRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAudioMetricsRouteImport } from './routes/_authenticated/audio/metrics'
 import { Route as AuthenticatedAudioAppRouteImport } from './routes/_authenticated/audio/app'
 import { Route as AuthenticatedAudioAgreementsRouteImport } from './routes/_authenticated/audio/agreements'
+import { Route as AuthenticatedAudioAboutRouteImport } from './routes/_authenticated/audio/about'
 import { Route as AuthenticatedAnalyticsZeroRouteImport } from './routes/_authenticated/analytics/zero'
 import { Route as AuthenticatedAnalyticsUploadRouteImport } from './routes/_authenticated/analytics/upload'
 import { Route as AuthenticatedAnalyticsTrialsRouteImport } from './routes/_authenticated/analytics/trials'
@@ -542,6 +543,11 @@ const AuthenticatedAudioAgreementsRoute =
     path: '/audio/agreements',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAudioAboutRoute = AuthenticatedAudioAboutRouteImport.update({
+  id: '/audio/about',
+  path: '/audio/about',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAnalyticsZeroRoute =
   AuthenticatedAnalyticsZeroRouteImport.update({
     id: '/analytics/zero',
@@ -802,6 +808,7 @@ export interface FileRoutesByFullPath {
   '/analytics/trials': typeof AuthenticatedAnalyticsTrialsRoute
   '/analytics/upload': typeof AuthenticatedAnalyticsUploadRoute
   '/analytics/zero': typeof AuthenticatedAnalyticsZeroRoute
+  '/audio/about': typeof AuthenticatedAudioAboutRoute
   '/audio/agreements': typeof AuthenticatedAudioAgreementsRoute
   '/audio/app': typeof AuthenticatedAudioAppRoute
   '/audio/metrics': typeof AuthenticatedAudioMetricsRoute
@@ -915,6 +922,7 @@ export interface FileRoutesByTo {
   '/analytics/trials': typeof AuthenticatedAnalyticsTrialsRoute
   '/analytics/upload': typeof AuthenticatedAnalyticsUploadRoute
   '/analytics/zero': typeof AuthenticatedAnalyticsZeroRoute
+  '/audio/about': typeof AuthenticatedAudioAboutRoute
   '/audio/agreements': typeof AuthenticatedAudioAgreementsRoute
   '/audio/app': typeof AuthenticatedAudioAppRoute
   '/audio/metrics': typeof AuthenticatedAudioMetricsRoute
@@ -1030,6 +1038,7 @@ export interface FileRoutesById {
   '/_authenticated/analytics/trials': typeof AuthenticatedAnalyticsTrialsRoute
   '/_authenticated/analytics/upload': typeof AuthenticatedAnalyticsUploadRoute
   '/_authenticated/analytics/zero': typeof AuthenticatedAnalyticsZeroRoute
+  '/_authenticated/audio/about': typeof AuthenticatedAudioAboutRoute
   '/_authenticated/audio/agreements': typeof AuthenticatedAudioAgreementsRoute
   '/_authenticated/audio/app': typeof AuthenticatedAudioAppRoute
   '/_authenticated/audio/metrics': typeof AuthenticatedAudioMetricsRoute
@@ -1145,6 +1154,7 @@ export interface FileRouteTypes {
     | '/analytics/trials'
     | '/analytics/upload'
     | '/analytics/zero'
+    | '/audio/about'
     | '/audio/agreements'
     | '/audio/app'
     | '/audio/metrics'
@@ -1258,6 +1268,7 @@ export interface FileRouteTypes {
     | '/analytics/trials'
     | '/analytics/upload'
     | '/analytics/zero'
+    | '/audio/about'
     | '/audio/agreements'
     | '/audio/app'
     | '/audio/metrics'
@@ -1372,6 +1383,7 @@ export interface FileRouteTypes {
     | '/_authenticated/analytics/trials'
     | '/_authenticated/analytics/upload'
     | '/_authenticated/analytics/zero'
+    | '/_authenticated/audio/about'
     | '/_authenticated/audio/agreements'
     | '/_authenticated/audio/app'
     | '/_authenticated/audio/metrics'
@@ -1991,6 +2003,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAudioAgreementsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/audio/about': {
+      id: '/_authenticated/audio/about'
+      path: '/audio/about'
+      fullPath: '/audio/about'
+      preLoaderRoute: typeof AuthenticatedAudioAboutRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/analytics/zero': {
       id: '/_authenticated/analytics/zero'
       path: '/analytics/zero'
@@ -2286,6 +2305,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnalyticsTrialsRoute: typeof AuthenticatedAnalyticsTrialsRoute
   AuthenticatedAnalyticsUploadRoute: typeof AuthenticatedAnalyticsUploadRoute
   AuthenticatedAnalyticsZeroRoute: typeof AuthenticatedAnalyticsZeroRoute
+  AuthenticatedAudioAboutRoute: typeof AuthenticatedAudioAboutRoute
   AuthenticatedAudioAgreementsRoute: typeof AuthenticatedAudioAgreementsRoute
   AuthenticatedAudioAppRoute: typeof AuthenticatedAudioAppRoute
   AuthenticatedAudioMetricsRoute: typeof AuthenticatedAudioMetricsRoute
@@ -2389,6 +2409,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAnalyticsTrialsRoute: AuthenticatedAnalyticsTrialsRoute,
   AuthenticatedAnalyticsUploadRoute: AuthenticatedAnalyticsUploadRoute,
   AuthenticatedAnalyticsZeroRoute: AuthenticatedAnalyticsZeroRoute,
+  AuthenticatedAudioAboutRoute: AuthenticatedAudioAboutRoute,
   AuthenticatedAudioAgreementsRoute: AuthenticatedAudioAgreementsRoute,
   AuthenticatedAudioAppRoute: AuthenticatedAudioAppRoute,
   AuthenticatedAudioMetricsRoute: AuthenticatedAudioMetricsRoute,

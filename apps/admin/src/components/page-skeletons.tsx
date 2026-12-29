@@ -3154,6 +3154,14 @@ export function AudioAgreementsPageSkeleton() {
   );
 }
 
+export function AudioAboutPageSkeleton() {
+  return (
+    <ShellSkeleton title="О приложении" network>
+      <CardSkeleton rows={8} className="max-w-4xl" />
+    </ShellSkeleton>
+  );
+}
+
 export function AudioScriptPageSkeleton() {
   return (
     <ShellSkeleton title="Скрипт для ИИ" network actions={["w-28"]}>
