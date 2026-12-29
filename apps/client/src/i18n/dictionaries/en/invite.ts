@@ -37,6 +37,9 @@ const dict: Dictionary = {
     "Your friend must be new to the studio and not have trained with us before.",
   "Тренировки добавляет администратор студии — подробности можно уточнить у него.":
     "Workouts are added by the studio administrator — ask them for details.",
+  Пригласить: "Invite",
+  "Когда подруга придёт к нам и оформит абонемент, мы подарим по {n} тренировки и ей, и вам.":
+    "When your friend comes to us and buys a membership, we'll give you both {n} free workouts each.",
   "Пригласить подругу": "Invite a friend",
   "Или отправьте сразу в мессенджер": "Or send it straight to a messenger",
   Скопировать: "Copy",
