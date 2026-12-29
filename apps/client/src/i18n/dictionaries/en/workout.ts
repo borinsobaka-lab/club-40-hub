@@ -32,6 +32,7 @@ const dict: Dictionary = {
     "Would you like to pick another time for your workout?",
   "Не сейчас": "Not now",
   "Выбрать время": "Pick a time",
+  "Важно знать": "Good to know",
 };
 
 export default dict;

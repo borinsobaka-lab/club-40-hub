@@ -43,6 +43,8 @@ export type PackEntry = {
     name: string;
     color: string | null;
     description: string | null;
+    /** «Информация для клиентов» — плашка под тренером (2026-12-29). */
+    client_info?: string | null;
     photo_url: string | null;
     capacity: number | null;
     translations?: ContentTranslations | null;
@@ -65,7 +67,7 @@ export type PackEntry = {
 
 /** select для schedule_entries (и вложенного entry в schedule_bookings). */
 export const PACK_ENTRY_SELECT =
-  "id, studio_id, kind, starts_at, ends_at, capacity, booked_count, workout:workouts(id, name, color, description, photo_url, capacity, translations), trainers:schedule_entry_trainers(trainer:trainers(id, full_name, photo_url, rating_avg, rating_count, translations))";
+  "id, studio_id, kind, starts_at, ends_at, capacity, booked_count, workout:workouts(id, name, color, description, client_info, photo_url, capacity, translations), trainers:schedule_entry_trainers(trainer:trainers(id, full_name, photo_url, rating_avg, rating_count, translations))";
 
 /**
  * Замены тренеров к занятиям — отдельным запросом, а не в PACK_ENTRY_SELECT:
@@ -205,6 +207,7 @@ export function packEntryToDrawerData(e: PackEntry, t: Translator = currentT()):
     name: entryName(e, workout?.name, t),
     type: null,
     description: diagnostic ? diagnosticDescription(t) : (workout?.description ?? null),
+    clientInfo: diagnostic ? null : (workout?.client_info ?? null),
     photo: mediaUrl(workout?.photo_url, "workout-photos"),
     trainerName:
       trainers
