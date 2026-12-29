@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLoaderData } from "@tanstack/react-router";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { Drawer as DrawerPrimitive } from "@/components/ui/drawer-base";
 import { Bell, BellOff, Refresh } from "@solar-icons/react";
 import { toast } from "sonner";
 
@@ -181,7 +181,7 @@ function PushHelpSheet({
         : [t("Разрешите уведомления для этого приложения в настройках браузера")];
 
   return (
-    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground>
+    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <DrawerPrimitive.Content

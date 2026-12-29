@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Drawer as DrawerPrimitive } from "@/components/ui/drawer-base";
 
-import { supabase } from "@/integrations/supabase/client";
 import { mediaUrl } from "@/lib/media";
+import { untypedDb } from "@/lib/untyped-db";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +29,60 @@ const SOURCES = {
   service: { table: "services", bucket: "services-media" },
 } as const;
 
+type Kind = keyof typeof SOURCES;
+
+const COLUMNS =
+  "id,title,description,image_url,banner_url,full_title,full_text,button_text,button_url,translations";
+
+const contentKey = (kind: Kind, id: string | null) => ["content-item", kind, id] as const;
+
+function contentItemQuery(kind: Kind, id: string | null) {
+  return queryOptions({
+    queryKey: contentKey(kind, id),
+    queryFn: async (): Promise<ContentItem | null> => {
+      const { data, error } = await untypedDb
+        .from(SOURCES[kind].table)
+        .select(COLUMNS)
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as ContentItem | null) ?? null;
+    },
+    enabled: !!id,
+    staleTime: 10 * 60_000,
+    meta: { persist: false },
+  });
+}
+
+/**
+ * Полные тексты карточек с главной — заранее, одним запросом на все: шторка
+ * выезжает сразу с содержимым, а не со скелетоном. Через паузу, чтобы не
+ * мешать первому экрану.
+ */
+export function usePreloadContent(kind: Kind, ids: string[]) {
+  const queryClient = useQueryClient();
+  const key = ids.join(",");
+  useEffect(() => {
+    const missing = key
+      .split(",")
+      .filter((id) => id && !queryClient.getQueryData(contentKey(kind, id)));
+    if (missing.length === 0) return;
+    const timer = window.setTimeout(() => {
+      void untypedDb
+        .from(SOURCES[kind].table)
+        .select(COLUMNS)
+        .in("id", missing)
+        // Не вышло — шторка загрузит свою карточку сама.
+        .then(({ data }: { data: unknown }) => {
+          for (const item of (data as ContentItem[] | null) ?? []) {
+            queryClient.setQueryData(contentKey(kind, item.id), item);
+          }
+        });
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [kind, key, queryClient]);
+}
+
 /**
  * Шторка с полным текстом новости или услуги (одинаковая разметка и набор
  * полей; раньше это были два почти дословных компонента).
@@ -37,40 +92,24 @@ export function ContentDrawer({
   itemId,
   onOpenChange,
 }: {
-  kind: keyof typeof SOURCES;
+  kind: Kind;
   itemId: string | null;
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useT();
   const loc = useLocalize();
   const open = itemId !== null;
-  const { table, bucket } = SOURCES[kind];
-  // Результат запоминаем вместе с id, для которого он получен: пока ответ на
-  // текущий id не пришёл — показываем скелетон, а не прошлую запись.
-  const [result, setResult] = useState<{ id: string; item: ContentItem | null } | null>(null);
+  const { bucket } = SOURCES[kind];
+  // Пока шторка закрывается (анимация), в ней остаётся последняя карточка.
+  const [shownId, setShownId] = useState(itemId);
   const [imgLoaded, setImgLoaded] = useState(false);
-  const loading = itemId !== null && result?.id !== itemId;
-  const item = loc(loading ? null : (result?.item ?? null));
-
-  useEffect(() => {
-    if (!itemId) return;
-    let cancelled = false;
+  if (itemId && itemId !== shownId) {
+    setShownId(itemId);
     setImgLoaded(false);
-    // services нет в сгенерированных types.ts — общий запрос идёт через any.
-    (supabase as any)
-      .from(table)
-      .select(
-        "id,title,description,image_url,banner_url,full_title,full_text,button_text,button_url,translations",
-      )
-      .eq("id", itemId)
-      .maybeSingle()
-      .then(({ data }: { data: ContentItem | null }) => {
-        if (!cancelled) setResult({ id: itemId, item: data ?? null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [table, itemId]);
+  }
+  const query = useQuery(contentItemQuery(kind, shownId));
+  const loading = query.isPending;
+  const item = loc(query.data ?? null);
 
   // Внутри — только баннер. Картинка превью (image_url) — для карточки на
   // главном экране; без баннера сразу заголовок и текст.
@@ -79,7 +118,7 @@ export function ContentDrawer({
   const hasCta = !!item?.button_text && !!item?.button_url;
 
   return (
-    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground>
+    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <DrawerPrimitive.Content

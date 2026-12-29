@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Drawer as DrawerPrimitive } from "@/components/ui/drawer-base";
 import {
   AltArrowRight,
   CheckCircle,
@@ -66,9 +66,15 @@ function monthHeading(ts: number, t: Translator) {
  */
 export function VisitHistoryButton({ onOpen }: { onOpen: () => void }) {
   const t = useT();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   return (
     <button
       type="button"
+      // Запрос — с касанием, не дожидаясь нажатия: к концу выезда данные уже здесь.
+      onPointerDown={() => {
+        if (user) void queryClient.prefetchQuery(visitHistoryQuery(user.id));
+      }}
       onClick={onOpen}
       className="mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3 rounded-2xl border border-border bg-card p-3 text-left transition active:opacity-80"
     >
@@ -112,7 +118,7 @@ export function VisitHistoryDrawer({
   }, [query.data]);
 
   return (
-    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground>
+    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <DrawerPrimitive.Content
