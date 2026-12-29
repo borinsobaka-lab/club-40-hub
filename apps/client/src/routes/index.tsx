@@ -635,6 +635,12 @@ function HomePage() {
                 })}
               </div>
             )}
+            {/* «Записаться» — всегда (решение владельца 2026-12-29): записей нет —
+                в пустом блоке выше, есть (или не загрузились) — под ними. */}
+            {IS_PACKAGES &&
+              (bookingsError || (!massageQuery.isPending && !!groupedBookings?.length)) && (
+                <BookButton className="mx-4 mt-4 flex" />
+              )}
             {/* История посещений — под запланированными, шторка по нажатию. */}
             {userId && <VisitHistoryButton onOpen={() => setHistoryOpen(true)} />}
           </section>

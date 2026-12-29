@@ -20,14 +20,15 @@ const OPTIONS = [
 /**
  * «Записаться» на главной (решение владельца 2026-12-29): основная часть — на
  * тренировки, стрелка справа раскрывает выбор — тренировка, массаж,
- * персональное. Ведёт на вкладки раздела «Запись» (/schedule?tab=…).
+ * персональное. Ведёт на вкладки раздела «Запись» (/schedule?tab=…). Видна
+ * всегда: записей нет — в пустом блоке, есть — под ними, во всю ширину.
  */
-export function BookButton() {
+export function BookButton({ className }: { className?: string }) {
   const t = useT();
   const navigate = useNavigate();
   return (
-    <div className="inline-flex">
-      <Link to="/schedule" className={cn(buttonVariants(), "rounded-r-none pr-4")}>
+    <div className={cn("inline-flex", className)}>
+      <Link to="/schedule" className={cn(buttonVariants(), "flex-1 rounded-r-none pr-4")}>
         {t("Записаться")}
       </Link>
       <DropdownMenu>
