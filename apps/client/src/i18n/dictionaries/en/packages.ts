@@ -220,6 +220,21 @@ const dict: Dictionary = {
   "О тренере": "About the trainer",
   "Об администраторе": "About the administrator",
   "О массажисте": "About the massage therapist",
+  "Пора продлить абонемент": "Time to renew your membership",
+  "Тренировки на абонементе закончились": "You've used all the workouts on your membership",
+  "Сегодня последний день абонемента": "Today is the last day of your membership",
+  "Осталось: {visits} и {days}": "{visits} and {days} left",
+  "Осталась {n} тренировка|Осталось {n} тренировки|Осталось {n} тренировок":
+    "{n} workout left|{n} workouts left",
+  "Остался {n} день|Осталось {n} дня|Осталось {n} дней": "{n} day left|{n} days left",
+  "Абонемент «{name}»": "“{name}” membership",
+  "Для вас действует скидка на продление. Продлите абонемент у администратора и занимайтесь без перерыва.":
+    "You have a renewal discount. Renew with the front desk and keep training without a break.",
+  "Продлить абонемент": "Renew membership",
+  "Здравствуйте! Я {name}, клиент студии. Хочу продлить абонемент «{membership}».":
+    "Hello! I'm {name}, a client of the studio. I'd like to renew my “{membership}” membership.",
+  "Здравствуйте! Хочу продлить абонемент «{membership}».":
+    "Hello! I'd like to renew my “{membership}” membership.",
 };
 
 export default dict;

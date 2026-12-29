@@ -6,6 +6,7 @@ import {
   DumbbellLargeMinimalistic,
   ChartSquare,
   Cup,
+  Target,
   Fire as FireIcon,
   ChartSquare as DonutIcon,
 } from "@solar-icons/react";
@@ -20,6 +21,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { monthGoal, type GoalMembership, type MonthGoal } from "@/formats/packages/month-goal";
 import { IS_PACKAGES } from "@/lib/terms";
 import { msg, useLocalize, useT, type ContentTranslations, type Translator } from "@/i18n";
 
@@ -355,9 +357,93 @@ function aggregate(
   };
 }
 
+/**
+ * Свои абонементы для «Цели на месяц» — вместе с закончившимися (отходила
+ * абонемент в этом месяце). Не загрузились — статистика работает без цели.
+ */
+async function fetchGoalMemberships(userId: string): Promise<GoalMembership[] | null> {
+  const { data, error } = await untypedDb
+    .from("client_memberships")
+    .select(
+      "status, created_at, started_at, ends_at, visits_left, balance_kind, client:clients!inner(user_id), memberships(kind, visits_count, personal_count, duration_days)",
+    )
+    // Явно свои: сотруднику-клиенту RLS отдаёт абонементы всей студии.
+    .eq("client.user_id", userId)
+    .in("status", ["active", "frozen", "expired", "replaced"])
+    .order("created_at", { ascending: false })
+    .limit(20);
+  return error ? null : ((data as unknown as GoalMembership[] | null) ?? []);
+}
+
+/**
+ * «Цель на месяц» — первой в статистике, во всю ширину (решение владельца
+ * 2026-12-29), вместо карточки «тренировок в этом месяце». Как считается —
+ * formats/packages/month-goal.ts.
+ */
+function MonthGoalCard({ goal: g, hint }: { goal: MonthGoal; hint: string | null }) {
+  const t = useT();
+  const left = Math.max(0, g.goal - g.done);
+  const reached = left === 0;
+  return (
+    <div className={`mx-4 mb-3 rounded-2xl p-5 ${reached ? "bg-emerald-500/10" : "bg-primary/10"}`}>
+      <div className="flex items-center gap-3">
+        <span
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ${
+            reached ? "bg-emerald-500" : "bg-primary"
+          }`}
+        >
+          {reached ? <Cup size={24} weight="Bold" /> : <Target size={24} weight="Bold" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg font-semibold leading-tight">{t("Цель на месяц")}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {t.plural(g.daysLeft, "остался {n} день|осталось {n} дня|осталось {n} дней")}
+          </p>
+        </div>
+        <div className="shrink-0 whitespace-nowrap tabular-nums">
+          <span className="text-4xl font-bold leading-none">{g.done}</span>
+          <span className="text-lg font-medium text-muted-foreground">
+            {" "}
+            {t("из {n}", { n: g.goal })}
+          </span>
+        </div>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={t("Цель на месяц")}
+        aria-valuemin={0}
+        aria-valuemax={g.goal}
+        aria-valuenow={Math.min(g.done, g.goal)}
+        className="mt-4 flex gap-1"
+      >
+        {Array.from({ length: g.goal }, (_, i) => (
+          <span
+            key={i}
+            className={`h-2.5 min-w-0 flex-1 rounded-full ${
+              i >= g.done ? "bg-foreground/10" : reached ? "bg-emerald-500" : "bg-primary"
+            }`}
+          />
+        ))}
+      </div>
+      <p className="mt-3 text-sm font-medium">
+        {reached
+          ? t("Цель выполнена — вы молодец!")
+          : g.done === 0
+            ? t("Начните с первой тренировки")
+            : t.plural(
+                left,
+                "До цели осталась {n} тренировка|До цели осталось {n} тренировки|До цели осталось {n} тренировок",
+              )}
+      </p>
+      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
 // ---- Main component ----
 
-export function StatsSection() {
+/** children — под карточками статистики (на главной — «История посещений»). */
+export function StatsSection({ children }: { children?: React.ReactNode }) {
   const { user } = useAuth();
   const t = useT();
   const loc = useLocalize();
@@ -368,7 +454,7 @@ export function StatsSection() {
     queryFn: async () => {
       // Только посещения (attended): отменённые, пропуски и записи без отметки
       // администратора в статистику — и в серию недель — не идут.
-      const [logs, mvRes, profile, compareRes, diagnostics] = await Promise.all([
+      const [logs, mvRes, profile, compareRes, diagnostics, memberships] = await Promise.all([
         (supabase as unknown as { from: (t: string) => any })
           .from("bookings_log")
           .select(
@@ -382,11 +468,16 @@ export function StatsSection() {
         // работает, а select был выдан всем вошедшим). Свою строку получаем
         // через SECURITY DEFINER-функцию my_stats_30d.
         (supabase as unknown as { rpc: (fn: string) => any }).rpc("my_stats_30d").maybeSingle(),
-        supabase.from("member_profiles").select("weight_kg").eq("user_id", userId!).maybeSingle(),
+        supabase
+          .from("member_profiles")
+          .select("weight_kg, desired_frequency")
+          .eq("user_id", userId!)
+          .maybeSingle(),
         IS_PACKAGES
           ? untypedDb.rpc("my_studio_visit_stats")
           : Promise.resolve({ data: null, error: null }),
         fetchMyDiagnosticEntryIds(userId!),
+        IS_PACKAGES ? fetchGoalMemberships(userId!) : Promise.resolve(null),
       ]);
       // Без истории статистика пустая — это ошибка, а не ноль тренировок.
       // Матвью и профиль необязательны: без них карточки работают.
@@ -413,6 +504,9 @@ export function StatsSection() {
         workouts,
         mv: (mvRes.data ?? null) as StatsMv | null,
         hasWeight: profile.data?.weight_kg != null,
+        frequency: profile.data?.desired_frequency ?? null,
+        /** Для «Цели на месяц»; null — не загрузились, цели нет. */
+        memberships,
         // Нет RPC (миграция ещё не выкачена) — просто без сравнения.
         compare: (compareRes.error ? null : compareRes.data) as StudioCompare | null,
       };
@@ -458,6 +552,18 @@ export function StatsSection() {
     [rows, t, colors, names],
   );
 
+  const goal = useMemo(
+    () =>
+      stats.data?.memberships
+        ? monthGoal({
+            frequency: stats.data.frequency,
+            memberships: stats.data.memberships,
+            visits: stats.data.rows.map((r) => r.starts_at),
+          })
+        : null,
+    [stats.data],
+  );
+
   const cohortOk = !!mv && mv.cohort_size >= 11;
   const visitsPct =
     cohortOk && mv?.visits_percentile != null
@@ -488,6 +594,13 @@ export function StatsSection() {
       <p className="px-4 text-sm text-muted-foreground mb-3">
         {t("Прогресс, рекорды и ориентиры")}
       </p>
+
+      {goal && (
+        <MonthGoalCard
+          goal={goal}
+          hint={agg && agg.total > 0 ? packMonthHint(compare, agg.thisMonth, t) : null}
+        />
+      )}
 
       {loading ? (
         <div className="grid grid-cols-2 gap-3 px-4">
@@ -535,25 +648,27 @@ export function StatsSection() {
               }
             />
 
-            {/* За месяц + бенчмарк */}
-            <Card
-              icon={<ChartSquare size={18} weight="Bold" />}
-              accent="bg-blue-500/15 text-blue-500"
-              value={`${agg.thisMonth}`}
-              label={t("тренировок в этом месяце")}
-              hint={
-                IS_PACKAGES
-                  ? packMonthHint(compare, agg.thisMonth, t)
-                  : visitsPct !== null
-                    ? t("активнее, чем {pct}% клиентов клуба", { pct: visitsPct })
-                    : t("сравнение с клубом появится позже")
-              }
-            />
+            {/* За месяц + бенчмарк. Есть «Цель на месяц» — это уже в ней. */}
+            {!goal && (
+              <Card
+                icon={<ChartSquare size={18} weight="Bold" />}
+                accent="bg-blue-500/15 text-blue-500"
+                value={`${agg.thisMonth}`}
+                label={t("тренировок в этом месяце")}
+                hint={
+                  IS_PACKAGES
+                    ? packMonthHint(compare, agg.thisMonth, t)
+                    : visitsPct !== null
+                      ? t("активнее, чем {pct}% клиентов клуба", { pct: visitsPct })
+                      : t("сравнение с клубом появится позже")
+                }
+              />
+            )}
 
-            {/* Калории за 30 дней. Пакетное: во всю ширину и в конец сетки —
-                карточек там нечётное число, иначе в сетке оставалась дыра. */}
+            {/* Калории за 30 дней. Пакетное: в конец сетки; без цели маленьких
+                карточек нечётное число — во всю ширину, иначе оставалась дыра. */}
             <Card
-              className={IS_PACKAGES ? "order-last col-span-2" : ""}
+              className={IS_PACKAGES ? (goal ? "order-last" : "order-last col-span-2") : ""}
               icon={<FireIcon size={18} weight="Bold" />}
               accent="bg-amber-500/15 text-amber-600"
               value={
@@ -661,6 +776,7 @@ export function StatsSection() {
           </p>
         </>
       )}
+      {children}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AddCircle, Gift, SaleSquare, Ticket } from "@solar-icons/react";
+import { AddCircle, Gift, SaleSquare, Ticket, TicketSale } from "@solar-icons/react";
 
 import { PageShell } from "@/components/page-shell";
 import { UnderlineTabs } from "@/components/underline-tabs";
@@ -21,6 +21,7 @@ import {
   type Pack,
 } from "./queries";
 import { studioWhatsAppLink, WhatsAppIcon } from "./studio-contacts";
+import { renewalNotice, type RenewalNotice } from "./renewal";
 import { isOverdue, tbilisiToday } from "./upcoming-payments";
 
 /**
@@ -76,6 +77,7 @@ export function PackagesMembershipsPage() {
   const mine = useQuery(packMyMembershipsQuery(user?.id ?? null));
   const card = useQuery(clientCardQuery(user?.id ?? null));
   const name = clientName(card.data);
+  const renewal = renewalNotice(mine.data ?? [], tbilisiToday());
   const renewalPrice = tab === "packages" && hasActivePackage(mine.data ?? []);
 
   const items = (catalog.data ?? []).filter((m) =>
@@ -108,6 +110,8 @@ export function PackagesMembershipsPage() {
         </div>
       }
     >
+      {renewal && <RenewalCard notice={renewal} clientName={name} />}
+
       <UnderlineTabs
         tabs={tabs}
         value={tab}
@@ -141,6 +145,89 @@ export function PackagesMembershipsPage() {
         )}
       </div>
     </PageShell>
+  );
+}
+
+/**
+ * «Пора продлить» — светло-зелёная плашка перед витриной (решение владельца
+ * 2026-12-29): сколько осталось на текущем абонементе и что на продление
+ * действует скидка. Размер скидки не называем — у всех разный; «Продлить
+ * абонемент» открывает WhatsApp студии с готовым текстом.
+ */
+function RenewalCard({
+  notice,
+  clientName,
+}: {
+  notice: RenewalNotice<MyMembership>;
+  clientName: string | null;
+}) {
+  const t = useT();
+  const loc = useLocalize();
+  const { visits, days } = notice;
+  const membership = loc(notice.membership.memberships)?.name ?? t("Абонемент");
+  const title =
+    visits === 0
+      ? t("Тренировки на абонементе закончились")
+      : days === 0
+        ? t("Сегодня последний день абонемента")
+        : visits != null && days != null
+          ? t("Осталось: {visits} и {days}", {
+              visits: t.plural(visits, "{n} тренировка|{n} тренировки|{n} тренировок"),
+              days: t.plural(days, "{n} день|{n} дня|{n} дней"),
+            })
+          : visits != null
+            ? t.plural(
+                visits,
+                "Осталась {n} тренировка|Осталось {n} тренировки|Осталось {n} тренировок",
+              )
+            : t.plural(days ?? 0, "Остался {n} день|Осталось {n} дня|Осталось {n} дней");
+  const message = clientName
+    ? t("Здравствуйте! Я {name}, клиент студии. Хочу продлить абонемент «{membership}».", {
+        name: clientName,
+        membership,
+      })
+    : t("Здравствуйте! Хочу продлить абонемент «{membership}».", { membership });
+
+  return (
+    <div className="content-enter px-4 pt-4">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100 p-5 text-emerald-950 ring-1 ring-emerald-200 dark:from-emerald-500/15 dark:to-emerald-500/25 dark:text-emerald-50 dark:ring-emerald-500/30">
+        <TicketSale
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-5 -top-5 h-28 w-28 rotate-12 text-emerald-500/15"
+          weight="Bold"
+        />
+        <div className="relative">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-white">
+              <TicketSale className="h-7 w-7" weight="BoldDuotone" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold leading-tight">{title}</h2>
+              <p className="mt-0.5 truncate text-sm text-emerald-800 dark:text-emerald-200">
+                {t("Абонемент «{name}»", { name: membership })}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-emerald-900 dark:text-emerald-100">
+            {t(
+              "Для вас действует скидка на продление. Продлите абонемент у администратора и занимайтесь без перерыва.",
+            )}
+          </p>
+          <a
+            href={studioWhatsAppLink(message)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              buttonVariants(),
+              "mt-4 w-full bg-emerald-600 text-white shadow-none hover:bg-emerald-600/90",
+            )}
+          >
+            <WhatsAppIcon />
+            {t("Продлить абонемент")}
+          </a>
+        </div>
+      </section>
+    </div>
   );
 }
 
