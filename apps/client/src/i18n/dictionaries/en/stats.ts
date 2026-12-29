@@ -61,6 +61,13 @@ const dict: Dictionary = {
     "The comparison with the club average is fully <b>anonymous</b> — we only show aggregated figures, without anyone's names, and update them once a day.",
   "Помните: это <b>ориентир</b>, а не точное измерение. Реальный расход зависит ещё и от вашего пульса, состава тела и того, насколько вы выкладываетесь. Но для отслеживания динамики и сравнения с собой прошлым этой оценки более чем достаточно.":
     "Remember: this is a <b>guide</b>, not an exact measurement. Your actual burn also depends on your heart rate, body composition and how hard you push. But for tracking progress and comparing yourself with your past self, this estimate is more than enough.",
+  "Цель на месяц": "Monthly goal",
+  "остался {n} день|осталось {n} дня|осталось {n} дней": "{n} day left|{n} days left",
+  "из {n}": "of {n}",
+  "Цель выполнена — вы молодец!": "Goal reached — well done!",
+  "Начните с первой тренировки": "Start with your first workout",
+  "До цели осталась {n} тренировка|До цели осталось {n} тренировки|До цели осталось {n} тренировок":
+    "{n} workout to go|{n} workouts to go",
 };
 
 export default dict;

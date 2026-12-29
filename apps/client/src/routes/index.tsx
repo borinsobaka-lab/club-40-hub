@@ -638,14 +638,16 @@ function HomePage() {
                   <BookButton />
                 </div>
               )}
-            {/* История посещений — под запланированными, шторка по нажатию. */}
-            {userId && <VisitHistoryButton onOpen={() => setHistoryOpen(true)} />}
           </section>
 
           <div className="h-3 bg-muted" />
 
           {/* Статистика */}
-          <StatsSection />
+          <StatsSection>
+            {/* История посещений — под статистикой (решение владельца
+                2026-12-29, до этого — под записями), шторка по нажатию. */}
+            {userId && <VisitHistoryButton onOpen={() => setHistoryOpen(true)} />}
+          </StatsSection>
 
           <div className="h-3 bg-muted" />
 
