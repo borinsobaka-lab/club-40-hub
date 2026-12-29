@@ -10,9 +10,6 @@ import type {
   ExplainRow,
   NetworkStudio,
   OrgBrand,
-  OrgMember,
-  OrgPosition,
-  OrgUnit,
   PermissionDef,
   PortalUserCard,
   PortalUserRow,
@@ -56,6 +53,8 @@ export const accessCatalogQuery = queryOptions({
       supabase
         .from("access_permissions")
         .select("key, block, label, hint, scope, levels, target, sort_order")
+        // «Оргструктура» из портала убрана (2026-12-29) — и её право в ролях не показываем.
+        .neq("key", "structure.manage")
         .order("sort_order"),
     ),
   staleTime: Infinity,
@@ -90,49 +89,13 @@ export function accessExplainQuery(userId: string) {
   });
 }
 
-export function accessLogQuery(userId: string | null, limit = 200) {
+export function accessLogQuery(userId: string, limit = 200) {
   return queryOptions({
     queryKey: [ACCESS_KEY, "log", userId, limit],
     queryFn: () => accessRpc<AccessLogRow[]>("access_log_list", { p_user: userId, p_limit: limit }),
-    meta: { errorMessage: "Не удалось загрузить журнал" },
+    meta: { errorMessage: "Не удалось загрузить историю" },
   });
 }
-
-export const orgUnitsQuery = queryOptions({
-  queryKey: [ACCESS_KEY, "units"],
-  queryFn: () =>
-    unwrap<OrgUnit[]>(
-      supabase
-        .from("org_units")
-        .select("id, parent_id, name, description, sort_order, path")
-        .order("sort_order")
-        .order("name"),
-    ),
-  staleTime: 5 * 60_000,
-  meta: { errorMessage: "Не удалось загрузить оргструктуру" },
-});
-
-export const orgMembersQuery = queryOptions({
-  queryKey: [ACCESS_KEY, "members"],
-  queryFn: () =>
-    unwrap<OrgMember[]>(supabase.from("org_unit_members").select("unit_id, user_id, member_role")),
-  staleTime: 5 * 60_000,
-  meta: { errorMessage: "Не удалось загрузить состав подразделений" },
-});
-
-export const orgPositionsQuery = queryOptions({
-  queryKey: [ACCESS_KEY, "positions"],
-  queryFn: () =>
-    unwrap<OrgPosition[]>(
-      supabase
-        .from("org_positions")
-        .select("id, name, description, sort_order")
-        .order("sort_order")
-        .order("name"),
-    ),
-  staleTime: 5 * 60_000,
-  meta: { errorMessage: "Не удалось загрузить должности" },
-});
 
 export const orgBrandsQuery = queryOptions({
   queryKey: [ACCESS_KEY, "brands"],

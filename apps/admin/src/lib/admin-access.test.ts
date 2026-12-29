@@ -134,8 +134,6 @@ describe("права в админке", () => {
     expect(canOpenPath(owner, A, "/access")).toBe(true);
     expect(canOpenPath(owner, A, "/access/users/x")).toBe(true);
     expect(canOpenPath(owner, A, "/access/roles")).toBe(true);
-    expect(canOpenPath(owner, A, "/access/structure")).toBe(true);
-    expect(canOpenPath(owner, A, "/access/log")).toBe(true);
     expect(canOpenPath(owner, A, "/kb-bases")).toBe(true);
     expect(canOpenPath(owner, A, "/workday-settings")).toBe(true);
     expect(canOpenPath(owner, A, "/scripts")).toBe(true);
@@ -145,9 +143,8 @@ describe("права в админке", () => {
     expect(canOpenPath(partner, A, "/cash")).toBe(true);
     expect(canOpenPath(partner, A, "/access")).toBe(true);
     expect(canOpenPath(partner, A, "/access/roles")).toBe(true);
-    expect(canOpenPath(partner, A, "/access/log")).toBe(false);
     expect(canOpenPath(partner, A, "/kb-bases")).toBe(false);
-    expect(canOpenPath(partner, A, "/import-1c")).toBe(true);
+    expect(canOpenPath(partner, A, "/import-carryover")).toBe(true);
     expect(canOpenPath(partner, A, "/trainers")).toBe(false);
     expect(canOpenPath(partner, A, "/scripts")).toBe(false);
   });

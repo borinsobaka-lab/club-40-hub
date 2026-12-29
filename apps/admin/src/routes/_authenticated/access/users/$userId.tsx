@@ -54,29 +54,19 @@ import {
   accessRpc,
   accessUserQuery,
   invalidateAccess,
-  orgUnitsQuery,
 } from "@/lib/access/data";
 import {
   LEVEL_LABEL,
   lastSeenText,
-  MEMBER_ROLE_LABEL,
   permTitle,
   roleSummary,
   scopeText,
   TIER_LABEL,
-  unitPathText,
-  unitTree,
   USER_TYPE_LABEL,
   userStatus,
   validityText,
 } from "@/lib/access/logic";
-import type {
-  Assignment,
-  ExplainRow,
-  MemberRole,
-  PortalUserCard,
-  RolePerm,
-} from "@/lib/access/types";
+import type { Assignment, ExplainRow, PortalUserCard, RolePerm } from "@/lib/access/types";
 import { formatDate, formatDateTime, todayISO } from "@/lib/format";
 import { useAccessNames } from "@/hooks/use-access-names";
 
@@ -129,7 +119,7 @@ function UserCard({ user }: { user: PortalUserCard }) {
   const removeUser = async () => {
     const ok = await confirm({
       title: "Убрать из портала?",
-      description: `${user.full_name ?? user.email} потеряет вход в портал, роли, подразделения и личные права. История останется в журнале. Если человек — клиент приложения, вход в приложение сохранится.`,
+      description: `${user.full_name ?? user.email} потеряет вход в портал, роли и личные права. История изменений сохранится. Если человек — клиент приложения, вход в приложение сохранится.`,
       confirmLabel: "Убрать",
     });
     if (!ok) return;
@@ -178,7 +168,6 @@ function UserCard({ user }: { user: PortalUserCard }) {
                 <span className="text-muted-foreground">Тип: </span>
                 {user.user_type ? USER_TYPE_LABEL[user.user_type] : "не указан"}
               </span>
-              <PositionName id={user.position_id} />
               {user.access_until && (
                 <span>
                   <span className="text-muted-foreground">Доступ до: </span>
@@ -223,20 +212,17 @@ function UserCard({ user }: { user: PortalUserCard }) {
 
         {!canManage && !isSelf && (
           <InfoNote>
-            Этого человека вы видите, но не управляете им: у него роли вне ваших клубов, роли от
-            подразделения или должности или права шире ваших.
+            Этого человека вы видите, но не управляете им: у него роли вне ваших клубов или права
+            шире ваших.
           </InfoNote>
         )}
 
         <RolesSection user={user} canManage={canManage && !isSelf} />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <UnitsSection user={user} canEdit={hasRight(access, "structure.manage")} />
-          <PersonalSection user={user} canManage={canManage && !isSelf} />
-        </div>
+        <PersonalSection user={user} canManage={canManage && !isSelf} />
         <EffectiveSection user={user} />
         {(canManage || hasRight(access, "audit.view") || hasRight(access, "roles.manage")) && (
           <AccessSection title="История" hint="Кто и когда менял роли и права этого человека.">
-            <AccessLogList userId={user.user_id} limit={50} compact />
+            <AccessLogList userId={user.user_id} limit={50} />
           </AccessSection>
         )}
       </div>
@@ -250,16 +236,6 @@ function UserCard({ user }: { user: PortalUserCard }) {
 async function myId() {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id ?? null;
-}
-
-function PositionName({ id }: { id: string | null }) {
-  const names = useAccessNames(false);
-  return (
-    <span>
-      <span className="text-muted-foreground">Должность: </span>
-      {id ? (names.position.get(id) ?? "—") : "не указана"}
-    </span>
-  );
 }
 
 function BlockDialog({
@@ -297,8 +273,8 @@ function BlockDialog({
         <DialogHeader>
           <DialogTitle>Заблокировать?</DialogTitle>
           <DialogDescription>
-            {user.full_name ?? user.email} сразу потеряет доступ к порталу во всех клубах. Роли,
-            подразделения и история сохранятся — разблокировать можно в любой момент.
+            {user.full_name ?? user.email} сразу потеряет доступ к порталу во всех клубах. Роли и
+            история сохранятся — разблокировать можно в любой момент.
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={save}>
@@ -327,7 +303,7 @@ function BlockDialog({
   );
 }
 
-/** Назначения ролей: свои (можно менять) и полученные через подразделение и должность. */
+/** Назначения ролей. */
 function RolesSection({ user, canManage }: { user: PortalUserCard; canManage: boolean }) {
   const qc = useQueryClient();
   const names = useAccessNames();
@@ -338,11 +314,6 @@ function RolesSection({ user, canManage }: { user: PortalUserCard; canManage: bo
     open: false,
     existing: null,
   });
-  const inherited = useMemo(() => {
-    const seen = new Map<string, ExplainRow>();
-    for (const r of explain ?? []) if (r.subject_type !== "user") seen.set(r.assignment_id, r);
-    return [...seen.values()];
-  }, [explain]);
   const permsOf = (assignmentId: string): RolePerm[] =>
     (explain ?? [])
       .filter((r) => r.assignment_id === assignmentId && r.perm_key)
@@ -368,7 +339,7 @@ function RolesSection({ user, canManage }: { user: PortalUserCard; canManage: bo
   return (
     <AccessSection
       title="Роли"
-      hint="Права человека — сумма его ролей. Роли подразделения и должности действуют, пока он в них."
+      hint="Права человека — сумма его ролей."
       action={
         canManage ? (
           <Button size="sm" onClick={() => setAssign({ open: true, existing: null })}>
@@ -377,7 +348,7 @@ function RolesSection({ user, canManage }: { user: PortalUserCard; canManage: bo
         ) : null
       }
     >
-      {user.assignments.length === 0 && inherited.length === 0 ? (
+      {user.assignments.length === 0 ? (
         <InfoNote variant="empty">Ролей нет — без них человек не войдёт в портал.</InfoNote>
       ) : (
         <ul className="divide-y">
@@ -436,157 +407,15 @@ function RolesSection({ user, canManage }: { user: PortalUserCard; canManage: bo
               </li>
             );
           })}
-          {inherited.map((r) => {
-            const role = names.role.get(r.role_id);
-            const validity = validityText(r);
-            return (
-              <li key={r.assignment_id} className="flex flex-wrap items-start gap-3 py-2.5">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <RoleChip name={role?.name ?? r.role_name} color={role?.color} muted />
-                    <span className="text-sm">
-                      {scopeText(r, names, names.role.get(r.role_id)?.studio ?? true)}
-                    </span>
-                    {validity && <span className="text-xs text-muted-foreground">{validity}</span>}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Через: {r.via} ·{" "}
-                    <Link to="/access/structure" className="underline">
-                      оргструктура
-                    </Link>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
         </ul>
       )}
       <AssignDialog
         open={assign.open}
         onOpenChange={(open) => setAssign((s) => ({ ...s, open }))}
-        subject={{ type: "user", id: user.user_id, label: user.full_name ?? user.email ?? "" }}
+        subject={{ id: user.user_id, label: user.full_name ?? user.email ?? "" }}
         existing={assign.existing}
       />
       {confirmDialog}
-    </AccessSection>
-  );
-}
-
-/** Подразделения человека; администратор структуры добавляет и меняет здесь же. */
-function UnitsSection({ user, canEdit }: { user: PortalUserCard; canEdit: boolean }) {
-  const qc = useQueryClient();
-  const { data: units } = useQuery(orgUnitsQuery);
-  const [adding, setAdding] = useState(false);
-  const [unitId, setUnitId] = useState("");
-  const [role, setRole] = useState<MemberRole>("member");
-  const setMember = async (unit: string, memberRole: MemberRole | null) => {
-    try {
-      await accessRpc("org_member_set", { p_unit: unit, p_user: user.user_id, p_role: memberRole });
-      await invalidateAccess(qc);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Не удалось");
-    }
-  };
-  const free = unitTree(units ?? []).filter(
-    ({ unit }) => !user.units.some((m) => m.unit_id === unit.id),
-  );
-  return (
-    <AccessSection
-      title="Подразделения"
-      hint="Оргструктура УК: человек может быть в нескольких. Руководители и заместители видны в «Оргструктуре»."
-      action={
-        canEdit && free.length > 0 && !adding ? (
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            <Plus /> Добавить
-          </Button>
-        ) : null
-      }
-    >
-      {user.units.length === 0 && !adding ? (
-        <InfoNote variant="empty">Не состоит в подразделениях.</InfoNote>
-      ) : (
-        <ul className="divide-y">
-          {user.units.map((m) => (
-            <li key={m.unit_id} className="flex flex-wrap items-center gap-2 py-2">
-              <span className="min-w-0 flex-1 text-sm">{unitPathText(units ?? [], m.unit_id)}</span>
-              {canEdit ? (
-                <>
-                  <Select
-                    value={m.member_role}
-                    onValueChange={(v) => void setMember(m.unit_id, v as MemberRole)}
-                  >
-                    <SelectTrigger aria-label="Роль в подразделении" className="h-8 w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(Object.keys(MEMBER_ROLE_LABEL) as MemberRole[]).map((r) => (
-                        <SelectItem key={r} value={r}>
-                          {MEMBER_ROLE_LABEL[r]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Убрать из подразделения"
-                    onClick={() => void setMember(m.unit_id, null)}
-                  >
-                    <Trash2 />
-                  </Button>
-                </>
-              ) : (
-                <span className="text-xs text-muted-foreground">
-                  {MEMBER_ROLE_LABEL[m.member_role]}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {adding && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border p-2">
-          <Select value={unitId} onValueChange={setUnitId}>
-            <SelectTrigger aria-label="Подразделение" className="min-w-48 flex-1">
-              <SelectValue placeholder="Подразделение" />
-            </SelectTrigger>
-            <SelectContent>
-              {free.map(({ unit, depth }) => (
-                <SelectItem key={unit.id} value={unit.id}>
-                  {"  ".repeat(depth)}
-                  {unit.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={role} onValueChange={(v) => setRole(v as MemberRole)}>
-            <SelectTrigger aria-label="Роль в подразделении" className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(MEMBER_ROLE_LABEL) as MemberRole[]).map((r) => (
-                <SelectItem key={r} value={r}>
-                  {MEMBER_ROLE_LABEL[r]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            size="sm"
-            disabled={!unitId}
-            onClick={async () => {
-              await setMember(unitId, role);
-              setAdding(false);
-              setUnitId("");
-            }}
-          >
-            Добавить
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
-            Отмена
-          </Button>
-        </div>
-      )}
     </AccessSection>
   );
 }
@@ -685,12 +514,12 @@ function EffectiveSection({ user }: { user: PortalUserCard }) {
     (names.studio.get(a) ?? "").localeCompare(names.studio.get(b) ?? "", "ru"),
   );
   const kb = Object.entries(e.kb ?? {});
-  const rights = (e.rights ?? []).filter((r) => r !== "portal.admin");
+  const rights = (e.rights ?? []).filter((r) => r !== "portal.admin" && r !== "structure.manage");
   const rails = e.rails;
   return (
     <AccessSection
       title="Итоговые права"
-      hint="Так их видит портал сейчас — после всех ролей, подразделений, должности, сроков и блокировки."
+      hint="Так их видит портал сейчас — после всех ролей, сроков и блокировки."
     >
       {!e.portal ? (
         <InfoNote variant="warning">

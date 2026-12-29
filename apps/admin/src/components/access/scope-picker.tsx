@@ -53,7 +53,10 @@ export function ScopePicker({
           onChange={(scope_type) => onChange({ scope_type, scope_ids: [] })}
           options={[
             { value: "all", label: "Все клубы" },
-            { value: "brands", label: "Бренды" },
+            // Новых назначений «по бренду» нет: бренд у портала один, править их негде.
+            ...(value.scope_type === "brands"
+              ? [{ value: "brands" as const, label: "Бренды" }]
+              : []),
             { value: "studios", label: "Выбранные" },
           ]}
         />
@@ -63,25 +66,19 @@ export function ScopePicker({
       )}
       {value.scope_type === "brands" && (
         <div className="space-y-2 rounded-md border p-3">
-          {(brands ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Брендов нет — заведите их в «Оргструктуре» → «Сеть клубов».
-            </p>
-          ) : (
-            (brands ?? []).map((b) => (
-              <CheckboxOption
-                key={b.id}
-                checked={value.scope_ids.includes(b.id)}
-                onCheckedChange={(on) => toggle(b.id, on)}
-              >
-                {b.name}
-                <span className="text-muted-foreground">
-                  {" "}
-                  · клубов: {(studios ?? []).filter((s) => s.brand_id === b.id).length}
-                </span>
-              </CheckboxOption>
-            ))
-          )}
+          {(brands ?? []).map((b) => (
+            <CheckboxOption
+              key={b.id}
+              checked={value.scope_ids.includes(b.id)}
+              onCheckedChange={(on) => toggle(b.id, on)}
+            >
+              {b.name}
+              <span className="text-muted-foreground">
+                {" "}
+                · клубов: {(studios ?? []).filter((s) => s.brand_id === b.id).length}
+              </span>
+            </CheckboxOption>
+          ))}
           <p className="text-xs text-muted-foreground">Новые клубы бренда войдут сами.</p>
         </div>
       )}

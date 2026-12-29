@@ -31,12 +31,10 @@ import {
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { useTableSort } from "@/hooks/use-table-sort";
 import { hasRight } from "@/lib/admin-access";
-import { accessUsersQuery, orgUnitsQuery } from "@/lib/access/data";
+import { accessUsersQuery } from "@/lib/access/data";
 import {
   lastSeenText,
   STATUS_LABEL,
-  unitSubtree,
-  unitTree,
   USER_TYPE_LABEL,
   USER_TYPES,
   userStatus,
@@ -49,8 +47,7 @@ import { useAccessNames } from "@/hooks/use-access-names";
 const ALL = "all";
 
 const TIPS = {
-  roles:
-    "Действующие роли: свои и полученные через подразделение или должность (пунктиром). Личные права — в карточке.",
+  roles: "Действующие роли. Личные права — в карточке.",
   studios: "Клубы, где у человека есть доступ к данным (по ролям).",
   status:
     "«Ещё не входил» — роли есть, но человек ни разу не входил. «Без ролей» — в портал не войдёт. «Доступ истёк» — прошла дата «Доступ до».",
@@ -73,12 +70,10 @@ function AccessUsersPage() {
   const access = useAdminAccess();
   const names = useAccessNames();
   const { data: users, isLoading, error } = useQuery(accessUsersQuery);
-  const { data: units } = useQuery(orgUnitsQuery);
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
   const [studio, setStudio] = useRememberedState("access", "studio", ALL);
   const [role, setRole] = useRememberedState("access", "role", ALL);
-  const [unit, setUnit] = useRememberedState("access", "unit", ALL);
   const [status, setStatus] = useRememberedState<UserStatusKey | typeof ALL>(
     "access",
     "status",
@@ -90,7 +85,6 @@ function AccessUsersPage() {
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const inUnits = unit === ALL ? null : unitSubtree(units ?? [], unit);
     return (users ?? []).filter((u) => {
       if (
         term &&
@@ -99,28 +93,24 @@ function AccessUsersPage() {
         return false;
       if (studio !== ALL && !u.studio_ids.includes(studio)) return false;
       if (role !== ALL && !u.roles.some((r) => r.role_id === role)) return false;
-      if (inUnits && !u.units.some((m) => inUnits.has(m.unit_id))) return false;
       if (status !== ALL && userStatus(u, today) !== status) return false;
       if (type !== ALL && (u.user_type ?? "none") !== type) return false;
       return true;
     });
-  }, [users, units, q, studio, role, unit, status, type, today]);
+  }, [users, q, studio, role, status, type, today]);
 
   const sort = useTableSort<PortalUserRow>({
     name: (u) => u.full_name ?? u.email,
-    position: (u) => (u.position_id ? names.position.get(u.position_id) : null),
     studios: (u) => u.studio_ids.length,
     status: (u) => STATUS_LABEL[userStatus(u, today)],
     seen: (u) => u.last_sign_in_at,
   });
   const pg = usePagination(sort.apply(filtered), undefined, sort.key);
-  const filtersActive =
-    !!q || studio !== ALL || role !== ALL || unit !== ALL || status !== ALL || type !== ALL;
+  const filtersActive = !!q || studio !== ALL || role !== ALL || status !== ALL || type !== ALL;
   const reset = () => {
     setQ("");
     setStudio(ALL);
     setRole(ALL);
-    setUnit(ALL);
     setStatus(ALL);
     setType(ALL);
   };
@@ -188,20 +178,6 @@ function AccessUsersPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={unit} onValueChange={setUnit}>
-                <SelectTrigger aria-label="Подразделение" className="w-44">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>Все подразделения</SelectItem>
-                  {unitTree(units ?? []).map(({ unit: u, depth }) => (
-                    <SelectItem key={u.id} value={u.id}>
-                      {"  ".repeat(depth)}
-                      {u.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               <Select value={status} onValueChange={(v) => setStatus(v as UserStatusKey | "all")}>
                 <SelectTrigger aria-label="Статус" className="w-44">
                   <SelectValue />
@@ -236,7 +212,6 @@ function AccessUsersPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead {...sort.head("name")}>Пользователь</TableHead>
-                    <TableHead {...sort.head("position")}>Должность</TableHead>
                     <TableHead tip={TIPS.roles}>Роли</TableHead>
                     <TableHead tip={TIPS.studios} {...sort.head("studios")}>
                       Клубы
@@ -251,11 +226,11 @@ function AccessUsersPage() {
                 </TableHeader>
                 <TableBody>
                   {isLoading ? (
-                    <TableSkeletonRows columns={6} rows={6} />
+                    <TableSkeletonRows columns={5} rows={6} />
                   ) : filtered.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={6}
+                        colSpan={5}
                         className="py-8 text-center text-sm text-muted-foreground"
                       >
                         {filtersActive ? "Никого не нашлось" : "Пользователей пока нет"}
@@ -282,14 +257,6 @@ function AccessUsersPage() {
                             <PersonLine name={u.full_name} email={u.email} avatar={u.avatar_url} />
                           </Link>
                         </TableCell>
-                        <TableCell className="text-sm">
-                          <div>{u.position_id ? names.position.get(u.position_id) : "—"}</div>
-                          {u.units.length > 0 && (
-                            <div className="text-xs text-muted-foreground">
-                              {u.units.map((m) => names.unit.get(m.unit_id)).join(", ")}
-                            </div>
-                          )}
-                        </TableCell>
                         <TableCell>
                           <div className="flex max-w-80 flex-wrap gap-1">
                             {u.roles
@@ -301,7 +268,6 @@ function AccessUsersPage() {
                                     key={r.assignment_id}
                                     name={info?.name ?? "Роль"}
                                     color={info?.color}
-                                    muted={r.subject_type !== "user"}
                                   />
                                 );
                               })}

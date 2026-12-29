@@ -46,7 +46,6 @@ import {
   Soundwave,
   SquareAcademicCap,
   StarsMinimalistic,
-  Structure,
   TagPrice,
   Target,
   TicketSale,
@@ -537,7 +536,7 @@ export const SECTIONS: RailSection[] = [
  * разделов «Знания», «Доступы», «Клубы») — настройки над студиями; их
  * блоки — в меню раздела. Пункт открыт по сетевому праву (canOpenManagePath):
  * «Знания» — администратору баз знаний, «Пользователи и роли» (2026-10-25,
- * ACCESS.md) — тем, кто управляет людьми, ролями или структурой.
+ * ACCESS.md) — тем, кто управляет людьми или ролями.
  */
 export const ACCESS_URL = "/access";
 export const ACCESS_ITEMS: NavItem[] = [
@@ -549,10 +548,6 @@ export const ACCESS_ITEMS: NavItem[] = [
     paths: ["/access/users"],
   },
   { title: "Роли", url: "/access/roles", icon: ShieldUser },
-  { title: "Оргструктура", url: "/access/structure", icon: Structure },
-  { title: "Журнал", url: "/access/log", icon: History },
-  // Перенос клиентов из 1С (2026-10-18) — владельцу клуба.
-  { title: "Импорт из 1С", url: "/import-1c", icon: ClipboardList },
   // Клиенты купленной студии с абонементом переноса (2026-11-10) — владельцу клуба.
   { title: "Импорт переноса", url: "/import-carryover", icon: HandShake },
 ];
@@ -686,10 +681,9 @@ export function canOpenPath(
 /**
  * Страница «Управления»: «Клубы» — всем (список и свои настройки), «Рабочий день» — суперадминистратору
  * и владельцу клуба, «Знания» —
- * администратору баз знаний, импорт из 1С, импорт переноса и «Экспорт» — владельцу клуба, «Пользователи и
- * роли» — по правам: люди — управляющим пользователями (и тем, кто ведёт роли
- * или журнал — для просмотра), роли и структура — им же, журнал — audit.view
- * или roles.manage.
+ * администратору баз знаний, импорт переноса и «Экспорт» — владельцу клуба, «Пользователи и
+ * роли» — управляющим пользователями (и тем, кто ведёт роли или смотрит
+ * историю изменений доступа, — для просмотра).
  */
 export function canOpenManagePath(access: AdminAccess, pathname: string): boolean {
   const any = (...rights: AccessRight[]) => rights.some((r) => access.rights.includes(r));
@@ -697,17 +691,9 @@ export function canOpenManagePath(access: AdminAccess, pathname: string): boolea
     return any("portal.admin") || Object.values(access.studios).some((s) => s.owner);
   if (STUDIOS_ITEMS.some((i) => matches(pathname, i.url))) return true;
   if (matches(pathname, KB_BASES_URL)) return access.kbAdmin;
-  if (
-    matches(pathname, "/import-1c") ||
-    matches(pathname, "/import-carryover") ||
-    EXPORT_ITEMS.some((i) => matches(pathname, i.url))
-  )
+  if (matches(pathname, "/import-carryover") || EXPORT_ITEMS.some((i) => matches(pathname, i.url)))
     return Object.values(access.studios).some((s) => s.owner);
-  if (matches(pathname, "/access/log")) return any("audit.view", "roles.manage");
-  if (matches(pathname, "/access/structure"))
-    return any("structure.manage", "users.manage", "roles.manage", "audit.view");
-  if (matches(pathname, ACCESS_URL))
-    return any("users.manage", "roles.manage", "audit.view", "structure.manage");
+  if (matches(pathname, ACCESS_URL)) return any("users.manage", "roles.manage", "audit.view");
   return false;
 }
 

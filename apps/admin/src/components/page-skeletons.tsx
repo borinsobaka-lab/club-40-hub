@@ -1325,28 +1325,6 @@ export function AppSettingsPageSkeleton() {
 }
 
 // ---------------------------------------------------------------------------
-// Импорт из 1С
-
-export function Import1cPageSkeleton() {
-  return (
-    <ShellSkeleton title="Импорт из 1С">
-      <div className="max-w-2xl space-y-8">
-        {[0, 1].map((i) => (
-          <div key={i} className="space-y-4 rounded-lg border bg-background p-6">
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-1/3" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-2/3" />
-            </div>
-            <Skeleton className="h-9 w-40 rounded-full" />
-          </div>
-        ))}
-      </div>
-    </ShellSkeleton>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Экспорт (абонементы клиентов в Excel)
 
 export function ExportPageSkeleton() {
@@ -1652,7 +1630,7 @@ export function AccessUsersPageSkeleton() {
       toolbar={{ search: true, controls: ["w-44", "w-44", "w-44"] }}
       pagination={false}
       rows={8}
-      headers={["Пользователь", "Должность", "Роли", "Клубы", "Статус", "Последний вход"]}
+      headers={["Пользователь", "Роли", "Клубы", "Статус", "Последний вход"]}
     />
   );
 }
@@ -1669,19 +1647,7 @@ export function AccessRolesPageSkeleton() {
   );
 }
 
-export function AccessLogPageSkeleton() {
-  return (
-    <TablePage
-      title="Журнал доступа"
-      toolbar={{ search: true }}
-      pagination={false}
-      rows={10}
-      headers={["Когда", "Кто", "Что"]}
-    />
-  );
-}
-
-/** Карточка пользователя: шапка с аватаркой, роли, подразделения, личные права. */
+/** Карточка пользователя: шапка с аватаркой, роли, личные права. */
 export function AccessUserPageSkeleton() {
   return (
     <ShellSkeleton title="Пользователь">
@@ -1695,7 +1661,7 @@ export function AccessUserPageSkeleton() {
             <Skeleton className="h-4 w-96 max-w-full" />
           </div>
         </section>
-        {["Роли", "Подразделения", "Итоговые права"].map((title) => (
+        {["Роли", "Личные права", "Итоговые права"].map((title) => (
           <section key={title} className="space-y-3 rounded-lg border bg-background p-4">
             <h2 className="font-semibold">{title}</h2>
             <Skeleton className="h-4 w-2/3" />
@@ -1728,30 +1694,6 @@ export function AccessRolePageSkeleton() {
             </div>
           </section>
         ))}
-      </div>
-    </ShellSkeleton>
-  );
-}
-
-/** Оргструктура: вкладки, дерево подразделений слева, подразделение справа. */
-export function AccessStructurePageSkeleton() {
-  return (
-    <ShellSkeleton title="Оргструктура">
-      <div className="space-y-4">
-        <Skeleton className="h-9 w-80 max-w-full" />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
-          <section className="space-y-2 rounded-lg border bg-background p-3">
-            {Array.from({ length: 7 }, (_, i) => (
-              <Skeleton key={i} className="h-7 w-full" />
-            ))}
-          </section>
-          <section className="space-y-3 rounded-lg border bg-background p-4">
-            <Skeleton className="h-5 w-48" />
-            {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} className="h-10 w-full" />
-            ))}
-          </section>
-        </div>
       </div>
     </ShellSkeleton>
   );

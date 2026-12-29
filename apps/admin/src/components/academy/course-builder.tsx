@@ -648,9 +648,9 @@ function LearnersTab({ course, canEdit }: { course: AcadCourse; canEdit: boolean
     a.subject_type === "user"
       ? (nameOf.get(a.user_id ?? "") ?? "Сотрудник")
       : a.subject_type === "unit"
-        ? `Подразделение «${accessNames.unit.get(a.unit_id ?? "") ?? "—"}»${a.with_subunits ? " и ниже" : ""}`
+        ? "Подразделение"
         : a.subject_type === "position"
-          ? `Должность «${accessNames.position.get(a.position_id ?? "") ?? "—"}»`
+          ? "Должность"
           : a.subject_type === "access_role"
             ? `Роль «${accessNames.role.get(a.access_role_id ?? "")?.name ?? "—"}»`
             : `${ROLE_LABEL[a.role ?? "admin"]} ${

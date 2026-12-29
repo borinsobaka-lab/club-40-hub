@@ -13,9 +13,6 @@ import {
   setPerm,
   splitFullName,
   subjectText,
-  unitPathText,
-  unitSubtree,
-  unitTree,
   userStatus,
   validityText,
   type Names,
@@ -150,8 +147,6 @@ describe("пользователи и роли — логика", () => {
         ["s2", "Казань"],
       ]),
       brand: new Map([["b1", "Lady Stretch"]]),
-      unit: new Map([["u1", "Отдел развития"]]),
-      position: new Map([["p1", "Эксперт ОР"]]),
       user: new Map([["x", "Соня"]]),
     };
     expect(scopeText({ scope_type: "all", scope_ids: [] }, names)).toBe("Все клубы");
@@ -161,16 +156,7 @@ describe("пользователи и роли — логика", () => {
     expect(scopeText({ scope_type: "studios", scope_ids: ["s1", "s2", "s1", "s2"] }, names)).toBe(
       "Тбилиси, Казань, Тбилиси и ещё 1",
     );
-    const a = {
-      subject_type: "unit",
-      unit_id: "u1",
-      unit_members: "heads",
-      with_subunits: true,
-    } as Assignment;
-    expect(subjectText(a, names)).toBe("«Отдел развития»: руководители, и ниже");
-    expect(subjectText({ ...a, subject_type: "position", position_id: "p1" }, names)).toBe(
-      "Должность «Эксперт ОР»",
-    );
+    expect(subjectText({ subject_type: "user", user_id: "x" } as Assignment, names)).toBe("Соня");
   });
 
   test("срок назначения", () => {
@@ -190,26 +176,7 @@ describe("пользователи и роли — логика", () => {
     expect(localInputToIso("")).toBeNull();
   });
 
-  test("дерево подразделений: порядок, ветка, путь, сироты — в корень", () => {
-    const units = [
-      { id: "b", parent_id: "a", name: "Кураторы", sort_order: 1 },
-      { id: "a", parent_id: null, name: "Отдел развития", sort_order: 1 },
-      { id: "c", parent_id: "a", name: "Аналитики", sort_order: 0 },
-      { id: "z", parent_id: null, name: "Бухгалтерия", sort_order: 0 },
-      { id: "o", parent_id: "missing", name: "Сирота", sort_order: 5 },
-    ];
-    expect(unitTree(units).map((x) => `${x.depth}:${x.unit.id}`)).toEqual([
-      "0:z",
-      "0:a",
-      "1:c",
-      "1:b",
-      "0:o",
-    ]);
-    expect([...unitSubtree(units, "a")].sort()).toEqual(["a", "b", "c"]);
-    expect(unitPathText(units, "b")).toBe("Отдел развития › Кураторы");
-  });
-
-  test("журнал: что добавилось и что ушло", () => {
+  test("история: что добавилось и что ушло", () => {
     const names = {
       studio: new Map([["s1", "Тбилиси"]]),
       kbBase: new Map([["k1", "Стандарты"]]),

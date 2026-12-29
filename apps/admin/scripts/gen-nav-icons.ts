@@ -75,7 +75,6 @@ const ICONS: Record<string, string> = {
   SquareAcademicCap: "school",
   Soundwave: "video",
   StarShine: "like",
-  Structure: "it",
   StarsMinimalistic: "astronomy",
   TagPrice: "money",
   Target: "ui",

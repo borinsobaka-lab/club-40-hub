@@ -20,8 +20,6 @@ import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { supabase } from "@/integrations/supabase/client";
 import { acadStaffQuery, invalidateAcademy } from "@/lib/academy/data";
-import { orgPositionsQuery, orgUnitsQuery } from "@/lib/access/data";
-import { unitTree } from "@/lib/access/logic";
 import {
   Select,
   SelectContent,
@@ -33,12 +31,10 @@ import { acadError, ROLE_LABEL } from "@/lib/academy/logic";
 import type { AcadAssignment } from "@/lib/academy/types";
 import { unwrap } from "@/lib/query";
 
-type Mode = "user" | "role" | "unit" | "position" | "access_role";
+type Mode = "user" | "role" | "access_role";
 const MODE_LABEL: Record<Mode, string> = {
   user: "Сотрудникам",
   role: "По роли в клубе",
-  unit: "Подразделению",
-  position: "По должности",
   access_role: "По роли портала",
 };
 type Due = "none" | "date" | "days";
@@ -46,8 +42,7 @@ type Role = "owner" | "admin" | "trainer";
 
 const TIPS = {
   role: "Курс получат все сотрудники с этой ролью в выбранных клубах — и те, кому роль выдадут позже: им курс назначится сам.",
-  group:
-    "Курс получат все, кто в подразделении (и ниже, если отмечено), с этой должностью или ролью портала — и те, кто появится там позже.",
+  group: "Курс получат все с этой ролью портала — и те, кому её выдадут позже.",
   due: "Подставлен срок из настроек курса. «Дней с назначения» — у правила по роли отсчёт для нового сотрудника идёт с выдачи ему роли.",
 };
 
@@ -89,9 +84,6 @@ export function AcadAssignmentForm({
   const [q, setQ] = useState("");
   const [role, setRole] = useState<Role>("admin");
   const [groupId, setGroupId] = useState("");
-  const [withSubunits, setWithSubunits] = useState(true);
-  const { data: units } = useQuery({ ...orgUnitsQuery, enabled: mode === "unit" });
-  const { data: positions } = useQuery({ ...orgPositionsQuery, enabled: mode === "position" });
   const { data: accessRoles } = useQuery({
     queryKey: ["acad", "access-roles"],
     queryFn: () =>
@@ -134,14 +126,8 @@ export function AcadAssignmentForm({
       toast.error("Отметьте сотрудников");
       return;
     }
-    if ((mode === "unit" || mode === "position" || mode === "access_role") && !groupId) {
-      toast.error(
-        mode === "unit"
-          ? "Выберите подразделение"
-          : mode === "position"
-            ? "Выберите должность"
-            : "Выберите роль",
-      );
+    if (mode === "access_role" && !groupId) {
+      toast.error("Выберите роль");
       return;
     }
     if (mode === "role" && !allStudios && studioIds.size === 0) {
@@ -185,10 +171,7 @@ export function AcadAssignmentForm({
                 {
                   course_id: courseId,
                   subject_type: mode,
-                  unit_id: mode === "unit" ? groupId : null,
-                  position_id: mode === "position" ? groupId : null,
-                  access_role_id: mode === "access_role" ? groupId : null,
-                  with_subunits: withSubunits,
+                  access_role_id: groupId,
                   ...term,
                 },
               ];
@@ -270,44 +253,20 @@ export function AcadAssignmentForm({
                 )}
               </div>
             ) : mode !== "role" ? (
-              <FormField
-                label={
-                  mode === "unit"
-                    ? "Подразделение"
-                    : mode === "position"
-                      ? "Должность"
-                      : "Роль портала"
-                }
-                tip={TIPS.group}
-                htmlFor={null}
-              >
+              <FormField label="Роль портала" tip={TIPS.group} htmlFor={null}>
                 <div className="space-y-2">
                   <Select value={groupId} onValueChange={setGroupId}>
                     <SelectTrigger>
                       <SelectValue placeholder="Выберите" />
                     </SelectTrigger>
                     <SelectContent>
-                      {mode === "unit"
-                        ? unitTree(units ?? []).map(({ unit, depth }) => (
-                            <SelectItem key={unit.id} value={unit.id}>
-                              {"\u00A0\u00A0".repeat(depth)}
-                              {unit.name}
-                            </SelectItem>
-                          ))
-                        : (mode === "position" ? (positions ?? []) : (accessRoles ?? [])).map(
-                            (x) => (
-                              <SelectItem key={x.id} value={x.id}>
-                                {x.name}
-                              </SelectItem>
-                            ),
-                          )}
+                      {(accessRoles ?? []).map((x) => (
+                        <SelectItem key={x.id} value={x.id}>
+                          {x.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
-                  {mode === "unit" && (
-                    <CheckboxOption checked={withSubunits} onCheckedChange={setWithSubunits}>
-                      И в подразделениях ниже
-                    </CheckboxOption>
-                  )}
                 </div>
               </FormField>
             ) : (

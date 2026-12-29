@@ -236,7 +236,7 @@ function sortPerms(perms: RolePerm[]) {
     );
 }
 
-/** Кому выдана роль: люди, подразделения, должности. */
+/** Кому выдана роль. */
 function RoleAssignments({ role, canAssign }: { role: AccessRole; canAssign: boolean }) {
   const qc = useQueryClient();
   const names = useAccessNames();
@@ -270,7 +270,7 @@ function RoleAssignments({ role, canAssign }: { role: AccessRole; canAssign: boo
   return (
     <AccessSection
       title="Кому выдана"
-      hint={`Сейчас действует у ${role.users} чел. Новый сотрудник подразделения или должности получает роль сам.`}
+      hint={`Сейчас действует у ${role.users} чел.`}
       action={
         canAssign ? (
           <Button size="sm" onClick={() => setAssign({ open: true, existing: null })}>
@@ -305,7 +305,7 @@ function RoleAssignments({ role, canAssign }: { role: AccessRole; canAssign: boo
                   </span>
                   {validity && <span className="text-xs text-muted-foreground"> · {validity}</span>}
                 </span>
-                {canAssign && (
+                {canAssign && a.user_id && (
                   <>
                     <Button
                       variant="ghost"
@@ -336,12 +336,7 @@ function RoleAssignments({ role, canAssign }: { role: AccessRole; canAssign: boo
         subject={
           assign.existing
             ? {
-                type: assign.existing.subject_type,
-                id:
-                  assign.existing.user_id ??
-                  assign.existing.unit_id ??
-                  assign.existing.position_id ??
-                  "",
+                id: assign.existing.user_id ?? "",
                 label: subjectText(assign.existing, names),
               }
             : null

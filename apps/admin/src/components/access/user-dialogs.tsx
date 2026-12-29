@@ -38,7 +38,6 @@ import {
   accessRolesQuery,
   accessRpc,
   invalidateAccess,
-  orgPositionsQuery,
 } from "@/lib/access/data";
 import { hasStudioPerms, splitFullName, USER_TYPE_LABEL, USER_TYPES } from "@/lib/access/logic";
 import type { PortalUserCard, UserType } from "@/lib/access/types";
@@ -49,11 +48,9 @@ const NONE = "none";
 const TIPS = {
   email: "Логин: при каждом входе на эту почту приходит 6-значный код, пароля нет.",
   type: "Для фильтров и отчётов: сотрудник УК, партнёр-франчайзи, сотрудник клуба, подрядчик. На права не влияет.",
-  position:
-    "Справочник должностей — в «Оргструктуре». Роль, выданная должности, действует на всех, у кого она стоит.",
   until:
     "Последний день доступа (включительно) — демо-доступ партнёру или временный сотрудник. Потом вход закрывается сам, роли остаются.",
-  roles: "Можно сразу выдать роли. Остальное — в карточке: роли, подразделения, личные права.",
+  roles: "Можно сразу выдать роли. Остальное — в карточке: роли и личные права.",
   note: "Видно только тем, кто управляет пользователями.",
 };
 
@@ -76,10 +73,9 @@ function ProfileInputs({
   value: ProfileFields;
   onChange: (v: ProfileFields) => void;
   disabled?: boolean;
-  /** Тип, должность и срок меняет тот, кто управляет человеком (не сам он). */
+  /** Тип и срок меняет тот, кто управляет человеком (не сам он). */
   canClassify: boolean;
 }) {
-  const { data: positions } = useQuery(orgPositionsQuery);
   const set = (patch: Partial<ProfileFields>) => onChange({ ...value, ...patch });
   return (
     <>
@@ -126,24 +122,6 @@ function ProfileInputs({
                   {USER_TYPES.map((t) => (
                     <SelectItem key={t} value={t}>
                       {USER_TYPE_LABEL[t]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField label="Должность" tip={TIPS.position} optional>
-              <Select
-                value={value.position_id ?? NONE}
-                onValueChange={(v) => set({ position_id: v === NONE ? null : v })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Не указана</SelectItem>
-                  {(positions ?? []).map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -410,7 +388,7 @@ function NewUserForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Изменить данные человека: имя, телефон, почта, аватарка, тип, должность, срок. */
+/** Изменить данные человека: имя, телефон, почта, аватарка, тип, срок. */
 export function EditUserDialog({
   open,
   onOpenChange,
