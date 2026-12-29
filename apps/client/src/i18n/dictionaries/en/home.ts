@@ -21,6 +21,7 @@ const dict: Dictionary = {
   Написать: "Message",
   Позвонить: "Call",
   Фидбэк: "Feedback",
+  Инстаграм: "Instagram",
   Тренировки: "Workouts",
   "Не удалось загрузить ваши записи. Обновите страницу.":
     "Couldn't load your bookings. Please refresh the page.",

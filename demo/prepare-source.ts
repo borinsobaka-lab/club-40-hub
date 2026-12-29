@@ -72,8 +72,8 @@ if (app === "admin") {
   // Демо открывается прямо в браузере, без инструкции по установке.
   patch("src/routes/__root.tsx", [[/const INSTALL_GATE =[\s\S]*?;/, "const INSTALL_GATE = false as boolean;"]]);
   patch("src/components/snowfall.tsx", [["return m === 11 || m === 0 || m === 1;", "return m > 99;"]]);
-  // Плашка про ограничения Instagram — новость настоящей студии, не демо.
-  patch("src/routes/index.tsx", [["<InstagramNoticePlate />", "{null}"]]);
+  // Кнопка с окном про ограничения Instagram — новость настоящей студии, не демо.
+  patch("src/routes/index.tsx", [["{IS_PACKAGES && <InstagramAction className={QUICK_ACTION_CLASS} />}", "{null}"]]);
   patch("src/components/instagram-notice.tsx", [
     [/const TELEGRAM_URL = "[^"]*"/, 'const TELEGRAM_URL = "https://example.com/"'],
   ]);

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { AltArrowRight, InfoCircle, Phone } from "@solar-icons/react";
+import { InfoCircle, Phone } from "@solar-icons/react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useStudioContacts } from "@/hooks/use-club-settings";
 import { useStudioNames } from "@/hooks/use-viewed-studio";
 import { useT } from "@/i18n";
 import {
+  InstagramIcon,
   MessengerIcon,
   STUDIO_WHATSAPP_URL,
   TelegramIcon,
@@ -84,7 +85,7 @@ export function StudioContactButtons({ whatsappText }: { whatsappText?: string }
   );
 }
 
-/** Оранжевая плашка «Instagram временно недоступен» с текстом ограничения. */
+/** Оранжевый блок «Instagram временно недоступен» с текстом ограничения (в окнах). */
 export function InstagramNoticeText({ className }: { className?: string }) {
   const t = useT();
   return (
@@ -106,25 +107,28 @@ export function InstagramNoticeText({ className }: { className?: string }) {
 }
 
 /**
- * Плашка на главной под «Написать / Позвонить / Фидбэк» (решение владельца
- * 2026-12-10, пакетное приложение): Instagram ограничен — нажатие открывает
+ * «Инстаграм» — четвёртая кнопка на главной справа от «Фидбэка» (решение
+ * владельца 2026-12-29, вместо оранжевой плашки под кнопками): Instagram
+ * ограничен — у иконки оранжевый восклицательный знак, нажатие открывает
  * небольшое окно с объяснением и кнопками мессенджеров.
  */
-export function InstagramNoticePlate() {
+export function InstagramAction({ className }: { className?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger asChild>
-        <button
-          type="button"
-          className="flex w-full items-center gap-3 rounded-2xl bg-orange-400/15 px-3.5 py-2.5 text-left ring-1 ring-orange-300/40 transition"
-        >
-          <InfoCircle className="h-5 w-5 shrink-0 text-orange-300" weight="Bold" />
-          <span className="min-w-0 flex-1 text-[14px] font-semibold leading-tight text-orange-100">
-            {t("Instagram временно недоступен")}
+        <button type="button" className={className}>
+          <span className="relative">
+            <InstagramIcon className="h-5 w-5 text-white" />
+            <span
+              aria-hidden="true"
+              className="absolute -right-2.5 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[11px] font-bold leading-none text-white"
+            >
+              !
+            </span>
           </span>
-          <AltArrowRight className="h-4 w-4 shrink-0 text-orange-200/80" weight="Bold" />
+          <span className="text-[11px] font-semibold text-white/80">{t("Инстаграм")}</span>
         </button>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
