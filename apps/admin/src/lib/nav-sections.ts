@@ -25,6 +25,7 @@ import {
   ClipboardRemove,
   Crown,
   CupStar,
+  Dialog2,
   DocumentText,
   DownloadMinimalistic,
   Dumbbell,
@@ -479,7 +480,7 @@ export const SECTIONS: RailSection[] = [
     title: "CRM",
     fullTitle: "CRM — воронки, сделки и скрипты",
     url: CRM_URL,
-    icon: Case,
+    icon: Dialog2,
     paths: [...CRM_ITEMS.slice(1).map((i) => i.url), SCRIPTS_URL],
   },
   // Студия массажа: своё расписание, клиенты и деньги (MASSAGE.md).
