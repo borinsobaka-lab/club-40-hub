@@ -15,19 +15,22 @@ const WorkdayPanel = lazy(() => loadPanel().then((m) => ({ default: m.WorkdayPan
 /**
  * «Рабочий день» — порядок дня администратора клуба с отметками. В шапке всех
  * разделов (решение владельца 2026-12-28; раньше в базе знаний, «Академии»,
- * «Аналитике» и CRM не было), на телефоне — круглой кнопкой в нижней панели
- * (`tabbar`). Есть просроченный пункт — кнопка красная с «!»; до срока
+ * «Аналитике» и CRM не было), на телефоне — «Чек-лист» в меню под профилем
+ * (`menu`; решение владельца 2026-12-29, была круглая кнопка нижней панели). Есть просроченный пункт — кнопка красная с «!»; до срока
  * осталось меньше 15 минут — оранжевая. Пока раздел не открыли сотрудникам
  * клуба, видна только суперадминистратору (useWorkdayAccess).
  */
 export function WorkdayButton({
   compact = false,
-  tabbar = false,
+  menu = false,
+  onOpen,
 }: {
   /** Только иконка — в тесной шапке базы знаний. */
   compact?: boolean;
-  /** Круглая кнопка нижней панели телефона. */
-  tabbar?: boolean;
+  /** «Чек-лист» в тёмном меню телефона (MobileSectionsMenu). */
+  menu?: boolean;
+  /** Окно открывают: меню телефона закрывается под ним. */
+  onOpen?: () => void;
 }) {
   const { studio } = useWorkdayStudio();
   const { summary } = useWorkdayGroups(studio?.id ?? null);
@@ -50,7 +53,10 @@ export function WorkdayButton({
     "aria-label": label,
     title: label,
     "aria-haspopup": "dialog" as const,
-    onClick: () => setOpen(true),
+    onClick: () => {
+      setOpen(true);
+      onOpen?.();
+    },
     onPointerEnter: () => void loadPanel(),
     onFocus: () => void loadPanel(),
   };
@@ -64,24 +70,34 @@ export function WorkdayButton({
   );
   return (
     <>
-      {tabbar ? (
+      {menu ? (
         <button
           type="button"
           className={cn(
-            "mobile-tabbar-surface pointer-events-auto relative inline-flex size-14 shrink-0 items-center justify-center rounded-full text-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [-webkit-tap-highlight-color:transparent]",
-            tone && "border-2",
-            tone,
+            "relative inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium text-white outline-none select-none focus-visible:ring-2 focus-visible:ring-white/40 [-webkit-tap-highlight-color:transparent]",
+            // Меню тёмное: контур со свечением там не читается — заливка.
+            summary.overdue > 0
+              ? "border-transparent bg-destructive"
+              : summary.soon > 0
+                ? "border-transparent bg-orange-700"
+                : "border-white/15 bg-white/5 active:bg-white/10",
           )}
           {...common}
+          aria-label={label.replace("Рабочий день", "Чек-лист рабочего дня")}
         >
-          <ClipboardList className="size-6" />
-          {mark}
+          <ClipboardList className="size-5" />
+          Чек-лист
+          {summary.overdue > 0 && (
+            <span aria-hidden className="tabular-nums">
+              {summary.overdue}
+            </span>
+          )}
         </button>
       ) : (
         <Button
           variant="outline"
           className={cn(
-            // До md кнопка — в нижней панели.
+            // До md кнопка — в меню телефона.
             "relative shrink-0 max-md:hidden",
             compact ? "w-10 px-0" : "lg:max-xl:w-10 lg:max-xl:px-0",
             tone,
