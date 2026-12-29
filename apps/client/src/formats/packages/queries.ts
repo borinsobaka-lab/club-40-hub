@@ -120,6 +120,8 @@ export type Pack = {
   savings_amount?: number | string | null;
   /** «N ₾ за занятие» рядом с ценой — вручную (2026-11-15_zz_memberships_price_per_class.sql). */
   price_per_class?: number | string | null;
+  /** «Доступна покупка в приложении» (2026-12-29_…_app_payments.sql); до миграции поля нет. */
+  app_purchase?: boolean | null;
   /** «Что входит» — пункты из админки («Номенклатуры»). */
   benefits?: string[] | null;
   /** Переводы названия, описания, тега, подарка и пунктов (src/i18n/content.ts). */

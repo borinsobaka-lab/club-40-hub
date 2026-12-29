@@ -26,6 +26,7 @@ import trainer from "./trainer";
 import diagnostics from "./diagnostics";
 import promo from "./promo";
 import massage from "./massage";
+import payments from "./payments";
 
 const dict: Dictionary = {
   ...common,
@@ -49,6 +50,7 @@ const dict: Dictionary = {
   ...diagnostics,
   ...promo,
   ...massage,
+  ...payments,
 };
 
 export default dict;
