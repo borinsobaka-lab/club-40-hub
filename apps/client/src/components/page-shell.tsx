@@ -1,6 +1,7 @@
-import { useLocation } from "@tanstack/react-router";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { takeLastSheetTop } from "@/lib/page-scroll";
 import { IS_PACKAGES } from "@/lib/terms";
 
 function seededRandom(seed: string) {
@@ -47,9 +48,8 @@ const BLOB_STYLES = (() => {
 
 /**
  * Тёмная подложка шапки с огоньками — ОДНА на приложение: её рисует каркас
- * (__root.tsx) за страницами, а PageShell прозрачный. Страница при переходе
- * пересоздаётся (main с key={pathname}), подложка — нет, поэтому огоньки
- * не дёргаются.
+ * (__root.tsx) за страницами, а PageShell прозрачный: при переходе между
+ * экранами огоньки не дёргаются.
  */
 export function HeaderBackdrop() {
   return (
@@ -92,52 +92,67 @@ export function GlowBlobs({
 interface PageShellProps {
   header: ReactNode;
   children: ReactNode;
+  /** Сменился — экран открывается заново, с самого верха. */
   scrollKey?: string | number;
 }
 
 export function PageShell({ header, children, scrollKey }: PageShellProps) {
-  const { pathname } = useLocation();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const scrollIdentity = `${pathname}:${scrollKey ?? "page"}`;
+  const sheetRef = useRef<HTMLDivElement>(null);
 
+  // Срабатывает и при каждом показе раздела меню (section-stack.tsx): экран
+  // открывается сверху, а белый «лист» плавно доезжает с того места, где он
+  // был на прошлом экране, — шапки у разделов разной высоты.
   useLayoutEffect(() => {
-    const resetScroll = () => {
-      const scrollNode = scrollRef.current;
-      if (!scrollNode) return;
-      scrollNode.scrollTop = 0;
-      scrollNode.scrollLeft = 0;
-    };
-
-    resetScroll();
-    const frameId = window.requestAnimationFrame(resetScroll);
-    const timeoutId = window.setTimeout(resetScroll, 0);
-
-    return () => {
-      window.cancelAnimationFrame(frameId);
-      window.clearTimeout(timeoutId);
-    };
-  }, [scrollIdentity]);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    const from = takeLastSheetTop();
+    const sheet = sheetRef.current;
+    if (from === null || !sheet) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const delta = Math.round(from - sheet.getBoundingClientRect().top);
+    if (delta === 0) return;
+    const move = sheet.animate([{ translate: `0 ${delta}px` }, { translate: "0 0" }], {
+      duration: 320,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+    });
+    return () => move.cancel();
+  }, [scrollKey]);
 
   // Фон и огоньки — HeaderBackdrop в каркасе, здесь прозрачно.
   return (
     <div className="relative h-full min-h-0 flex-1 overflow-hidden">
       <div
-        key={scrollIdentity}
+        key={scrollKey}
         ref={scrollRef}
         data-page-scroll
-        data-scroll-restoration-id="page-shell"
         className="no-scrollbar relative z-10 h-full overflow-y-auto overscroll-contain"
       >
         <div className="sticky top-0 z-0 text-white">
-          {/* Шапка раздела проявляется, белый «лист» под ней — проявляется
-              и чуть поднимается (page-enter в styles.css): переход по меню
-              мягкий, без резкой смены экрана. */}
-          <div className="content-enter relative z-10">{header}</div>
+          <div className="page-enter relative z-10">{header}</div>
         </div>
-        <div className="page-enter relative z-10 -mt-4 min-h-full rounded-t-3xl bg-background pb-24 shadow-[0_-4px_16px_-8px_rgba(0,0,0,0.08)]">
-          {children}
+        {/* «Лист» всегда белый (не проявляется — тёмный фон не мигает),
+            въезжает только его содержимое (page-enter в styles.css). */}
+        <div
+          ref={sheetRef}
+          data-page-sheet
+          className="relative z-10 -mt-4 min-h-full rounded-t-3xl bg-background pb-24 shadow-[0_-4px_16px_-8px_rgba(0,0,0,0.08)]"
+        >
+          <div className="page-enter">{children}</div>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Каркас раздела, пока грузится его код (только сразу после запуска). */
+export function SectionFallback() {
+  return (
+    <PageShell header={<div className="h-[116px]" />}>
+      <div className="space-y-3 p-4 pt-6" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-24 w-full rounded-2xl" />
+        ))}
+      </div>
+    </PageShell>
   );
 }

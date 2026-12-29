@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AltArrowLeft,
@@ -91,6 +91,10 @@ export function MassageTab({ master }: { master?: string }) {
   const catalog = useQuery(massageCatalogQuery(userId));
   const slots = useQuery(massageSlotsQuery(userId));
   const card = useQuery(clientCardQuery(userId));
+  // Вкладка остаётся собранной (tab-panels.tsx), а запись каждый раз — сначала:
+  // ушли с вкладки — шаги сбрасываются.
+  const [visit, setVisit] = useState(0);
+  useEffect(() => () => setVisit((n) => n + 1), []);
 
   if (!userId) return <Note>{t("Войдите в аккаунт, чтобы записаться")}</Note>;
   if ((catalog.isError && !catalog.data) || (slots.isError && !slots.data))
@@ -113,7 +117,7 @@ export function MassageTab({ master }: { master?: string }) {
     return <Note>{t("Салон ещё настраивается. Загляните чуть позже.")}</Note>;
   return (
     <Wizard
-      key={master ?? ""}
+      key={`${master ?? ""}:${visit}`}
       cat={catalog.data}
       slots={slots.data}
       card={card.data ?? null}

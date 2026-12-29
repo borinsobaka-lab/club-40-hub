@@ -1,5 +1,13 @@
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Drawer as DrawerPrimitive } from "vaul";
 import { AltArrowDown, CheckCircle, CloseCircle, Star } from "@solar-icons/react";
@@ -14,6 +22,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { settlePackageMemberships } from "@/lib/packages-memberships";
 import { PageShell } from "@/components/page-shell";
+import { useSectionSearch } from "@/components/section-stack";
+import { TabPanels } from "@/components/tab-panels";
 import { UnderlineTabs } from "@/components/underline-tabs";
 import { WorkoutDrawer, type WorkoutDrawerData } from "@/components/workout-drawer";
 import { RescheduleOfferDialog } from "@/components/reschedule-offer-dialog";
@@ -38,6 +48,9 @@ import { formatRating } from "./trainer-rating";
 import { PackWorkoutCard } from "./workout-card";
 import { StudioSwitcher } from "./studio-switcher";
 import { MassageTab } from "./massage/massage-tab";
+import { massageCatalogQuery, massageSlotsQuery } from "./massage/queries";
+import { myDiagnosticsQuery } from "./diagnostics/data";
+import { myGoalsQuery, myOpenRequestsQuery } from "./requests";
 import { DiagnosticsTab, PersonalRequestTab } from "./schedule-requests";
 import {
   SCHEDULE_DAYS,
@@ -92,7 +105,7 @@ export function PackagesSchedulePage() {
   );
   const [activeIdx, setActiveIdx] = useState(SCHEDULE_DAYS_BEFORE);
   // Вкладка — в адресе: на «Массаж» ведут карточка массажиста и пуши.
-  const search = useSearch({ from: "/schedule" });
+  const search = useSectionSearch("/schedule");
   const activeTab: TabKey = TABS.find((x) => x.key === search.tab)?.key ?? "class";
   const setActiveTab = (tab: TabKey) =>
     void navigate({
@@ -158,6 +171,21 @@ export function PackagesSchedulePage() {
       toast.error(t("Не удалось загрузить ваши записи: {error}", { error: bookingsError }));
   }, [bookingsError, t]);
 
+  // Данные остальных вкладок — пока смотрят расписание: вкладка открывается
+  // сразу готовой. Каталог массажа (фото внутри ответа) — последним.
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!userId || loading) return;
+    const id = window.setTimeout(() => {
+      void queryClient.prefetchQuery(myOpenRequestsQuery(userId));
+      void queryClient.prefetchQuery(myGoalsQuery(userId));
+      void queryClient.prefetchQuery(myDiagnosticsQuery(userId));
+      void queryClient.prefetchQuery(massageSlotsQuery(userId));
+      void queryClient.prefetchQuery(massageCatalogQuery(userId));
+    }, 400);
+    return () => window.clearTimeout(id);
+  }, [userId, loading, queryClient]);
+
   const updateMine = (fn: (m: MyScheduleBookings) => MyScheduleBookings) =>
     queryClient.setQueryData(myBookingsQuery.queryKey, (prev) =>
       fn(prev ?? { booked: [], waitlist: [] }),
@@ -165,13 +193,25 @@ export function PackagesSchedulePage() {
   const addTo = (list: "booked" | "waitlist", entryId: string) =>
     updateMine((m) => (m[list].includes(entryId) ? m : { ...m, [list]: [...m[list], entryId] }));
 
-  useEffect(() => {
+  // Открыли раздел — выбранный день уже на месте; листают дни — доезжает плавно.
+  const daysPlacedRef = useRef(false);
+  useLayoutEffect(() => {
     const container = daysContainerRef.current;
     const btn = dayBtnRefs.current[activeIdx];
     if (!container || !btn) return;
     const padLeft = parseFloat(getComputedStyle(container).paddingLeft) || 0;
-    container.scrollTo({ left: Math.max(0, btn.offsetLeft - padLeft), behavior: "smooth" });
+    container.scrollTo({
+      left: Math.max(0, btn.offsetLeft - padLeft),
+      behavior: daysPlacedRef.current ? "smooth" : "auto",
+    });
+    daysPlacedRef.current = true;
   }, [activeIdx]);
+  useLayoutEffect(
+    () => () => {
+      daysPlacedRef.current = false;
+    },
+    [],
+  );
 
   useEffect(() => {
     return () => {
@@ -389,6 +429,193 @@ export function PackagesSchedulePage() {
   const hideSpots = (d: WorkoutDrawerData | null) =>
     openEntryClosed && d ? { ...d, spotsLabel: null, spotsLeft: null } : d;
 
+  // Соседние дни — сразу, остальные — следом: раздел открывается, не дожидаясь
+  // десяти дней карточек. Дальше карточки не перерисовываются от нажатий
+  // (выбор дня, окно тренировки) — только от своих данных.
+  const [allDays, setAllDays] = useState(false);
+  useEffect(() => {
+    if (!loading) startTransition(() => setAllDays(true));
+  }, [loading]);
+  const nearIdx = allDays ? -1 : activeIdx;
+  const dayLists = useMemo(
+    () =>
+      entriesByDay.map((dayList, dayIdx) =>
+        !allDays && Math.abs(dayIdx - nearIdx) > 1 ? null : dayList.length === 0 ? (
+          <Card className="p-6 text-center text-sm text-muted-foreground">
+            {filtered
+              ? t("На этот день таких тренировок нет")
+              : t("На этот день тренировок пока нет")}
+          </Card>
+        ) : (
+          <ScheduleDayList
+            entries={dayList}
+            pastDay={days[dayIdx].getTime() < today.getTime()}
+            renderEntry={(c) => (
+              <PackWorkoutCard
+                entry={c}
+                isBooked={bookedIds.has(c.id)}
+                isWaitlisted={waitlistedIds.has(c.id)}
+                studioName={multiple ? nameOf(c.studio_id) : null}
+                bookingClosed={closedStudios.includes(c.studio_id)}
+                onOpen={() => setOpenEntry(packEntryToDrawerData(c, t))}
+              />
+            )}
+          />
+        ),
+      ),
+    [
+      entriesByDay,
+      allDays,
+      nearIdx,
+      days,
+      today,
+      filtered,
+      bookedIds,
+      waitlistedIds,
+      multiple,
+      nameOf,
+      closedStudios,
+      t,
+    ],
+  );
+
+  // Дни в стороне браузер не считает и не рисует (content-visibility): видны
+  // выбранный, соседние и те, мимо которых лента сейчас едет.
+  const [settledIdx, setSettledIdx] = useState(activeIdx);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSettledIdx(activeIdx), 350);
+    return () => window.clearTimeout(id);
+  }, [activeIdx]);
+  const dayNear = (i: number) =>
+    i >= Math.min(activeIdx, settledIdx) - 1 && i <= Math.max(activeIdx, settledIdx) + 1;
+
+  const classTab = (
+    <div className="p-4 space-y-4">
+      <div
+        ref={daysContainerRef}
+        className="sticky top-0 z-20 bg-background flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pt-2 pb-2"
+      >
+        {days.map((d, i) => {
+          const isPastDay = d.getTime() < today.getTime();
+          const active = i === activeIdx;
+          return (
+            <button
+              key={d.toISOString()}
+              ref={(el) => {
+                dayBtnRefs.current[i] = el;
+              }}
+              onClick={() => selectDay(i)}
+              className={`flex flex-col items-center justify-center min-w-14 h-16 rounded-xl transition ${
+                active ? "bg-primary text-primary-foreground" : "bg-card text-card-foreground"
+              } ${isPastDay ? "opacity-20" : ""}`}
+            >
+              <span
+                className={`text-xs font-medium ${active ? "text-primary-foreground" : "text-muted-foreground"}`}
+              >
+                {dayName(d, t)}
+              </span>
+              <span className="text-lg font-bold">{d.getDate()}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
+        <FilterChip
+          label={workoutLabel ?? t("Все тренировки")}
+          active={!!workoutFilter}
+          onClick={() => setFilterSheet("workout")}
+        />
+        <FilterChip
+          label={trainerLabel ?? t("Все тренеры")}
+          active={!!trainerFilter}
+          onClick={() => setFilterSheet("trainer")}
+        />
+        {filtered && (
+          <button
+            type="button"
+            onClick={() => {
+              setWorkoutFilter(null);
+              setTrainerFilter(null);
+            }}
+            className="shrink-0 inline-flex items-center gap-1 px-3 h-8 rounded-full text-xs font-medium text-muted-foreground"
+          >
+            <CloseCircle className="h-4 w-4" weight="BoldDuotone" />
+            {t("Сбросить")}
+          </button>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="px-4">
+          <ScheduleListSkeleton />
+        </div>
+      ) : error ? (
+        <Card className="p-4 text-sm text-destructive">
+          {t("Ошибка загрузки: {error}", { error })}
+        </Card>
+      ) : (
+        <div
+          ref={swipeAreaRef}
+          onPointerDown={(e) => {
+            if (e.pointerType === "mouse") return;
+            gestureStartRef.current = { x: e.clientX, y: e.clientY, idx: activeIdx };
+          }}
+          onPointerUp={(e) => {
+            const start = gestureStartRef.current;
+            gestureStartRef.current = null;
+            if (!start) return;
+            const dx = e.clientX - start.x;
+            const dy = e.clientY - start.y;
+            const isSwipe = Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2;
+            if (isSwipe) {
+              const swipeClick = { x: e.clientX, y: e.clientY, time: performance.now() };
+              suppressedSwipeClickRef.current = swipeClick;
+              selectDay(start.idx + (dx < 0 ? 1 : -1));
+              window.setTimeout(() => {
+                if (suppressedSwipeClickRef.current === swipeClick) {
+                  suppressedSwipeClickRef.current = null;
+                }
+              }, 120);
+            }
+          }}
+          onPointerCancel={() => {
+            gestureStartRef.current = null;
+            suppressedSwipeClickRef.current = null;
+          }}
+          onClickCapture={(e) => {
+            const swipeClick = suppressedSwipeClickRef.current;
+            if (!swipeClick) return;
+            suppressedSwipeClickRef.current = null;
+            const age = performance.now() - swipeClick.time;
+            const distance = Math.hypot(e.clientX - swipeClick.x, e.clientY - swipeClick.y);
+            if (age <= 180 && distance <= 32) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
+          className="-mx-4 overflow-hidden touch-pan-y"
+          style={{ touchAction: "pan-y" }}
+        >
+          <div
+            className="flex transition-transform duration-300 ease-out"
+            style={{ transform: `translate3d(-${activeIdx * 100}%, 0, 0)` }}
+          >
+            {dayLists.map((list, i) => (
+              <div
+                key={days[i].toISOString()}
+                className="w-full shrink-0 px-4"
+                style={{ contentVisibility: dayNear(i) ? "visible" : "hidden" }}
+              >
+                {list}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <PageShell
       scrollKey="schedule"
@@ -412,163 +639,21 @@ export function PackagesSchedulePage() {
         gapClass="gap-3"
       />
 
-      {/* Персональные и диагностика — заявки администратору (2026-10-15). */}
-      {activeTab === "massage" ? (
-        <div key="massage" className="content-enter">
-          <MassageTab master={search.master} />
-        </div>
-      ) : activeTab === "personal" ? (
-        <div key="personal" className="content-enter">
-          <PersonalRequestTab />
-        </div>
-      ) : activeTab === "diagnostics" ? (
-        <div key="diagnostics" className="content-enter">
-          <DiagnosticsTab />
-        </div>
-      ) : (
-        <div key="group" className="content-enter p-4 space-y-4">
-          <div
-            ref={daysContainerRef}
-            className="sticky top-0 z-20 bg-background flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pt-2 pb-2"
-          >
-            {days.map((d, i) => {
-              const isPastDay = d.getTime() < today.getTime();
-              const active = i === activeIdx;
-              return (
-                <button
-                  key={d.toISOString()}
-                  ref={(el) => {
-                    dayBtnRefs.current[i] = el;
-                  }}
-                  onClick={() => selectDay(i)}
-                  className={`flex flex-col items-center justify-center min-w-14 h-16 rounded-xl transition ${
-                    active ? "bg-primary text-primary-foreground" : "bg-card text-card-foreground"
-                  } ${isPastDay ? "opacity-20" : ""}`}
-                >
-                  <span
-                    className={`text-xs font-medium ${active ? "text-primary-foreground" : "text-muted-foreground"}`}
-                  >
-                    {dayName(d, t)}
-                  </span>
-                  <span className="text-lg font-bold">{d.getDate()}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
-            <FilterChip
-              label={workoutLabel ?? t("Все тренировки")}
-              active={!!workoutFilter}
-              onClick={() => setFilterSheet("workout")}
-            />
-            <FilterChip
-              label={trainerLabel ?? t("Все тренеры")}
-              active={!!trainerFilter}
-              onClick={() => setFilterSheet("trainer")}
-            />
-            {filtered && (
-              <button
-                type="button"
-                onClick={() => {
-                  setWorkoutFilter(null);
-                  setTrainerFilter(null);
-                }}
-                className="shrink-0 inline-flex items-center gap-1 px-3 h-8 rounded-full text-xs font-medium text-muted-foreground"
-              >
-                <CloseCircle className="h-4 w-4" weight="BoldDuotone" />
-                {t("Сбросить")}
-              </button>
-            )}
-          </div>
-
-          {loading ? (
-            <div className="px-4">
-              <ScheduleListSkeleton />
-            </div>
-          ) : error ? (
-            <Card className="p-4 text-sm text-destructive">
-              {t("Ошибка загрузки: {error}", { error })}
-            </Card>
-          ) : (
-            <div
-              ref={swipeAreaRef}
-              onPointerDown={(e) => {
-                if (e.pointerType === "mouse") return;
-                gestureStartRef.current = { x: e.clientX, y: e.clientY, idx: activeIdx };
-              }}
-              onPointerUp={(e) => {
-                const start = gestureStartRef.current;
-                gestureStartRef.current = null;
-                if (!start) return;
-                const dx = e.clientX - start.x;
-                const dy = e.clientY - start.y;
-                const isSwipe = Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2;
-                if (isSwipe) {
-                  const swipeClick = { x: e.clientX, y: e.clientY, time: performance.now() };
-                  suppressedSwipeClickRef.current = swipeClick;
-                  selectDay(start.idx + (dx < 0 ? 1 : -1));
-                  window.setTimeout(() => {
-                    if (suppressedSwipeClickRef.current === swipeClick) {
-                      suppressedSwipeClickRef.current = null;
-                    }
-                  }, 120);
-                }
-              }}
-              onPointerCancel={() => {
-                gestureStartRef.current = null;
-                suppressedSwipeClickRef.current = null;
-              }}
-              onClickCapture={(e) => {
-                const swipeClick = suppressedSwipeClickRef.current;
-                if (!swipeClick) return;
-                suppressedSwipeClickRef.current = null;
-                const age = performance.now() - swipeClick.time;
-                const distance = Math.hypot(e.clientX - swipeClick.x, e.clientY - swipeClick.y);
-                if (age <= 180 && distance <= 32) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }
-              }}
-              className="-mx-4 overflow-hidden touch-pan-y"
-              style={{ touchAction: "pan-y" }}
-            >
-              <div
-                className="flex transition-transform duration-300 ease-out"
-                style={{ transform: `translate3d(-${activeIdx * 100}%, 0, 0)` }}
-              >
-                {entriesByDay.map((dayList, dayIdx) => (
-                  <div key={days[dayIdx].toISOString()} className="w-full shrink-0 px-4">
-                    {dayList.length === 0 ? (
-                      <Card className="p-6 text-center text-sm text-muted-foreground">
-                        {filtered
-                          ? t("На этот день таких тренировок нет")
-                          : t("На этот день тренировок пока нет")}
-                      </Card>
-                    ) : (
-                      <ScheduleDayList
-                        entries={dayList}
-                        pastDay={days[dayIdx].getTime() < today.getTime()}
-                        renderEntry={(c) => (
-                          <PackWorkoutCard
-                            entry={c}
-                            isBooked={bookedIds.has(c.id)}
-                            isWaitlisted={waitlistedIds.has(c.id)}
-                            studioName={multiple ? nameOf(c.studio_id) : null}
-                            bookingClosed={closedStudios.includes(c.studio_id)}
-                            onOpen={() => setOpenEntry(packEntryToDrawerData(c, t))}
-                          />
-                        )}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
+      <TabPanels
+        value={activeTab}
+        panels={[
+          { key: "class", content: classTab },
+          {
+            key: "massage",
+            content: (
+              <MassageTab master={typeof search.master === "string" ? search.master : undefined} />
+            ),
+          },
+          // Персональные и диагностика — заявки администратору (2026-10-15).
+          { key: "personal", content: <PersonalRequestTab /> },
+          { key: "diagnostics", content: <DiagnosticsTab /> },
+        ]}
+      />
       <FilterSheet
         kind={filterSheet}
         options={filterSheet === "trainer" ? trainerOptions : workoutOptions}

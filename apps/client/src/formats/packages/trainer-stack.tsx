@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,7 +31,10 @@ export function TrainerStack({ fallback }: { fallback: ReactNode }) {
   const { studioIds, studioReady } = useViewedStudios();
   const { data, isPending } = useQuery(studioStaffQuery(studioIds, studioReady));
   // Жребий — один на открытие: обновление списка в фоне не меняет лица на экране.
-  const [weights] = useState(() => new Map<string, number>());
+  const [weights, setWeights] = useState(() => new Map<string, number>());
+  // Вкладка остаётся собранной (tab-panels.tsx) — новый жребий тянем, когда её
+  // закрыли: к следующему открытию порядок уже другой.
+  useEffect(() => () => setWeights(new Map()), []);
 
   const trainers = useMemo(() => {
     const weight = (id: string) => {

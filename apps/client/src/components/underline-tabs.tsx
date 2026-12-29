@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 /**
  * Табы с подчёркиванием, которое «перетекает» от таба к табу (решение
  * владельца 2026-10-11): одна полоска под строкой, её положение и ширина
- * анимируются. Ряд прокручивается по горизонтали, активный таб — в видимую
+ * анимируются (transform). Ряд прокручивается по горизонтали, активный таб — в видимую
  * область.
  */
 export function UnderlineTabs<K extends string>({
@@ -21,29 +21,44 @@ export function UnderlineTabs<K extends string>({
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef(new Map<K, HTMLButtonElement>());
-  const [bar, setBar] = useState<{ left: number; width: number } | null>(null);
-  // Первое положение ставим без анимации — иначе полоска выезжает из угла.
-  const [animate, setAnimate] = useState(false);
+  const barRef = useRef<HTMLSpanElement>(null);
+  /** Где полоска стоит сейчас; null — ещё не ставили (первый раз — без анимации). */
+  const placed = useRef<{ key: K; left: number; width: number } | null>(null);
 
+  // Положение пишем прямо в стиль, а переезд — анимацией transform: её ведёт
+  // видеокарта, и полоска едет ровно, даже пока собирается содержимое вкладки.
   useLayoutEffect(() => {
-    const measure = () => {
-      const btn = btnRefs.current.get(value);
-      if (!btn) return;
-      setBar({ left: btn.offsetLeft, width: btn.offsetWidth });
-    };
-    measure();
+    const row = rowRef.current;
+    const bar = barRef.current;
     const btn = btnRefs.current.get(value);
-    btn?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (ro && rowRef.current) ro.observe(rowRef.current);
+    if (!row || !bar || !btn) return;
+    const place = () => {
+      const next = { key: value, left: btn.offsetLeft, width: btn.offsetWidth };
+      if (next.width === 0) return;
+      const prev = placed.current;
+      placed.current = next;
+      bar.style.width = `${next.width}px`;
+      bar.style.transform = `translateX(${next.left}px)`;
+      if (!prev || prev.key === value) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      bar.animate(
+        [
+          { transform: `translateX(${prev.left}px) scaleX(${prev.width / next.width})` },
+          { transform: `translateX(${next.left}px) scaleX(1)` },
+        ],
+        { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      );
+      // Таб за краем ряда — подвинуть ряд (только его, не страницу).
+      const left = Math.min(btn.offsetLeft, row.scrollLeft);
+      const right = btn.offsetLeft + btn.offsetWidth - row.clientWidth;
+      if (left < row.scrollLeft || right > row.scrollLeft)
+        row.scrollTo({ left: Math.max(left, right), behavior: "smooth" });
+    };
+    place();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    ro?.observe(btn);
     return () => ro?.disconnect();
   }, [value, tabs]);
-
-  useLayoutEffect(() => {
-    if (!bar || animate) return;
-    const id = requestAnimationFrame(() => setAnimate(true));
-    return () => cancelAnimationFrame(id);
-  }, [bar, animate]);
 
   return (
     <div
@@ -72,15 +87,11 @@ export function UnderlineTabs<K extends string>({
           </button>
         );
       })}
-      {bar && (
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute bottom-0 h-1 rounded-full bg-primary ${
-            animate ? "transition-[left,width] duration-300 ease-out" : ""
-          }`}
-          style={{ left: bar.left, width: bar.width }}
-        />
-      )}
+      <span
+        ref={barRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-0 h-1 w-0 origin-left rounded-full bg-primary"
+      />
     </div>
   );
 }

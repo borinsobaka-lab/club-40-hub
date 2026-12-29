@@ -15,7 +15,7 @@ import { packMyMembershipsQuery } from "@/formats/packages/queries";
 import { renewalNotice } from "@/formats/packages/renewal";
 import { useAuth } from "@/hooks/use-auth";
 import { tbilisiDate } from "@/lib/iso-date";
-import { resetPageScrollPosition } from "@/lib/page-scroll";
+import { scrollPageToTop } from "@/lib/page-scroll";
 import { IS_PACKAGES } from "@/lib/terms";
 import { msg, useT } from "@/i18n";
 
@@ -98,8 +98,9 @@ function PackagesBottomNav() {
                   <Link
                     to={to}
                     activeOptions={{ exact }}
-                    onPointerDown={resetPageScrollPosition}
-                    onClick={resetPageScrollPosition}
+                    onClick={() => {
+                      if (pathname === to) scrollPageToTop();
+                    }}
                     className="relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl"
                   >
                     {({ isActive }) => (
@@ -118,8 +119,9 @@ function PackagesBottomNav() {
 
           <Link
             to="/profile"
-            onPointerDown={resetPageScrollPosition}
-            onClick={resetPageScrollPosition}
+            onClick={() => {
+              if (pathname === "/profile") scrollPageToTop();
+            }}
             className="glass-dark nav-squircle relative flex w-[72px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-[26px]"
           >
             {({ isActive }) => (
@@ -242,8 +244,9 @@ function SubscriptionBottomNav() {
                   <Link
                     to={to}
                     activeOptions={{ exact }}
-                    onPointerDown={resetPageScrollPosition}
-                    onClick={resetPageScrollPosition}
+                    onClick={() => {
+                      if (pathname === to) scrollPageToTop();
+                    }}
                     activeProps={{ className: "text-primary" }}
                     inactiveProps={{ className: "text-white/70" }}
                     className="flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition active:bg-white/5"
@@ -284,8 +287,9 @@ function SubscriptionBottomNav() {
                     key={to}
                     to={to}
                     role="menuitem"
-                    onPointerDown={resetPageScrollPosition}
-                    onClick={resetPageScrollPosition}
+                    onClick={() => {
+                      if (pathname === to) scrollPageToTop();
+                    }}
                     className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition active:bg-white/10 ${
                       active ? "text-primary" : "text-white/90"
                     }`}

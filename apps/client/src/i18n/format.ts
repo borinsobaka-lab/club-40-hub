@@ -80,7 +80,7 @@ const WEEKDAY_INDEX: Record<string, number> = {
 
 /** Числа даты в нужном часовом поясе (если задан). */
 function dateParts(date: Date, timeZone?: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = dateFormat("en-US", {
     timeZone,
     weekday: "short",
     year: "numeric",
@@ -127,6 +127,26 @@ function georgianDate(date: Date, o: Intl.DateTimeFormatOptions): string {
   return text;
 }
 
+/**
+ * Форматтер Intl на язык и вид даты — один на всё приложение: его создание
+ * дорогое, а toLocaleTimeString() создаёт новый на каждую карточку расписания
+ * (заметная доля сборки экрана на телефоне).
+ */
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(tag: string, options: Intl.DateTimeFormatOptions) {
+  const key = `${tag}|${JSON.stringify(options)}`;
+  let f = dateFormats.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(tag, options);
+    dateFormats.set(key, f);
+  }
+  return f;
+}
+
+/** Есть ли в options хоть одно поле даты / времени — иначе Intl ставит своё. */
+const DATE_FIELDS = ["weekday", "year", "month", "day", "dateStyle", "timeStyle"] as const;
+const TIME_FIELDS = ["hour", "minute", "second", "dateStyle", "timeStyle"] as const;
+
 function toDate(value: Date | string | number) {
   return value instanceof Date ? value : new Date(value);
 }
@@ -138,7 +158,10 @@ export function formatDate(
 ): string {
   const date = toDate(value);
   if (locale === "ka" && !intlKnowsGeorgian()) return georgianDate(date, options);
-  return date.toLocaleDateString(intlLocale(locale), options);
+  // Неверная дата: toLocaleDateString отдаёт «Invalid Date», а format() бросает ошибку.
+  if (Number.isNaN(date.getTime()) || !DATE_FIELDS.some((f) => options[f]))
+    return date.toLocaleDateString(intlLocale(locale), options);
+  return dateFormat(intlLocale(locale), options).format(date);
 }
 
 /** Время «19:00» (24 часа во всех трёх языках). */
@@ -152,7 +175,9 @@ export function formatTime(
     const p = dateParts(date, options.timeZone);
     return `${p.hour}:${p.minute}`;
   }
-  return date.toLocaleTimeString(intlLocale(locale), options);
+  if (Number.isNaN(date.getTime()) || !TIME_FIELDS.some((f) => options[f]))
+    return date.toLocaleTimeString(intlLocale(locale), options);
+  return dateFormat(intlLocale(locale), options).format(date);
 }
 
 const numberFormats = new Map<string, Intl.NumberFormat>();

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AltArrowRight, UsersGroupRounded } from "@solar-icons/react";
 
 import { PageShell } from "@/components/page-shell";
+import { TabPanels } from "@/components/tab-panels";
 import { UnderlineTabs } from "@/components/underline-tabs";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -70,6 +71,18 @@ const STAFF_TEXT: Record<StaffRole, { subtitle: string; empty: string }> = {
   },
 };
 
+const PANELS = TABS.map(({ key }) => ({
+  key,
+  content:
+    key === "about" ? (
+      <AboutTab />
+    ) : (
+      <div className="p-4">
+        <StaffTab role={key} />
+      </div>
+    ),
+}));
+
 export function PackagesStudioPage() {
   const t = useT();
   const [tab, setTab] = useState<TabKey>("trainer");
@@ -98,16 +111,7 @@ export function PackagesStudioPage() {
         className="px-4 pt-4"
         gapClass="gap-6"
       />
-      {/* key — содержимое вкладки проявляется заново при переключении. */}
-      <div key={tab} className="content-enter">
-        {tab === "about" ? (
-          <AboutTab />
-        ) : (
-          <div className="p-4">
-            <StaffTab role={tab} />
-          </div>
-        )}
-      </div>
+      <TabPanels value={tab} panels={PANELS} />
     </PageShell>
   );
 }
