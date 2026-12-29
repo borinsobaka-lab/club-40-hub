@@ -39,6 +39,7 @@ const ICONS: Record<string, string> = {
   ClipboardRemove: "notes",
   Crown: "ui",
   CupStar: "ui",
+  Dialog2: "messages",
   Diploma: "school",
   DocumentText: "notes",
   Documents: "notes",
