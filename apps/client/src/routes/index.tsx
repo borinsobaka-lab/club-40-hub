@@ -30,7 +30,7 @@ import { useNotifications } from "@/lib/notifications";
 import { PushBanner } from "@/components/push-prompt";
 import { OverduePaymentBanner } from "@/components/overdue-payment-banner";
 import { NewYearPromoStrip } from "@/components/new-year-promo";
-import { InstagramNoticePlate } from "@/components/instagram-notice";
+import { InstagramAction } from "@/components/instagram-notice";
 import { APP_BRAND, IS_PACKAGES } from "@/lib/terms";
 import { ContactAction } from "@/components/contact-chooser";
 import { mergeSameContent, partialStudios } from "@/lib/studio-selection";
@@ -85,7 +85,7 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-/** Кнопка быстрого действия в шапке главной («Написать», «Позвонить», «Фидбэк»). */
+/** Кнопка быстрого действия в шапке главной («Написать», «Позвонить», «Фидбэк», «Инстаграм»). */
 const QUICK_ACTION_CLASS =
   "flex flex-1 flex-col items-center gap-1 rounded-xl px-2 py-1 active:scale-[0.97] transition";
 
@@ -411,7 +411,7 @@ function HomePage() {
           </div>
 
           {/* News. Временно ниже — 144 px вместо 176 (решение владельца
-              2026-12-10: полоски акции и Instagram заняли место в шапке). */}
+              2026-12-10: полоска акции заняла место в шапке). */}
           <section className="mt-3">
             {news === null && newsError ? (
               <div className="mx-4 h-36 rounded-2xl border border-dashed border-border flex items-center justify-center text-center px-4 text-sm text-destructive bg-background/40">
@@ -502,16 +502,11 @@ function HomePage() {
                   <Star className="h-5 w-5 text-white" />
                   <span className="text-[11px] font-semibold text-white/80">{t("Фидбэк")}</span>
                 </button>
+                {/* Instagram ограничен (2026-12-10) — окно «как связаться». */}
+                {IS_PACKAGES && <InstagramAction className={QUICK_ACTION_CLASS} />}
               </div>
             </div>
           </section>
-
-          {/* Instagram ограничен (2026-12-10) — плашка с окном «как связаться». */}
-          {IS_PACKAGES && (
-            <section className="px-4 my-3">
-              <InstagramNoticePlate />
-            </section>
-          )}
 
           {IS_PACKAGES && (
             <section className="px-4 my-3">
