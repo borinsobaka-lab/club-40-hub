@@ -5,6 +5,7 @@ import {
   AltArrowRight,
   Calendar,
   CloseCircle,
+  Gift,
   MapPoint,
   Star,
   UsersGroupRounded,
@@ -32,6 +33,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CalendarPicker } from "@/components/calendar-picker";
+import { InviteDialog } from "@/formats/packages/invite-share";
 import { SubstitutionChip } from "@/formats/packages/workout-card";
 import { FormattedText } from "@/lib/formatted-text";
 import { TrainerDrawer } from "@/formats/packages/trainer-drawer";
@@ -142,6 +144,7 @@ export function WorkoutDrawer({
   const studio =
     isPack && data?.studioId ? loc(studios?.find((s) => s.id === data.studioId)) : null;
   const [calendarPickerOpen, setCalendarPickerOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   // Окно «Отменить запись?» — подтверждение, чтобы не отменить случайным касанием.
   const [cancelOpen, setCancelOpen] = useState(false);
   // Карточка тренера (пакетное) — вложенной шторкой поверх окна тренировки.
@@ -150,6 +153,7 @@ export function WorkoutDrawer({
 
   useEffect(() => {
     setCancelOpen(false);
+    setInviteOpen(false);
     setTrainerId(null);
     setTrainerTab("clients");
   }, [data?.id, open]);
@@ -289,7 +293,31 @@ export function WorkoutDrawer({
           {data && !trainerMode && (isBooked || isWaitlisted || !bookingNote) && (
             <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
               {isBooked ? (
-                <div className="flex gap-2">
+                // Решение владельца 2026-12-29: сверху «В календарь» и
+                // «Пригласить», под ними — «Отменить запись», светло-серая с
+                // тёмно-серым текстом.
+                <div className="flex flex-col gap-2">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCalendarPickerOpen(true)}
+                      disabled={!calendarEvent}
+                      className={cn(buttonVariants(), "min-w-0 flex-1 px-3 disabled:opacity-60")}
+                    >
+                      <Calendar weight="BoldDuotone" />
+                      {t("В календарь")}
+                    </button>
+                    {isPack && (
+                      <button
+                        type="button"
+                        onClick={() => setInviteOpen(true)}
+                        className={cn(buttonVariants(), "min-w-0 flex-1 px-3")}
+                      >
+                        <Gift weight="BoldDuotone" />
+                        {t("Пригласить")}
+                      </button>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -306,22 +334,11 @@ export function WorkoutDrawer({
                     disabled={isPending}
                     className={cn(
                       buttonVariants(),
-                      // Не акцентная (решение владельца 2026-10-19): белая с
-                      // чёрной обводкой, красный текст; акцент — «В календарь».
-                      "flex-1 border border-foreground bg-white text-red-500 hover:bg-white/90 disabled:opacity-60",
+                      "w-full bg-muted text-foreground/70 hover:bg-muted/80 disabled:opacity-60",
                       cancelLocked && "opacity-60",
                     )}
                   >
                     {isPending ? <Spinner /> : t("Отменить запись")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCalendarPickerOpen(true)}
-                    disabled={!calendarEvent}
-                    className={cn(buttonVariants(), "flex-1 disabled:opacity-60")}
-                  >
-                    <Calendar weight="BoldDuotone" />
-                    {t("В календарь")}
                   </button>
                 </div>
               ) : isWaitlisted && onBookFromWaitlist ? (
@@ -423,6 +440,8 @@ export function WorkoutDrawer({
           </div>
         </DialogContent>
       </Dialog>
+
+      {isPack && <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} />}
 
       <CalendarPicker
         event={calendarEvent}
