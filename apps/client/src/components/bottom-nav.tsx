@@ -10,6 +10,11 @@ import {
   MapPointFavourite,
 } from "@solar-icons/react";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { packMyMembershipsQuery } from "@/formats/packages/queries";
+import { renewalNotice } from "@/formats/packages/renewal";
+import { useAuth } from "@/hooks/use-auth";
+import { tbilisiDate } from "@/lib/iso-date";
 import { scrollPageToTop } from "@/lib/page-scroll";
 import { IS_PACKAGES } from "@/lib/terms";
 import { msg, useT } from "@/i18n";
@@ -46,7 +51,20 @@ export function BottomNav() {
   return IS_PACKAGES ? <PackagesBottomNav /> : <SubscriptionBottomNav />;
 }
 
+/**
+ * Пора продлить абонемент — зелёный кружок на «Абонементах» (решение
+ * владельца 2026-12-29; условия — formats/packages/renewal.ts). Своего запроса
+ * меню не делает (enabled: false): абонементы подгружает usePrefetchScreens,
+ * здесь — только подписка на кэш.
+ */
+function useRenewalDue() {
+  const { user } = useAuth();
+  const { data } = useQuery({ ...packMyMembershipsQuery(user?.id ?? null), enabled: false });
+  return !!user && !!data && renewalNotice(data, tbilisiDate()) !== null;
+}
+
 function PackagesBottomNav() {
+  const renewalDue = useRenewalDue();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const activeIndex = packagesItems.findIndex(({ to, exact }) =>
     exact ? pathname === to : pathname === to || pathname.startsWith(`${to}/`),
@@ -85,7 +103,14 @@ function PackagesBottomNav() {
                     }}
                     className="relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl"
                   >
-                    {({ isActive }) => <NavItemBody Icon={Icon} label={label} active={isActive} />}
+                    {({ isActive }) => (
+                      <NavItemBody
+                        Icon={Icon}
+                        label={label}
+                        active={isActive}
+                        dot={to === "/memberships" && renewalDue}
+                      />
+                    )}
                   </Link>
                 </li>
               ))}
@@ -139,10 +164,13 @@ function NavItemBody({
   Icon,
   label,
   active,
+  dot = false,
 }: {
   Icon: typeof Home;
   label: string;
   active: boolean;
+  /** Зелёный кружок в правом нижнем углу иконки — «пора продлить». */
+  dot?: boolean;
 }) {
   const t = useT();
   return (
@@ -153,6 +181,11 @@ function NavItemBody({
         }`}
       >
         <Icon className="h-[22px] w-[22px]" weight="BoldDuotone" />
+        {dot && (
+          <span className="pop-in absolute bottom-0 right-[9px] h-3 w-3 rounded-full border-2 border-[#2A2B2F] bg-emerald-400">
+            <span className="sr-only">{t("Пора продлить абонемент")}</span>
+          </span>
+        )}
       </span>
       <span
         className={`relative text-[11px] leading-4 transition duration-200 ${

@@ -17,41 +17,42 @@ const SIZE = 56;
 /** Кант цвета карточки — отделяет аватарку от соседней под ней. */
 const RING = 3;
 const OVERLAP = 14;
-
-const newDraw = () => ({
-  count: Math.random() < 0.5 ? 3 : 4,
-  weights: new Map<string, number>(),
-});
+const COUNT = 5;
 
 /**
  * Стопка аватарок тренеров выбранных студий (решение владельца 2026-12-29,
- * вместо иконки на вкладке «Персональные»): при каждом открытии — случайные
- * три или четыре, только с фото. Показать некого — `fallback`.
+ * вместо иконки на вкладке «Персональные»): до пяти, только с фото, при каждом
+ * открытии — в случайном порядке. Кого показывать, отмечают в «Сотрудниках»
+ * портала (`show_in_personal`); в студии не отмечен никто — из всех её тренеров.
+ * Показать некого — `fallback`.
  */
 export function TrainerStack({ fallback }: { fallback: ReactNode }) {
   const loc = useLocalize();
   const { studioIds, studioReady } = useViewedStudios();
   const { data, isPending } = useQuery(studioStaffQuery(studioIds, studioReady));
   // Жребий — один на открытие: обновление списка в фоне не меняет лица на экране.
-  const [draw, setDraw] = useState(newDraw);
+  const [weights, setWeights] = useState(() => new Map<string, number>());
   // Вкладка остаётся собранной (tab-panels.tsx) — новый жребий тянем, когда её
-  // закрыли: к следующему открытию лица уже другие.
-  useEffect(() => () => setDraw(newDraw()), []);
+  // закрыли: к следующему открытию порядок уже другой.
+  useEffect(() => () => setWeights(new Map()), []);
 
   const trainers = useMemo(() => {
     const weight = (id: string) => {
-      let w = draw.weights.get(id);
-      if (w === undefined) draw.weights.set(id, (w = Math.random()));
+      let w = weights.get(id);
+      if (w === undefined) weights.set(id, (w = Math.random()));
       return w;
     };
-    return (data ?? [])
-      .filter((row) => staffRole(row) === "trainer" && mediaUrl(row.photo_url, "trainer-photos"))
+    const withPhoto = (data ?? []).filter(
+      (row) => staffRole(row) === "trainer" && mediaUrl(row.photo_url, "trainer-photos"),
+    );
+    const picked = withPhoto.filter((row) => row.show_in_personal);
+    return (picked.length > 0 ? picked : withPhoto)
       .sort((a, b) => weight(a.id) - weight(b.id))
-      .slice(0, draw.count);
-  }, [data, draw]);
+      .slice(0, COUNT);
+  }, [data, weights]);
 
   if (!studioReady || (isPending && studioIds.length > 0)) {
-    return <Skeleton className="h-14 w-40 rounded-2xl" />;
+    return <Skeleton className="h-14 w-56 rounded-2xl" />;
   }
   if (trainers.length === 0) return <>{fallback}</>;
 
