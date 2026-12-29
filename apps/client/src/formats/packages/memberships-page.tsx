@@ -14,6 +14,7 @@ import { msg, useLocalize, useT, type Translator } from "@/i18n";
 import { clientCardQuery, type ClientCard } from "@/lib/client-card";
 import { FormattedText } from "@/lib/formatted-text";
 import { cn } from "@/lib/utils";
+import { paymentsAvailableQuery, type AppPayment } from "@/lib/app-payments";
 import {
   hasActivePackage,
   packCatalogQuery,
@@ -21,6 +22,8 @@ import {
   type MyMembership,
   type Pack,
 } from "./queries";
+import { PayButton } from "./pay-button";
+import { PurchaseResult } from "./purchase-result";
 import { studioWhatsAppLink, WhatsAppIcon } from "./studio-contacts";
 import { renewalNotice, type RenewalNotice } from "./renewal";
 import { isOverdue, tbilisiToday } from "./upcoming-payments";
@@ -29,8 +32,10 @@ import { isOverdue, tbilisiToday } from "./upcoming-payments";
  * «Абонементы» пакетного приложения (решение владельца 2026-10-11): вкладки
  * «Абонементы» (пакеты тренировок; пробное не показывается) и «Персональные занятия»
  * (номенклатура типа personal), в порядке из админки (memberships.sort_order,
- * перетаскивание в «Номенклатурах»), описание — с разметкой. Покупки в
- * приложении пока нет — витрина, свои действующие абонементы и кнопка
+ * перетаскивание в «Номенклатурах»), описание — с разметкой. У отмеченных
+ * «Доступна покупка в приложении» — кнопка «Оплатить» (KEEPZ, решение
+ * владельца 2026-12-29): только клиенту без действующего абонемента,
+ * продления — пока через администратора. У всех —
  * «Оформить у администратора» (решение владельца 2026-10-13): чат WhatsApp
  * студии с готовым текстом на языке приложения — имя клиента и пакет.
  * Номенклатура — общая для студий, в шапке — выбранные (переключатель на главной).
@@ -80,6 +85,15 @@ export function PackagesMembershipsPage() {
   const name = clientName(card.data);
   const renewal = renewalNotice(mine.data ?? [], tbilisiToday());
   const hasPackage = hasActivePackage(mine.data ?? []);
+  // Оплата — только без единого живого абонемента (то же проверяет база).
+  const canBuy =
+    mine.isSuccess && mine.data.length === 0 && !!catalog.data?.some((m) => m.app_purchase);
+  const payments = useQuery({
+    ...paymentsAvailableQuery(user?.id ?? null),
+    enabled: !!user && canBuy,
+  });
+  const payable = canBuy && payments.data === true;
+  const [paidEarlier, setPaidEarlier] = useState<AppPayment | null>(null);
   const packs = (kind: TabKey) =>
     (catalog.data ?? []).filter((m) =>
       // Пробное посещение в приложении не показываем (решение владельца 2026-10-11).
@@ -112,6 +126,8 @@ export function PackagesMembershipsPage() {
               m={m}
               clientName={name}
               renewalPrice={kind === "packages" && hasPackage}
+              payable={payable && !!m.app_purchase}
+              onAlreadyPaid={setPaidEarlier}
             />
           ))
         )}
@@ -155,6 +171,8 @@ export function PackagesMembershipsPage() {
       />
 
       <TabPanels value={tab} panels={TABS.map(({ key }) => ({ key, content: list(key) }))} />
+
+      {user && <PurchaseResult shown={paidEarlier} />}
     </PageShell>
   );
 }
@@ -278,10 +296,14 @@ function PackCard({
   m: row,
   clientName,
   renewalPrice,
+  payable,
+  onAlreadyPaid,
 }: {
   m: Pack;
   clientName: string | null;
   renewalPrice: boolean;
+  payable: boolean;
+  onAlreadyPaid: (payment: AppPayment) => void;
 }) {
   const t = useT();
   const loc = useLocalize();
@@ -413,11 +435,16 @@ function PackCard({
           {t("Срок действия — {duration}", { duration })}
         </div>
       )}
+      {payable && <PayButton pack={row} onAlreadyPaid={onAlreadyPaid} />}
       <a
         href={studioWhatsAppLink(message)}
         target="_blank"
         rel="noopener noreferrer"
-        className={cn(buttonVariants({ variant: "outline" }), "mt-4 w-full shadow-none")}
+        className={cn(
+          buttonVariants({ variant: "outline" }),
+          "w-full shadow-none",
+          payable ? "mt-2" : "mt-4",
+        )}
       >
         <WhatsAppIcon />
         {t("Оформить у администратора")}

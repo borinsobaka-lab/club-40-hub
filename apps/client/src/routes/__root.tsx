@@ -21,6 +21,7 @@ import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useClientStudio, type Studio } from "@/hooks/use-studios";
 import { useViewedStudios } from "@/hooks/use-viewed-studio";
 import { APP_FORMAT, FORMAT_APP_URL } from "@/lib/app-format";
+import { paymentsAvailableQuery } from "@/lib/app-payments";
 import { APP_THEME_COLOR, DEFAULT_APP_INSTALL, fetchAppInstall } from "@/lib/app-install";
 import { clientCardQuery } from "@/lib/client-card";
 import { myMassageQuery } from "@/formats/packages/massage/queries";
@@ -405,7 +406,15 @@ function usePrefetchScreens(ready: boolean): boolean {
         waits.push(
           queryClient.prefetchQuery(packScheduleQuery(studioIds, today)),
           queryClient.prefetchQuery(packMyBookingsQuery(userId, today)),
-          queryClient.prefetchQuery(packCatalogQuery()),
+          // Кнопка «Оплатить» — вместе с витриной, а не позже неё.
+          queryClient
+            .fetchQuery(packCatalogQuery())
+            .then((packs) =>
+              packs.some((m) => m.app_purchase)
+                ? queryClient.prefetchQuery(paymentsAvailableQuery(userId))
+                : null,
+            )
+            .catch(() => {}),
           queryClient.prefetchQuery(packMyMembershipsQuery(userId)),
           queryClient.prefetchQuery(aboutQuery()),
           // «Студия»: сотрудники, свои оценки тренерам и число отзывов — чтобы
@@ -464,7 +473,11 @@ function usePrefetchScreens(ready: boolean): boolean {
  * Страницы, которые открываются без входа и без установки: обратная связь
  * (ссылка и QR-код клуба из админки) и политика (только у Lady Stretch).
  */
-const PUBLIC_ROUTES = new Set(["/feedback", ...(PRIVACY_POLICY_INFO ? ["/privacy"] : [])]);
+const PUBLIC_ROUTES = new Set([
+  "/feedback",
+  "/payment",
+  ...(PRIVACY_POLICY_INFO ? ["/privacy"] : []),
+]);
 
 /**
  * Заслон установки: в дев-сервере — только с ?install в адресе (проверить
