@@ -20,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { untypedDb } from "@/lib/untyped-db";
 import { useGreeting } from "@/lib/greeting";
 import { mediaUrl } from "@/lib/media";
+import { feedbackStudiosQuery } from "@/lib/feedback";
 import { clientCardQuery } from "@/lib/client-card";
 import { homeBookingsQuery, type MyBooking } from "@/lib/home-queries";
 import { PageShell } from "@/components/page-shell";
@@ -47,7 +48,7 @@ import { AdminHome } from "@/formats/packages/trainer/admin-home";
 import { MasseurHome } from "@/formats/packages/trainer/masseur-home";
 import { adminMeQuery, masseurMeQuery, trainerMeQuery } from "@/formats/packages/trainer/queries";
 
-import { ContentDrawer } from "@/components/content-drawer";
+import { ContentDrawer, usePreloadContent } from "@/components/content-drawer";
 import { StatsSection } from "@/components/stats-section";
 import { WorkoutDrawer, type WorkoutDrawerData } from "@/components/workout-drawer";
 import { RescheduleOfferDialog } from "@/components/reschedule-offer-dialog";
@@ -169,6 +170,12 @@ function HomePage() {
   const { studioIds, studioReady, homeStudioId, multiple } = useViewedStudios();
   const { nameOf, joined } = useStudioNames();
   const userId = user?.id ?? null;
+  // История посещений — под статистикой (решение владельца 2026-12-29, до
+  // этого — под записями), шторка по нажатию.
+  const historyButton = useMemo(
+    () => (userId ? <VisitHistoryButton onOpen={() => setHistoryOpen(true)} /> : null),
+    [userId],
+  );
   // Тренер (2026-11-05): над «Тренировками» — «Моё расписание».
   const { data: trainerMe } = useQuery({
     ...trainerMeQuery(userId),
@@ -343,6 +350,15 @@ function HomePage() {
   });
   const services = servicesQuery.data ?? null;
   const servicesError = servicesQuery.isError;
+  // Тексты — заранее: шторка новости или услуги открывается сразу готовой.
+  usePreloadContent(
+    "news",
+    (news ?? []).map((n) => n.id),
+  );
+  usePreloadContent(
+    "service",
+    (services ?? []).map((x) => x.id),
+  );
 
   // Подписки Realtime на правки новостей и услуг убраны (2026-10-16, запуск):
   // постоянное соединение с каждого телефона и проверка доступа на каждое
@@ -509,6 +525,7 @@ function HomePage() {
                 />
                 <button
                   type="button"
+                  onPointerDown={() => void queryClient.prefetchQuery(feedbackStudiosQuery)}
                   onClick={() => setFeedbackOpen(true)}
                   className={QUICK_ACTION_CLASS}
                 >
@@ -656,11 +673,7 @@ function HomePage() {
           <div className="h-3 bg-muted" />
 
           {/* Статистика */}
-          <StatsSection>
-            {/* История посещений — под статистикой (решение владельца
-                2026-12-29, до этого — под записями), шторка по нажатию. */}
-            {userId && <VisitHistoryButton onOpen={() => setHistoryOpen(true)} />}
-          </StatsSection>
+          <StatsSection>{historyButton}</StatsSection>
 
           <div className="h-3 bg-muted" />
 

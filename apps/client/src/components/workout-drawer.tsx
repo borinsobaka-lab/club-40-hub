@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { Drawer as DrawerPrimitive } from "@/components/ui/drawer-base";
 import {
   AltArrowRight,
   Calendar,
@@ -183,7 +183,7 @@ export function WorkoutDrawer({
       : null;
 
   return (
-    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground>
+    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <DrawerPrimitive.Content

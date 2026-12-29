@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { Drawer as DrawerPrimitive } from "@/components/ui/drawer-base";
 import { AltArrowDown, CheckCircle, CloseCircle, Star } from "@solar-icons/react";
 import { toast } from "sonner";
 
@@ -754,7 +754,6 @@ function FilterSheet({
       onOpenChange={(o) => {
         if (!o) onClose();
       }}
-      shouldScaleBackground
     >
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />

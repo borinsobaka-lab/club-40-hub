@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { Drawer as DrawerPrimitive } from "@/components/ui/drawer-base";
 import { AltArrowDown, CheckCircle } from "@solar-icons/react";
 
 import {
@@ -96,7 +96,7 @@ export function LanguageSheet({
   };
 
   return (
-    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground>
+    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <DrawerPrimitive.Content

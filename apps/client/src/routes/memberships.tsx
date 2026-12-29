@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { Drawer as DrawerPrimitive } from "@/components/ui/drawer-base";
 import { ShieldCheck, CheckCircle, CloseCircle } from "@solar-icons/react";
 import { ChevronRight } from "lucide-react";
 import {
@@ -895,7 +895,7 @@ function CheckoutSheet({
   };
 
   return (
-    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground>
+    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <DrawerPrimitive.Content
@@ -1063,7 +1063,7 @@ function ActiveMembershipDrawer({
   ].filter(Boolean) as string[];
 
   return (
-    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground>
+    <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <DrawerPrimitive.Content

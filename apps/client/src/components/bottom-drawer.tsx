@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { Drawer as DrawerPrimitive } from "@/components/ui/drawer-base";
 
 import { cn } from "@/lib/utils";
 
@@ -39,11 +39,7 @@ export function BottomDrawer({
 }) {
   const Root = nested ? DrawerPrimitive.NestedRoot : DrawerPrimitive.Root;
   return (
-    <Root
-      open={open}
-      onOpenChange={onOpenChange}
-      {...(nested ? {} : { shouldScaleBackground: true })}
-    >
+    <Root open={open} onOpenChange={onOpenChange}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <DrawerPrimitive.Content

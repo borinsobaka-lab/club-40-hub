@@ -277,6 +277,51 @@
   }
 }
 
+/* Шторки (components/ui/drawer-base.tsx) и окна. Пока они на экране, телефон
+   рисует только их (lib/overlay-mark.ts). */
+:root [data-vaul-drawer][data-state="open"],
+:root [data-vaul-overlay][data-state="open"] {
+  animation-duration: 0.42s;
+}
+:root [data-vaul-drawer][data-state="closed"],
+:root [data-vaul-overlay][data-state="closed"] {
+  animation-duration: 0.3s;
+}
+/* Запас цвета под шторкой. У vaul — две её высоты: слой для видеокарты
+   втрое больше видимого. */
+:root [data-vaul-drawer][data-vaul-drawer-direction="bottom"]::after {
+  height: 50vh;
+}
+/* Radix отключает касания у body — наследуемое свойство, стили всей страницы
+   считались бы заново. Под шторкой и так лежит её фон. */
+:root[data-overlay] body {
+  pointer-events: auto !important;
+}
+/* Её же при открытии вешает на body блокировка прокрутки (react-remove-scroll):
+   без наследования меняется только body, а не все элементы страницы. */
+@property --removed-body-scroll-bar-size {
+  syntax: "*";
+  inherits: false;
+}
+/* Огоньки шапки и снег замирают, как при прокрутке. */
+:root[data-overlay] .snowfall > span::before,
+:root[data-overlay] :is(.gradient-blobs > span, .snowfall > span) {
+  animation-play-state: paused;
+}
+/* Меню уже под шторкой (через 0,16 с после начала) — размытие не нужно. */
+:root[data-overlay-covers] .glass-dark {
+  backdrop-filter: none;
+  transition:
+    backdrop-filter 0s linear 0.16s,
+    -webkit-backdrop-filter 0s linear 0.16s;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root [data-vaul-drawer],
+  :root [data-vaul-overlay] {
+    animation-duration: 1ms !important;
+  }
+}
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

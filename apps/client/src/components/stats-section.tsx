@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, memo, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -470,8 +470,12 @@ function GoalRing({ goal, done, reached }: { goal: number; done: number; reached
 
 // ---- Main component ----
 
-/** children — под карточками статистики (на главной — «История посещений»). */
-export function StatsSection({ children }: { children?: React.ReactNode }) {
+/**
+ * children — под карточками статистики (на главной — «История посещений»).
+ * memo: главная перерисовывается, когда открывают любую шторку, — статистика
+ * при этом не считается заново (children передавать одним и тем же элементом).
+ */
+export const StatsSection = memo(function StatsSection({ children }: { children?: ReactNode }) {
   const { user } = useAuth();
   const t = useT();
   const loc = useLocalize();
@@ -807,7 +811,7 @@ export function StatsSection({ children }: { children?: React.ReactNode }) {
       {children}
     </section>
   );
-}
+});
 
 /**
  * «Тренировок за всё время» в пакетном приложении (решение владельца
