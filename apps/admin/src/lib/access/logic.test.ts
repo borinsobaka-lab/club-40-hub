@@ -81,6 +81,16 @@ describe("пользователи и роли — логика", () => {
     expect(roleSummary(perms, cat)).toEqual(["разделов клуба: 1", "весь дашборд"]);
   });
 
+  test("сводка роли: «Аудиоаналитика» — одной строкой с подразделами", () => {
+    const cat = [
+      ...catalog,
+      def("audio.shifts", "audio", "network", ["on"], 161),
+      def("audio.dashboard", "audio", "network", ["on"], 160),
+    ];
+    const perms = setPerm(setPerm([], "audio.shifts", "on"), "audio.dashboard", "on");
+    expect(roleSummary(perms, cat)).toEqual(["Аудиоаналитика: audio.dashboard, audio.shifts"]);
+  });
+
   test("матрица прав: поставить, снять, уровень, база знаний по id", () => {
     let perms: RolePerm[] = [];
     perms = setPerm(perms, "studio.tier", "admin");

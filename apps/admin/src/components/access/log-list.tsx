@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { InfoNote } from "@/components/ui/form-field";
 import { accessCatalogQuery, accessLogQuery } from "@/lib/access/data";
-import { effectiveDiff } from "@/lib/access/logic";
+import { effectiveDiff, permTitle } from "@/lib/access/logic";
 import type { AccessLogRow, Effective } from "@/lib/access/types";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -80,7 +80,7 @@ function LogRow({ row, compact }: { row: AccessLogRow; compact?: boolean }) {
           {
             studio: names.studio,
             kbBase: names.kbBase,
-            perm: new Map((catalog ?? []).map((p) => [p.key, p.label])),
+            perm: new Map((catalog ?? []).map((p) => [p.key, permTitle(p)])),
           },
         )
       : null;

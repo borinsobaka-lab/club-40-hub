@@ -313,8 +313,8 @@ export const MASSAGE_ITEMS: NavItem[] = [...MASSAGE_WORK_ITEMS, ...MASSAGE_SETUP
 /**
  * «Аудиоаналитика» (решение владельца 2026-12-28, AUDIO_ANALYTICS.md) — записи
  * смен на ресепшене и их разбор; раньше отдельный сервис. Общая для клубов:
- * клуб — фильтр. Права: свои смены (audio.own), все смены (audio.view),
- * управление (audio.manage).
+ * клуб — фильтр. У каждого подраздела своё право (решение владельца
+ * 2026-12-29); чьи смены видно — audio.view, разбор и удаление — audio.manage.
  */
 export const AUDIO_URL = "/audio";
 export const AUDIO_SHIFTS_URL = "/audio/shifts";
@@ -333,7 +333,15 @@ export const AUDIO_SETUP_ITEMS: NavItem[] = [
   { title: "Приложение", url: "/audio/app", icon: DownloadMinimalistic },
   { title: "Настройки", url: "/audio/settings", icon: Settings },
 ];
-const AUDIO_RIGHTS = ["audio.own", "audio.view", "audio.manage"] as const;
+const AUDIO_PAGE_RIGHT: Record<string, AccessRight> = {
+  [AUDIO_URL]: "audio.dashboard",
+  [AUDIO_SHIFTS_URL]: "audio.shifts",
+  [AUDIO_AGREEMENTS_URL]: "audio.agreements",
+  "/audio/script": "audio.script",
+  "/audio/metrics": "audio.metrics",
+  "/audio/app": "audio.app",
+  "/audio/settings": "audio.settings",
+};
 export const AUDIO_ITEMS: NavItem[] = [...AUDIO_WORK_ITEMS, ...AUDIO_SETUP_ITEMS];
 
 /**
@@ -659,10 +667,12 @@ export function canOpenPath(
             [MASSAGE_URL, "/massage/schedule", "/massage/reviews"].includes(
               pathname.replace(/\/$/, ""),
             ));
-  if (section === "audio")
-    return AUDIO_SETUP_ITEMS.some((i) => matches(pathname, i.url))
-      ? access.rights.includes("audio.manage")
-      : AUDIO_RIGHTS.some((r) => access.rights.includes(r));
+  if (section === "audio") {
+    const url = AUDIO_ITEMS.find((i) => matches(pathname, i.url) && !i.exact)?.url;
+    const need = AUDIO_PAGE_RIGHT[url ?? pathname.replace(/\/$/, "")];
+    // Страница без своего права (инструкция «О приложении») — всем в разделе.
+    return need ? access.rights.includes(need) : access.rights.some((r) => r.startsWith("audio."));
+  }
   if (section === "app") return canOpenRail(access, section);
   if (section === "club") {
     // «Сотрудники» общие для клубов: право — раздел рейки, не раздел клуба.
@@ -710,6 +720,7 @@ export function firstAllowedUrl(access: AdminAccess, studioId: string | null): s
     STAFF_NAV_ITEM.url,
     ...DASHBOARD_ITEMS.map((i) => i.url),
     ...SECTIONS.flatMap((s) => (s.url && s.key !== "club" ? [s.url] : [])),
+    ...AUDIO_ITEMS.map((i) => i.url),
     SCRIPTS_URL,
     ...MANAGE_URLS,
   ];

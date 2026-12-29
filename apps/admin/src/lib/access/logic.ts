@@ -40,8 +40,14 @@ export const ACCESS_RIGHTS = [
   "massage.own",
   "massage.view",
   "massage.manage",
+  "audio.dashboard",
+  "audio.shifts",
+  "audio.agreements",
+  "audio.script",
+  "audio.metrics",
+  "audio.app",
+  "audio.settings",
   "audio.view",
-  "audio.own",
   "audio.manage",
   "manager.edit",
   "manager.admin",
@@ -50,10 +56,18 @@ export const ACCESS_RIGHTS = [
 ] as const;
 export type AccessRight = (typeof ACCESS_RIGHTS)[number];
 
-export const BLOCK_ORDER: PermBlock[] = ["club", "dashboard", "sections", "knowledge", "admin"];
+export const BLOCK_ORDER: PermBlock[] = [
+  "club",
+  "dashboard",
+  "audio",
+  "sections",
+  "knowledge",
+  "admin",
+];
 export const BLOCK_LABEL: Record<PermBlock, string> = {
   club: "Клуб — данные и разделы",
   dashboard: "Дашборд",
+  audio: "Аудиоаналитика",
   sections: "Разделы админки",
   knowledge: "База знаний и Академия",
   admin: "Управление порталом",
@@ -61,6 +75,8 @@ export const BLOCK_LABEL: Record<PermBlock, string> = {
 export const BLOCK_HINT: Record<PermBlock, string> = {
   club: "Действуют в клубах, выбранных при назначении роли: во всех, в клубах бренда или в отдельных.",
   dashboard: "Каждый подраздел — отдельно. Показатели — по клубам, выбранным при назначении роли.",
+  audio:
+    "Каждый подраздел — отдельно. По умолчанию человек видит только свои смены. «О приложении» открыто всем, у кого есть хоть один подраздел.",
   sections: "Общие для всей сети.",
   knowledge: "Базы знаний и курсы общие для сети.",
   admin: "Кто управляет людьми, ролями и структурой.",
@@ -191,6 +207,12 @@ export function roleProblem(perms: RolePerm[]): string | null {
   return null;
 }
 
+/** Название права вне матрицы: у «Аудиоаналитики» подразделы без раздела непонятны. */
+export function permTitle(p: Pick<PermissionDef, "block" | "label">): string {
+  return p.block === "audio" ? `${BLOCK_LABEL.audio}: ${lowerFirst(p.label)}` : p.label;
+}
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
 /** Короткое описание прав роли — чипами в списке ролей. */
 export function roleSummary(perms: RolePerm[], catalog: PermissionDef[]): string[] {
   const label = new Map(catalog.map((p) => [p.key, p.label]));
@@ -221,8 +243,14 @@ export function roleSummary(perms: RolePerm[], catalog: PermissionDef[]): string
   for (const p of catalog) {
     if (p.scope !== "network" || p.target || p.key === "scripts" || p.key === "portal.admin")
       continue;
+    if (p.block === "audio") continue;
     if (permLevel(perms, p.key)) out.push(label.get(p.key) ?? p.key);
   }
+  const audio = catalog
+    .filter((p) => p.block === "audio" && permLevel(perms, p.key))
+    .sort((a, b) => a.sort_order - b.sort_order);
+  if (audio.length)
+    out.push(`${BLOCK_LABEL.audio}: ${audio.map((p) => lowerFirst(p.label)).join(", ")}`);
   if (permLevel(perms, "users.manage")) out.push(label.get("users.manage") ?? "users.manage");
   return out;
 }

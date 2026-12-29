@@ -60,6 +60,7 @@ import {
   LEVEL_LABEL,
   lastSeenText,
   MEMBER_ROLE_LABEL,
+  permTitle,
   roleSummary,
   scopeText,
   TIER_LABEL,
@@ -678,7 +679,7 @@ function PersonalSection({ user, canManage }: { user: PortalUserCard; canManage:
 function EffectiveSection({ user }: { user: PortalUserCard }) {
   const names = useAccessNames(false);
   const { data: catalog } = useQuery(accessCatalogQuery);
-  const label = new Map((catalog ?? []).map((p) => [p.key, p.label]));
+  const label = new Map((catalog ?? []).map((p) => [p.key, permTitle(p)]));
   const e = user.effective;
   const studios = Object.entries(e.studios ?? {}).sort(([a], [b]) =>
     (names.studio.get(a) ?? "").localeCompare(names.studio.get(b) ?? "", "ru"),

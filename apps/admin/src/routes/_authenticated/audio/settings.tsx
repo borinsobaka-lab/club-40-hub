@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { AdminShell } from "@/components/admin-shell";
 import { AudioCard } from "@/components/audio/parts";
+import { StaffOption } from "@/components/employee-photo";
 import { AudioSettingsPageSkeleton } from "@/components/page-skeletons";
 import { CardSkeleton } from "@/components/skeletons";
 import { InfoNote, SwitchRow } from "@/components/ui/form-field";
@@ -20,6 +21,7 @@ import {
   audioStatusQuery,
   useAudioAction,
 } from "@/lib/audio/data";
+import type { AudioDirectory } from "@/lib/audio/logic";
 import { formatDateTime } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/audio/settings")({
@@ -99,6 +101,16 @@ function Studios() {
 
 const AUTO = "auto";
 
+/** Сотрудник, найденный по связи в приложении клуба. */
+function AutoOption({ trainer }: { trainer?: AudioDirectory["trainers"][number] }) {
+  if (!trainer) return "Автоматически: найден";
+  return (
+    <StaffOption name={trainer.name} photo={trainer.photo_url}>
+      Автоматически: {trainer.name}
+    </StaffOption>
+  );
+}
+
 function People() {
   const { data = [], isLoading } = useQuery(audioPeopleQuery);
   const { data: dir } = useQuery(audioDirectoryQuery);
@@ -107,8 +119,8 @@ function People() {
   return (
     <AudioCard title="Кто видит только свои смены">
       <p className="text-sm text-muted-foreground">
-        Людям с правом «Аудиоаналитика: свои смены» нужна связь с сотрудником, который выбран в
-        приложении записи. Право выдаётся в{" "}
+        Чтобы человек увидел свои смены, свяжите его с сотрудником, которого выбирают в приложении
+        записи. Подразделы открываются ролью в{" "}
         <Link to="/access" className="text-link underline-offset-2 hover:underline">
           «Пользователях и ролях»
         </Link>
@@ -124,7 +136,7 @@ function People() {
               className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
             >
               <span className="flex min-w-0 flex-wrap items-center gap-2 font-medium">
-                {p.name}
+                <StaffOption name={p.name} avatar={p.avatar_url} />
                 {!p.trainer_id && <StatusChip tone="warning">Не связан</StatusChip>}
               </span>
               <Select
@@ -142,13 +154,15 @@ function People() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={AUTO}>
-                    {p.auto && p.trainer_id
-                      ? `Автоматически: ${dir?.trainers.find((t) => t.id === p.trainer_id)?.name ?? "найден"}`
-                      : "Автоматически"}
+                    {p.auto && p.trainer_id ? (
+                      <AutoOption trainer={dir?.trainers.find((t) => t.id === p.trainer_id)} />
+                    ) : (
+                      "Автоматически"
+                    )}
                   </SelectItem>
                   {dir?.trainers.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.name}
+                    <SelectItem key={t.id} value={t.id} textValue={t.name}>
+                      <StaffOption name={t.name} photo={t.photo_url} />
                     </SelectItem>
                   ))}
                 </SelectContent>

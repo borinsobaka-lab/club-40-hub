@@ -23,7 +23,7 @@ export type AudioStatus = {
 export type AudioStudio = { id: string; name: string; address: string | null; hidden: boolean };
 export type AudioDirectory = {
   studios: AudioStudio[];
-  trainers: { id: string; name: string }[];
+  trainers: { id: string; name: string; photo_url: string | null }[];
 };
 
 export type RecordingStatus = "recording" | "uploaded" | "queued" | "processing" | "done" | "error";
@@ -209,6 +209,7 @@ export type Release = {
 export type AudioPerson = {
   user_id: string;
   name: string;
+  avatar_url: string | null;
   trainer_id: string | null;
   auto: boolean;
 };

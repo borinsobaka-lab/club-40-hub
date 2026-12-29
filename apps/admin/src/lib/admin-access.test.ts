@@ -274,6 +274,26 @@ describe("«Лиза» (раздел старшего тренера)", () => {
   });
 });
 
+describe("«Аудиоаналитика»: подразделы по одному", () => {
+  const desk: AdminAccess = {
+    ...NETWORK,
+    rail: [],
+    studios: {},
+    rights: ["audio.shifts", "audio.agreements"],
+  };
+  test("открыты только свои подразделы и страница без своего права", () => {
+    const open = (url: string) => canOpenPath(desk, null, url);
+    for (const url of ["/audio/shifts", "/audio/shifts/x1", "/audio/agreements", "/audio/about"])
+      expect(open(url)).toBe(true);
+    for (const url of ["/audio", "/audio/", "/audio/script", "/audio/metrics", "/audio/app"])
+      expect(open(url)).toBe(false);
+    expect(firstAllowedUrl(desk, null)).toBe("/audio/shifts");
+  });
+  test("без прав раздела закрыто всё", () => {
+    expect(canOpenPath({ ...desk, rights: ["crm.view"] }, null, "/audio/about")).toBe(false);
+  });
+});
+
 describe("клубы раздела", () => {
   test("только клубы, где раздел открыт", () => {
     expect(sectionStudioIds(limited, "cash")).toEqual([B]);

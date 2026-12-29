@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 
+import { useAdminAccess } from "@/hooks/use-admin-access";
 import { useRememberedState } from "@/hooks/use-remembered-state";
 import { AdminShell } from "@/components/admin-shell";
 import { EmptyBlock, KpiGrid, TableCard } from "@/components/analytics/parts";
@@ -26,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { hasRight } from "@/lib/admin-access";
 import { audioStatusQuery, audioSummaryQuery } from "@/lib/audio/data";
 import {
   diffOf,
@@ -138,14 +140,17 @@ function Tile({
 
 function Body({ s }: { s: Summary }) {
   const { data: status } = useQuery(audioStatusQuery);
+  const access = useAdminAccess();
   const { totals: t, previous: p } = s;
   if (t.shifts === 0)
     return (
       <InfoNote variant="empty" className="space-y-2 text-sm">
         <p>За этот период разобранных смен нет.</p>
-        <Button asChild size="sm" variant="outline">
-          <Link to={AUDIO_SHIFTS_URL}>Открыть «Смены»</Link>
-        </Button>
+        {hasRight(access, "audio.shifts") && (
+          <Button asChild size="sm" variant="outline">
+            <Link to={AUDIO_SHIFTS_URL}>Открыть «Смены»</Link>
+          </Button>
+        )}
       </InfoNote>
     );
   return (
