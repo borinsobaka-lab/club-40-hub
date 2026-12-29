@@ -14,6 +14,7 @@ export type TriggerGroup =
   | "classes"
   | "memberships"
   | "payments"
+  | "returns"
   | "engagement"
   | "massage"
   | "trainers";
@@ -22,9 +23,33 @@ export const TRIGGER_GROUPS: { key: TriggerGroup; title: string }[] = [
   { key: "classes", title: "Занятия" },
   { key: "memberships", title: "Абонементы" },
   { key: "payments", title: "Оплата" },
-  { key: "engagement", title: "Вовлечение" },
   { key: "massage", title: "Массаж" },
   { key: "trainers", title: "Тренерам" },
+  { key: "returns", title: "Возврат на тренировки" },
+  { key: "engagement", title: "Вовлечение" },
+];
+
+/**
+ * Лимит блока «Возвраты и абонементы» (решение владельца 2026-12-29): столько
+ * уведомлений этого блока получает клиент за любые 7 дней и за один день.
+ * Действует в базе — push_trigger_allowed
+ * (db/migrations/2026-12-29_zzzzzzzzz_push_return_triggers.sql), здесь — для
+ * подписи: менять оба места.
+ */
+export const TRIGGER_LIMIT = { perWeek: 2, perDay: 1 };
+
+/** Блоки страницы: сервисные уходят всегда, у возвратов — общий лимит. */
+export const TRIGGER_BLOCKS: { limited: boolean; title: string; lead: string }[] = [
+  {
+    limited: false,
+    title: "Сервисные",
+    lead: "О записи, оплате и массаже. Уходят всегда, лимит на них не действует.",
+  },
+  {
+    limited: true,
+    title: "Возвраты и абонементы",
+    lead: "Возвращают клиентов на тренировки и напоминают о продлении.",
+  },
 ];
 
 export type TriggerParamKey = "hours" | "days" | "left" | "send_hour";
@@ -44,6 +69,8 @@ export type TriggerVars = Record<string, string>;
 export type TriggerDef = {
   key: string;
   group: TriggerGroup;
+  /** Блок «Возвраты и абонементы»: действует TRIGGER_LIMIT (push_triggers.limited). */
+  limited?: true;
   name: string;
   /** Когда и кому уходит — с текущими параметрами. */
   describe: (p: TriggerParams) => string;
@@ -240,7 +267,27 @@ export const PUSH_TRIGGERS: TriggerDef[] = [
     name: "Занятие отменено",
     defaults: {},
     describe: () =>
-      "Сразу после отмены занятия в расписании — всем, кто был записан. Приходит в любое время суток.",
+      "Сразу после отмены или удаления будущего занятия в расписании — всем, кто был записан. Приходит в любое время суток.",
+    params: [],
+    vars: CLASS_VARS,
+  },
+  {
+    key: "class_rescheduled",
+    group: "classes",
+    name: "Занятие перенесли",
+    defaults: {},
+    describe: () =>
+      "Через 2–3 минуты после того, как будущему занятию поменяли время, — всем записанным. Если время поправили ещё раз — уйдёт итоговое, вернули прежнее — ничего. {was} — прежнее время. Приходит в любое время суток.",
+    params: [],
+    vars: { ...CLASS_VARS, was: "прежнее время: «завтра в 15:00»" },
+  },
+  {
+    key: "booking_removed",
+    group: "classes",
+    name: "Запись снял администратор",
+    defaults: {},
+    describe: () =>
+      "Через 2–3 минуты после того, как сотрудник отписал клиента от будущего занятия. Если клиент отменил запись сам — не приходит. Приходит в любое время суток.",
     params: [],
     vars: CLASS_VARS,
   },
@@ -278,6 +325,7 @@ export const PUSH_TRIGGERS: TriggerDef[] = [
   {
     key: "membership_expiring",
     group: "memberships",
+    limited: true,
     name: "Абонемент скоро закончится",
     defaults: { days: 3, send_hour: 11 },
     describe: (p) =>
@@ -294,6 +342,7 @@ export const PUSH_TRIGGERS: TriggerDef[] = [
   {
     key: "membership_ended",
     group: "memberships",
+    limited: true,
     name: "Абонемент закончился",
     defaults: { send_hour: 11 },
     describe: (p) =>
@@ -304,6 +353,7 @@ export const PUSH_TRIGGERS: TriggerDef[] = [
   {
     key: "visits_low",
     group: "memberships",
+    limited: true,
     name: "Осталось мало тренировок",
     defaults: { left: 2 },
     describe: (p) =>
@@ -322,6 +372,7 @@ export const PUSH_TRIGGERS: TriggerDef[] = [
   {
     key: "visits_exhausted",
     group: "memberships",
+    limited: true,
     name: "Тренировки закончились",
     defaults: {},
     describe: () =>
@@ -374,7 +425,8 @@ export const PUSH_TRIGGERS: TriggerDef[] = [
   },
   {
     key: "trial_followup",
-    group: "engagement",
+    group: "returns",
+    limited: true,
     name: "После пробной тренировки",
     defaults: { hours: 3 },
     describe: (p) =>
@@ -385,16 +437,75 @@ export const PUSH_TRIGGERS: TriggerDef[] = [
   {
     key: "rate_trainer",
     group: "engagement",
+    limited: true,
     name: "Оцените тренера",
     defaults: { hours: 2 },
     describe: (p) =>
-      `Через ${hoursText(p.hours ?? 2)} после посещённого занятия — если клиент ещё не оценивал этого тренера. Один раз на тренера; ночью ждёт до 09:00.`,
+      `Через ${hoursText(p.hours ?? 2)} после посещённого занятия — если клиент ещё не оценивал этого тренера. Один раз на тренера; ночью ждёт до 09:00. Самое необязательное: уходит, только если за 7 дней не было других уведомлений этого блока. После пробной не приходит, пока включено «После пробной тренировки».`,
     params: [{ key: "hours", label: "Через сколько часов после занятия", min: 1, max: 48 }],
     vars: CLASS_VARS,
   },
   {
+    key: "membership_not_started",
+    group: "returns",
+    limited: true,
+    name: "Купили, но не начали ходить",
+    defaults: { days: 5, send_hour: 12 },
+    describe: (p) =>
+      `Через ${daysText(p.days ?? 5)} после покупки абонемента${at(p, { send_hour: 12 })}, если клиент ни разу не пришёл и не записан. Один раз на абонемент; пробное, разовое и персональные — не в счёт.`,
+    params: [
+      { key: "days", label: "Через сколько дней после покупки", min: 1, max: 30 },
+      SEND_HOUR,
+    ],
+    vars: {
+      ...NAME,
+      membership: "абонемент",
+      days: "сколько дней прошло",
+      ...CLUB,
+    },
+  },
+  {
+    key: "no_show_followup",
+    group: "returns",
+    limited: true,
+    name: "Не пришли на занятие",
+    defaults: { send_hour: 12 },
+    describe: (p) =>
+      `На следующий день после «Не посетил»${at(p, { send_hour: 12 })}, если клиент с тех пор не был и не записан. С уважительной причиной не приходит; не чаще раза в неделю.`,
+    params: [SEND_HOUR],
+    vars: CLASS_VARS,
+  },
+  {
+    key: "cancelled_not_rebooked",
+    group: "returns",
+    limited: true,
+    name: "Отменили и не записались снова",
+    defaults: { hours: 24 },
+    describe: (p) =>
+      `Через ${hoursText(p.hours ?? 24)} после того, как клиент сам отменил запись, если новой нет, а тренировки в абонементе остались. Не чаще раза в неделю; ночью ждёт до 09:00.`,
+    params: [{ key: "hours", label: "Через сколько часов после отмены", min: 1, max: 72 }],
+    vars: CLASS_VARS,
+  },
+  {
+    key: "week_no_visits",
+    group: "returns",
+    limited: true,
+    name: "Неделя без тренировок",
+    defaults: { days: 7, send_hour: 12 },
+    describe: (p) =>
+      `Клиенту с действующим абонементом, если ${daysText(p.days ?? 7)} не было посещений и нет будущих записей${at(p, { send_hour: 12 })}. Дальше его сменяет «Давно не был в клубе»: этот срок должен быть меньше.`,
+    params: [{ key: "days", label: "Сколько дней без посещений", min: 3, max: 30 }, SEND_HOUR],
+    vars: {
+      ...NAME,
+      date: "дата последнего посещения (ДД.ММ)",
+      days: "сколько дней прошло",
+      ...CLUB,
+    },
+  },
+  {
     key: "no_visits",
-    group: "engagement",
+    group: "returns",
+    limited: true,
     name: "Давно не был в клубе",
     defaults: { days: 14, send_hour: 12 },
     describe: (p) =>
@@ -408,8 +519,39 @@ export const PUSH_TRIGGERS: TriggerDef[] = [
     },
   },
   {
+    key: "lapsed_return",
+    group: "returns",
+    limited: true,
+    name: "Абонемент закончился давно",
+    defaults: { days: 14, send_hour: 12 },
+    describe: (p) =>
+      `Через ${daysText(p.days ?? 14)} после конца последнего абонемента (по сроку или по последней тренировке)${at(p, { send_hour: 12 })}, если нового нет. Один раз на абонемент; пробное и разовое — не в счёт.`,
+    params: [
+      { key: "days", label: "Через сколько дней после окончания", min: 4, max: 90 },
+      SEND_HOUR,
+    ],
+    vars: {
+      ...NAME,
+      membership: "абонемент",
+      date: "когда закончился (ДД.ММ)",
+      ...CLUB,
+    },
+  },
+  {
+    key: "milestone",
+    group: "engagement",
+    limited: true,
+    name: "Юбилейная тренировка",
+    defaults: { hours: 3 },
+    describe: (p) =>
+      `Через ${hoursText(p.hours ?? 3)} после 10-й, 25-й, 50-й, 100-й и каждой следующей сотой тренировки. Считаются посещения, отмеченные в портале; ночью ждёт до 09:00.`,
+    params: [{ key: "hours", label: "Через сколько часов после занятия", min: 1, max: 48 }],
+    vars: { ...CLASS_VARS, count: "какая тренировка по счёту: 10, 25, 50…" },
+  },
+  {
     key: "birthday",
     group: "engagement",
+    limited: true,
     name: "День рождения",
     defaults: { send_hour: 10 },
     describe: (p) =>
