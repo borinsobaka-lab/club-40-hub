@@ -65,7 +65,7 @@ function IconBase({ className, children }: { className?: string; children: React
   );
 }
 
-function InstagramIcon({ className }: { className?: string }) {
+export function InstagramIcon({ className }: { className?: string }) {
   return (
     <IconBase className={className}>
       <rect x="4" y="4" width="16" height="16" rx="4" />
