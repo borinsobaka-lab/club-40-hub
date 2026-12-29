@@ -269,6 +269,142 @@ $("sheet").addEventListener("keydown", (e) => {
   (document.activeElement === $("sheet-stay") ? $("sheet-go") : $("sheet-stay")).focus();
 });
 
+/* --- Выбор из списка -------------------------------------------------------------
+ * Свой список, а не системный <select>: тот открывался только нажатием точно
+ * на имя, а нажатие на стрелку, кружок или подпись не делало ничего.
+ */
+export type Option = [id: string, name: string, photo?: string];
+
+/** Кружок сотрудника: инициалы, поверх них — фото с портала, когда загрузилось.
+ *  Нет связи или фото — остаются инициалы. */
+export function drawFace(box: HTMLElement, name: string, photo = "") {
+  const key = `${name}|${photo}`;
+  // Список перечитывается при открытии: то же фото не моргает.
+  if (box.dataset.face === key) return;
+  box.dataset.face = key;
+  box.textContent = name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : "?";
+  box.classList.toggle("on", !!name);
+  if (!name || !photo) return;
+  const img = new Image();
+  img.alt = "";
+  img.draggable = false;
+  img.onload = () => box.dataset.face === key && box.append(img);
+  // Не загрузилось — в следующий раз попробуем снова.
+  img.onerror = () => { if (box.dataset.face === key) delete box.dataset.face; };
+  img.src = photo;
+}
+
+export class Choice {
+  value = "";
+  private options: Option[] = [];
+  private placeholder = "";
+  private locked = false;
+  onChange = () => {};
+  /** Список открыли: можно тихо обновить его с портала. */
+  onOpen = () => {};
+
+  constructor(private id: string, private title: string, private lockedHint: string) {
+    $(`${id}-row`).addEventListener("click", () => this.openOrHint());
+  }
+
+  openOrHint() {
+    if (this.locked) showHint(this.lockedHint);
+    // Открывать нечего: показываем, почему список пуст.
+    else if (!this.options.length) showHint(this.placeholder);
+    else this.open();
+  }
+
+  get name() {
+    return this.options.find(([id]) => id === this.value)?.[1] ?? "";
+  }
+
+  get photo() {
+    return this.options.find(([id]) => id === this.value)?.[2] ?? "";
+  }
+
+  fill(placeholder: string, options: Option[] = [], wanted = "") {
+    this.placeholder = placeholder;
+    this.options = options;
+    this.value = options.some(([id]) => id === wanted) ? wanted : "";
+    $(`${this.id}-name`).textContent = this.name || placeholder;
+    if (openChoice === this) {
+      if (options.length) this.render();
+      else closePicker();
+    }
+  }
+
+  lock(locked: boolean) {
+    this.locked = locked;
+    $(`${this.id}-row`).classList.toggle("locked", locked);
+  }
+
+  focus() {
+    $(`${this.id}-row`).focus();
+  }
+
+  private open() {
+    openChoice = this;
+    $("picker-title").textContent = this.title;
+    this.render();
+    $("picker").hidden = false;
+    ($("picker-options").querySelector<HTMLElement>("[aria-checked=true]") ??
+      $("picker-options").querySelector<HTMLElement>("button"))?.focus();
+    this.onOpen();
+  }
+
+  private render() {
+    const box = $("picker-options");
+    const focused = (document.activeElement as HTMLElement | null)?.dataset.id;
+    box.setAttribute("role", "radiogroup");
+    box.setAttribute("aria-labelledby", "picker-title");
+    box.replaceChildren(...this.options.map(([id, name, photo]) => {
+      const row = el("button", "option");
+      row.dataset.id = id;
+      row.setAttribute("role", "radio");
+      row.setAttribute("aria-checked", String(id === this.value));
+      // У клубов фото нет вовсе — кружок только у сотрудников.
+      if (photo !== undefined) {
+        const face = el("span", "avatar");
+        face.setAttribute("aria-hidden", "true");
+        drawFace(face, name, photo);
+        row.append(face);
+      }
+      row.append(el("span", "option-name", name));
+      if (id === this.value) row.append(icon("check"));
+      row.addEventListener("click", () => {
+        const changed = id !== this.value;
+        this.value = id;
+        $(`${this.id}-name`).textContent = name;
+        closePicker();
+        if (changed) this.onChange();
+      });
+      return row;
+    }));
+    if (focused) [...box.children].forEach((c) => (c as HTMLElement).dataset.id === focused && (c as HTMLElement).focus());
+  }
+}
+
+let openChoice: Choice | null = null;
+export function closePicker(): boolean {
+  if (!openChoice) return false;
+  const choice = openChoice;
+  openChoice = null;
+  $("picker").hidden = true;
+  choice.focus();
+  return true;
+}
+$("picker-close").addEventListener("click", closePicker);
+// Нажатие мимо списка закрывает его.
+$("picker").addEventListener("click", (e) => e.target === $("picker") && closePicker());
+$("picker").addEventListener("keydown", (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1, Tab: e.shiftKey ? -1 : 1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const items = [...$("picker").querySelectorAll<HTMLElement>("button")];
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  items[(at + step + items.length) % items.length].focus();
+});
+
 /* --- Волна ------------------------------------------------------------------------ */
 const BARS = 49;
 const levels = new Array<number>(BARS).fill(0);

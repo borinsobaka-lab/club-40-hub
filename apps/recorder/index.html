@@ -31,14 +31,14 @@
       <section class="notices" id="notices" aria-live="polite"></section>
 
       <section class="card">
-        <label class="row person" for="employee">
+        <button class="row link-row person" id="employee-row" aria-haspopup="dialog">
           <span class="avatar" id="avatar" aria-hidden="true"></span>
           <span class="row-main">
             <span class="row-label">Кто работает сегодня</span>
-            <select id="employee"></select>
+            <span class="row-value" id="employee-name"></span>
           </span>
           <span class="chevron" aria-hidden="true"></span>
-        </label>
+        </button>
         <div class="row">
           <span class="row-icon" id="mic-icon"></span>
           <span class="row-main">
@@ -72,13 +72,13 @@
       <div class="page-body">
         <h2>Клуб</h2>
         <div class="card">
-          <label class="row" for="location">
+          <button class="row link-row" id="location-row" aria-haspopup="dialog">
             <span class="row-main">
               <span class="row-label">Где стоит этот компьютер</span>
-              <select id="location"></select>
+              <span class="row-value" id="location-name"></span>
             </span>
             <span class="chevron" aria-hidden="true"></span>
-          </label>
+          </button>
         </div>
         <p class="hint" id="location-hint"></p>
 
@@ -129,6 +129,15 @@
         </details>
       </div>
     </section>
+
+    <!-- Выбор из списка: сотрудник, клуб. -->
+    <div class="scrim" id="picker" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+        <h3 id="picker-title"></h3>
+        <div class="options" id="picker-options"></div>
+        <button class="btn" id="picker-close"><span>Отмена</span></button>
+      </div>
+    </div>
 
     <!-- Вопросы: завершение дня и закрытие приложения. -->
     <div class="scrim" id="sheet" hidden>

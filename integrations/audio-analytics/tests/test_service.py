@@ -138,7 +138,12 @@ def test_app_api(http, world, tmp_path):
     places = http.get("/api/recordings/locations", headers={"X-App-Key": KEY}).json()
     assert {"id": str(world["studio"]), "name": "Клуб", "address": "Ваке"} in places
     people = http.get("/api/recordings/employees", headers=head).json()
-    assert next(p for p in people if p["id"] == str(world["person"]))["full_name"] == "Анна"
+    person = next(p for p in people if p["id"] == str(world["person"]))
+    assert person["full_name"] == "Анна" and person["photo_url"] == ""
+    world["db"].execute("update trainers set photo_url = 'staff/а b.webp' where id = %s", (world["person"],))
+    people = http.get("/api/recordings/employees", headers=head).json()
+    assert next(p for p in people if p["id"] == str(world["person"]))["photo_url"].endswith(
+        "/trainer-photos/staff/%D0%B0%20b.webp")
     assert http.get("/api/recordings/employees", headers={"X-App-Key": KEY}).status_code == 400
 
     rid = record(http, world, tmp_path)

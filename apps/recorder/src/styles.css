@@ -63,9 +63,9 @@ body {
   user-select: none;
   cursor: default;
 }
-button, select, input { font: inherit; color: inherit; }
+button, input { font: inherit; color: inherit; }
 button { cursor: default; -webkit-appearance: none; appearance: none; border: 0; background: none; }
-button:focus, select:focus, input:focus { outline: none; }
+button:focus, input:focus { outline: none; }
 .keys button:focus, .keys input:focus, .keys summary:focus { outline: 2px solid var(--blue); outline-offset: 2px; }
 summary:focus { outline: none; }
 svg { display: block; }
@@ -195,31 +195,17 @@ main > * { flex-shrink: 0; }
   background: var(--surface-2);
   color: var(--muted);
 }
-.avatar { border-radius: 50%; font-size: 13px; font-weight: 600; }
+.avatar { position: relative; overflow: hidden; border-radius: 50%; font-size: 13px; font-weight: 600; }
+.avatar img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .avatar.on { background: var(--primary); color: var(--primary-ink); }
 .chip { flex: none; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
 .chip:empty { display: none; }
 .chip.ok { background: var(--green-soft); color: var(--green); }
 .chip.warn { background: var(--amber-soft); color: var(--amber); }
 .chip.bad { background: var(--red-soft); color: var(--red); }
-/* Список — системный: на macOS это родное меню, его размер не ограничен окном. */
-.row select {
-  -webkit-appearance: none;
-  appearance: none;
-  border: 0;
-  background: none;
-  width: 100%;
-  padding: 0;
-  font-weight: 500;
-  text-overflow: ellipsis;
-}
-.row select option { color: #1a2027; background: #fff; }
-.row select:disabled { opacity: 1; color: inherit; -webkit-text-fill-color: currentColor; }
-/* Кольцо фокуса — вокруг всей строки, а не узкого текста внутри. */
-.row.focus { box-shadow: inset 0 0 0 2px var(--blue); border-radius: 18px; }
 .chevron { flex: none; color: var(--muted); }
 .locked .chevron { visibility: hidden; }
-.link-row:active, .person:not(.locked):active { background: var(--surface-2); }
+.link-row:not(.locked):active { background: var(--surface-2); }
 
 /* --- Кнопки: выпуклые, при нажатии проваливаются -------------------------- */
 .dock { flex: none; display: flex; gap: 10px; padding: 12px 16px 18px; }
@@ -322,6 +308,13 @@ summary { padding: 4px; font-size: 13px; color: var(--muted); }
 @keyframes rise { from { transform: translateY(70px); } }
 .sheet h3 { margin: 0 4px 6px; font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; }
 .sheet p { margin: 0 4px 18px; color: var(--muted); }
+/* Список не выше окна: длинный прокручивается внутри, кнопка видна всегда. */
+.options { max-height: calc(100vh - 210px); margin: 10px 0 4px; overflow-y: auto; }
+.option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; font-weight: 500; text-align: left; transition: background 0.12s; }
+.option:hover { background: var(--surface-2); }
+.option:active { background: var(--line); }
+.option svg { flex: none; color: var(--green); }
+.option-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sheet .btn { width: 100%; margin-top: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
