@@ -5,6 +5,7 @@ import {
   AltArrowRight,
   Calendar,
   CloseCircle,
+  InfoCircle,
   Gift,
   MapPoint,
   Star,
@@ -47,6 +48,8 @@ export type WorkoutDrawerData = {
   name: string;
   type: string | null;
   description: string | null;
+  /** «Информация для клиентов» тренировки — плашка под тренером, над описанием. */
+  clientInfo?: string | null;
   photo: string | null;
   trainerName: string | null;
   trainerPhoto: string | null;
@@ -172,7 +175,11 @@ export function WorkoutDrawer({
           title: data.name,
           startsAt: data.startsAt,
           endsAt: data.endsAt,
-          description: data.description,
+          description:
+            [data.clientInfo, data.description]
+              .map((s) => s?.trim())
+              .filter(Boolean)
+              .join("\n\n") || null,
         }
       : null;
 
@@ -259,6 +266,10 @@ export function WorkoutDrawer({
                 )}
                 {showTrainerTabs && trainerTab === "about" && (
                   <PackTrainers trainers={data.trainers!} onOpenTrainer={setTrainerId} />
+                )}
+
+                {(!showTrainerTabs || trainerTab === "about") && data.clientInfo?.trim() && (
+                  <ClientInfo text={data.clientInfo} />
                 )}
 
                 {(!showTrainerTabs || trainerTab === "about") && data.description?.trim() && (
@@ -544,6 +555,29 @@ function PackHeader({
 
       {!hideTrainers && <PackTrainers trainers={data.trainers!} onOpenTrainer={onOpenTrainer} />}
     </>
+  );
+}
+
+/**
+ * «Важно знать» — «Информация для клиентов» тренировки из админки (решение
+ * владельца 2026-12-29): правила и просьбы отдельно от описания.
+ */
+function ClientInfo({ text }: { text: string }) {
+  const t = useT();
+  return (
+    <div className="mt-4 flex items-start gap-3 rounded-2xl bg-primary/10 p-3">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background text-primary">
+        <InfoCircle className="h-[18px] w-[18px]" weight="BoldDuotone" />
+      </span>
+      <div className="min-w-0 flex-1 pt-1.5">
+        <div className="text-sm font-semibold leading-snug">{t("Важно знать")}</div>
+        <FormattedText
+          text={text}
+          className="mt-1 break-words text-sm leading-relaxed text-foreground/90"
+          linkClass="font-medium text-foreground underline decoration-primary decoration-2 underline-offset-2"
+        />
+      </div>
+    </div>
   );
 }
 
