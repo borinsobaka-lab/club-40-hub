@@ -639,7 +639,9 @@ function HomePage() {
                 в пустом блоке выше, есть (или не загрузились) — под ними. */}
             {IS_PACKAGES &&
               (bookingsError || (!massageQuery.isPending && !!groupedBookings?.length)) && (
-                <BookButton className="mx-4 mt-4 flex" />
+                <div className="mt-4 flex justify-center">
+                  <BookButton />
+                </div>
               )}
             {/* История посещений — под запланированными, шторка по нажатию. */}
             {userId && <VisitHistoryButton onOpen={() => setHistoryOpen(true)} />}
