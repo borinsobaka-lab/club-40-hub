@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { hasOverlay } from "@/lib/open-overlay";
+
 /**
  * Содержимое вкладок (UnderlineTabs) — собирается один раз и дальше только
  * показывается (решение владельца 2026-12-29: табы не должны «подлагивать»).
@@ -17,6 +19,8 @@ import {
  *   (`useDeferredValue`): полоска таба едет по нажатию, не дожидаясь её.
  * - Остальные вкладки собираются фоном; пока вкладка скрыта, её запросы не
  *   идут — данные заранее подгружает раздел (`prefetchQuery`).
+ * - Ушли с вкладки, пока её шторка на экране, — вкладка собирается заново
+ *   (`lib/open-overlay.ts`).
  * - Новое содержимое въезжает с той стороны, где его таб.
  */
 export function TabPanels<K extends string>({
@@ -41,6 +45,18 @@ export function TabPanels<K extends string>({
     return () => window.clearTimeout(id);
   }, [next]);
 
+  const [resets, setResets] = useState<Partial<Record<K, number>>>({});
+  const current = useRef(shown);
+  const overlayOnLeave = useRef(false);
+  if (current.current !== shown) overlayOnLeave.current ||= hasOverlay();
+  useLayoutEffect(() => {
+    const left = current.current;
+    current.current = shown;
+    if (left === shown) return;
+    if (overlayOnLeave.current) setResets((r) => ({ ...r, [left]: (r[left] ?? 0) + 1 }));
+    overlayOnLeave.current = false;
+  }, [shown]);
+
   const boxRef = useRef<HTMLDivElement>(null);
   const order = panels.findIndex((p) => p.key === shown);
   const last = useRef(order);
@@ -62,7 +78,10 @@ export function TabPanels<K extends string>({
     <div ref={boxRef}>
       {panels.map((p) =>
         ready.includes(p.key) ? (
-          <Activity key={p.key} mode={p.key === shown ? "visible" : "hidden"}>
+          <Activity
+            key={`${p.key}:${resets[p.key] ?? 0}`}
+            mode={p.key === shown ? "visible" : "hidden"}
+          >
             <div>{p.content}</div>
           </Activity>
         ) : null,
