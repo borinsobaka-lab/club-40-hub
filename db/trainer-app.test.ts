@@ -265,15 +265,21 @@ describe.skipIf(!url)("тренер в приложении (база)", () => {
       );
       expect(ids).toEqual([group, personal, diagnostic, other]);
 
+      await asServer(tx);
+      await tx`
+        update workouts set client_info = 'Выключите телефон'
+         where id = (select workout_id from schedule_entries where id = ${group})`;
+      await as(tx, s.trainerUser);
       const [{ v }] = await tx`select trainer_entries_view(${ids}::uuid[]) as v`;
       expect(v.map((e: { id: string }) => e.id)).toEqual(ids);
       const byId = new Map(v.map((e: { id: string }) => [e.id, e]));
       const g = byId.get(group) as {
-        workout: { name: string };
+        workout: { name: string; client_info: string };
         clients: unknown;
         trainers: unknown[];
       };
       expect(g.workout.name).toBe("Стретчинг");
+      expect(g.workout.client_info).toBe("Выключите телефон");
       expect(g.clients).toBeNull();
       expect(g.trainers.length).toBe(1);
       expect((byId.get(personal) as { clients: string[] }).clients).toEqual(["Анна Иванова"]);

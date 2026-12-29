@@ -49,6 +49,8 @@ import { WorkoutsPageSkeleton } from "@/components/page-skeletons";
 
 /** Подсказки «?»: один текст у поля формы и у колонки таблицы. */
 const TIPS = {
+  clientInfo:
+    "Правила и просьбы: выключить телефон, прийти заранее, что взять с собой. В приложении — отдельной плашкой под тренером, над описанием. Пусто — плашки нет.",
   description:
     "Клиенты видят его в карточке занятия в расписании приложения. Можно выделять жирным, делать списки и ссылки.",
   capacity:
@@ -69,6 +71,8 @@ type Workout = {
   studio_id: string;
   name: string;
   description: string | null;
+  /** «Информация для клиентов» — плашка под тренером в приложении. */
+  client_info: string | null;
   /** По умолчанию — для клуба без своей строки в capacities. */
   capacity: number | null;
   /** Вместимость в каждом клубе (workout_capacities): null — без лимита. */
@@ -76,7 +80,7 @@ type Workout = {
   met_value: number | null;
   /** Цвет полоски в расписании (#rrggbb). */
   color: string | null;
-  /** Переводы для приложения: {en|ka: {name, description}}. */
+  /** Переводы для приложения: {en|ka: {name, description, client_info}}. */
   translations: ContentTranslations;
 };
 
@@ -151,7 +155,10 @@ function WorkoutsPage() {
   const q = search.trim().toLowerCase();
   const filteredWorkouts = q
     ? workouts.filter(
-        (w) => w.name.toLowerCase().includes(q) || (w.description ?? "").toLowerCase().includes(q),
+        (w) =>
+          w.name.toLowerCase().includes(q) ||
+          (w.description ?? "").toLowerCase().includes(q) ||
+          (w.client_info ?? "").toLowerCase().includes(q),
       )
     : workouts;
 
@@ -331,6 +338,7 @@ function WorkoutForm({
   onSaved,
 }: DialogProps) {
   const [name, setName] = useState(workout?.name ?? "");
+  const [clientInfo, setClientInfo] = useState(workout?.client_info ?? "");
   const [description, setDescription] = useState(workout?.description ?? "");
   // Клуб → вместимость строкой («» — без лимита).
   const [capacities, setCapacities] = useState<Record<string, string>>(() =>
@@ -397,6 +405,7 @@ function WorkoutForm({
       // Тип и иконку не пишем вовсе: у тренировки их нет, цвет — свой.
       const payload: Record<string, unknown> = {
         name: name.trim(),
+        client_info: clientInfo.trim() || null,
         description: description.trim() || null,
         translations: tr.cleaned(),
         ...(defaultCapacity !== undefined ? { capacity: defaultCapacity } : {}),
@@ -459,6 +468,22 @@ function WorkoutForm({
               required={tr.lang === "ru"}
             >
               <Input {...tr.input("name", name, setName, "Например: Силовая базовая")} />
+            </FormField>
+
+            <FormField
+              label={<ContentLangLabel lang={tr.lang}>Информация для клиентов</ContentLangLabel>}
+              tip={TIPS.clientInfo}
+              optional
+            >
+              <FormattedTextarea
+                rows={3}
+                {...tr.text(
+                  "client_info",
+                  clientInfo,
+                  setClientInfo,
+                  "Например: выключите звук телефона и приходите за 10 минут до начала",
+                )}
+              />
             </FormField>
 
             <FormField
