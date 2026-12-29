@@ -5,8 +5,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { describe } from "./problems";
 import {
-  $, ask, clearErrors, closeSheet, closeTopToast, haptic, icon, keyboard, pushLevel, renderNotices,
-  setButton, setCopyContext, sheetOpen, showDone, showError, showHint, type Notice,
+  $, ask, Choice, clearErrors, closePicker, closeSheet, closeTopToast, haptic, icon, pushLevel, renderNotices,
+  drawFace, setButton, setCopyContext, sheetOpen, showDone, showError, showHint, type Notice, type Option,
 } from "./ui";
 
 interface Status {
@@ -42,7 +42,7 @@ interface Settings {
   autostart_configured: boolean;
 }
 
-interface Employee { id: string; full_name: string }
+interface Employee { id: string; full_name: string; photo_url: string }
 interface LocationPick { id: string; name: string; address: string }
 interface UpdateInfo { available: boolean; current: string; version: string; notes: string }
 
@@ -59,8 +59,9 @@ const stage = $("stage");
 const btnStart = $<HTMLButtonElement>("btn-start");
 const btnPause = $<HTMLButtonElement>("btn-pause");
 const btnFinish = $<HTMLButtonElement>("btn-finish");
-const employee = $<HTMLSelectElement>("employee");
-const locationSelect = $<HTMLSelectElement>("location");
+const employee = new Choice("employee", "Кто работает сегодня",
+  "Чтобы сменить человека, завершите день и начните новый");
+const clubChoice = new Choice("location", "Где стоит этот компьютер", "Клуб можно сменить после завершения дня");
 const autostart = $<HTMLInputElement>("autostart");
 const inputs = {
   server_url: $<HTMLInputElement>("server-url"),
@@ -157,10 +158,8 @@ function renderStage(s: Status, p: Phase) {
 function renderRows(s: Status) {
   text("club", s.location_name || "Клуб не выбран");
   const locked = active() || busy();
-  employee.disabled = locked;
-  employee.closest(".row")!.classList.toggle("locked", locked);
-  locationSelect.disabled = locked;
-  locationSelect.closest(".row")!.classList.toggle("locked", locked);
+  employee.lock(locked);
+  clubChoice.lock(locked);
 
   text("mic-name", s.device_name || "Не найден");
   text("settings-mic", s.device_name || "Микрофон не найден");
@@ -299,16 +298,13 @@ async function pollLevel() {
 }
 
 /* --- Списки ----------------------------------------------------------------------- */
-function fill(select: HTMLSelectElement, placeholder: string, options: [string, string][] = [], value = "") {
-  select.replaceChildren(new Option(placeholder, ""), ...options.map(([id, name]) => new Option(name, id)));
-  if (options.some(([id]) => id === value)) select.value = value;
-  if (select === employee) drawAvatar();
+function drawAvatar() {
+  drawFace($("avatar"), employee.name, employee.photo);
 }
 
-function drawAvatar() {
-  const name = employee.value ? employee.selectedOptions[0].text : "";
-  text("avatar", name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : "?");
-  $("avatar").classList.toggle("on", !!name);
+function fillEmployees(placeholder: string, options: Option[] = [], wanted = "") {
+  employee.fill(placeholder, options, wanted);
+  drawAvatar();
 }
 
 async function loadEmployees(wanted: string, quiet = false) {
@@ -316,12 +312,12 @@ async function loadEmployees(wanted: string, quiet = false) {
     const people = await invoke<Employee[]>("list_employees");
     online = true;
     employeesFailed = false;
-    fill(employee, people.length ? "Выберите сотрудника" : "Нет администраторов — добавьте на портале",
-      people.map((p) => [p.id, p.full_name]), wanted);
+    fillEmployees(people.length ? "Выберите сотрудника" : "Нет администраторов — добавьте на портале",
+      people.map((p) => [p.id, p.full_name, p.photo_url]), wanted);
   } catch (e) {
     online = false;
     employeesFailed = true;
-    fill(employee, "Список недоступен");
+    fillEmployees("Список недоступен");
     if (!quiet) showError(e);
   }
 }
@@ -333,13 +329,13 @@ async function loadLocations(wanted: string, quiet = false) {
     clubs = await invoke<LocationPick[]>("list_locations");
     online = true;
     locationsFailed = false;
-    fill(locationSelect, clubs.length ? "Выберите клуб" : "Клубов нет",
+    clubChoice.fill(clubs.length ? "Выберите клуб" : "Клубов нет",
       clubs.map((c) => [c.id, c.address ? `${c.name} — ${c.address}` : c.name]), wanted);
     text("location-hint", clubs.length ? hint : "Включите клуб на портале: «Аудиоаналитика» → «Настройки».");
   } catch (e) {
     online = false;
     locationsFailed = true;
-    fill(locationSelect, "Список недоступен");
+    clubChoice.fill("Список недоступен");
     text("location-hint", "Список загрузится сам, когда появится связь.");
     if (!quiet) showError(e);
   }
@@ -360,8 +356,8 @@ async function retryLists() {
 btnStart.addEventListener("click", async () => {
   if (phase(status) === "setup") return openSettings();
   if (!employee.value) {
-    showHint(employeesFailed ? "Список сотрудников ещё не загрузился" : "Выберите, кто работает сегодня");
-    employee.focus();
+    if (employeesFailed) showHint("Список сотрудников ещё не загрузился");
+    else employee.openOrHint();
     return;
   }
   starting = true;
@@ -475,7 +471,7 @@ $("btn-mic-access").addEventListener("click", openMicAccess);
 async function saveSettings() {
   const current = await invoke<Settings>("get_settings");
   // Список клубов мог не загрузиться: прежний выбор при этом не теряется.
-  const club = clubs.find((c) => c.id === locationSelect.value);
+  const club = clubs.find((c) => c.id === clubChoice.value);
   await invoke("save_settings", {
     settings: {
       ...current,
@@ -489,12 +485,12 @@ async function saveSettings() {
   return current;
 }
 
-locationSelect.addEventListener("change", async () => {
-  if (!locationSelect.value) return;
+clubChoice.onChange = async () => {
+  if (!clubChoice.value) return;
   try {
     const before = await saveSettings();
     clearErrors();
-    showDone("Клуб сохранён", locationSelect.selectedOptions[0].text);
+    showDone("Клуб сохранён", clubChoice.name);
     haptic("done");
     // Другой клуб — список сотрудников заново.
     await loadEmployees(before.last_employee_id);
@@ -504,7 +500,7 @@ locationSelect.addEventListener("change", async () => {
     showError(e);
   }
   refresh();
-});
+};
 
 $("btn-save-server").addEventListener("click", async () => {
   try {
@@ -529,12 +525,15 @@ autostart.addEventListener("change", async () => {
   }
 });
 
-employee.addEventListener("change", drawAvatar);
-for (const select of [employee, locationSelect]) {
-  const row = select.closest(".row")!;
-  select.addEventListener("focus", () => row.classList.toggle("focus", keyboard()));
-  select.addEventListener("blur", () => row.classList.remove("focus"));
-}
+employee.onChange = drawAvatar;
+// Нового администратора добавили на портале — он виден без перезапуска. Нет
+// связи — остаётся прежний список.
+employee.onOpen = async () => {
+  const people = await invoke<Employee[]>("list_employees").catch(() => null);
+  if (people?.length && !active() && !busy()) {
+    fillEmployees("Выберите сотрудника", people.map((p) => [p.id, p.full_name, p.photo_url]), employee.value);
+  }
+};
 
 /* --- Закрытие приложения ------------------------------------------------------------------
  *
@@ -583,7 +582,7 @@ listen("close-requested", askToQuit);
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (sheetOpen()) closeSheet();
-  else if (!closeTopToast()) closeSettings();
+  else if (!closePicker() && !closeTopToast()) closeSettings();
 });
 
 /* --- Запуск ---------------------------------------------------------------------------------- */
@@ -599,8 +598,8 @@ async function init() {
   $("mic-icon").append(icon("mic"));
   $("cloud-icon").append(icon("cloud"));
   document.querySelectorAll(".chevron").forEach((c) => c.append(icon(c.classList.contains("side") ? "right" : "down", 18)));
-  fill(employee, "Загружаем список…");
-  fill(locationSelect, "Загружаем список…");
+  fillEmployees("Загружаем список…");
+  clubChoice.fill("Загружаем список…");
 
   refresh();
   setInterval(refresh, POLL_MS);
@@ -613,7 +612,7 @@ async function init() {
 
   await loadLocations(settings?.location_id ?? "");
   if (settings?.location_id || settings?.device_key) await loadEmployees(settings.last_employee_id, locationsFailed);
-  else fill(employee, "Сначала выберите клуб");
+  else fillEmployees("Сначала выберите клуб");
   draw();
   setInterval(retryLists, RETRY_MS);
 

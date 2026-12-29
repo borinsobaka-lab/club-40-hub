@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     audio_database_url: str = ""
     # Адрес самого сервиса: портал узнаёт его отсюда.
     public_url: str = "https://audio.base40.fit"
+    # Фото сотрудников портала: публичный бакет, путь — trainers.photo_url.
+    staff_photo_base_url: str = "https://api.base40.fit/storage/v1/object/public/trainer-photos"
     # Откуда портал обращается к сервису из браузера (через запятую).
     cors_origins: str = "https://admin.base40.fit"
 

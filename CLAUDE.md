@@ -1671,6 +1671,9 @@ AUTH_SETUP.md.
   `review_note` (RPC `audio_review_set`, право view), `audio_dialogs.skip_reason`
   — почему разговор без оценки. Актуальные определения `audio_recording_json`,
   `audio_days`, `audio_report`, `audio_metrics_list` — здесь.
+  Фото администраторов в приложении записи (решение владельца 2026-12-29):
+  `db/migrations/2026-12-29_zzzzzzz_audio_staff_photo.sql` — `audio_app_staff`
+  (актуальное определение — здесь) отдаёт `photo_url`, ссылку собирает сервис.
   **«Настя»** — цели руководителя клуба (решение владельца 2026-12-28; дашборд
   админки, /dashboard/manager; до переименования — «Руководитель клуба»): `db/migrations/2026-12-28_zzzzzzz_manager_goals.sql` —
   месяц `manager_months` (`draft` → `approved` → `closed`; `preliminary` —

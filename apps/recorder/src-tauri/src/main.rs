@@ -125,6 +125,9 @@ fn with_auth(
 struct Employee {
     id: String,
     full_name: String,
+    /// Фото с портала; прежний сервер его не присылает.
+    #[serde(default)]
+    photo_url: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

@@ -38,6 +38,7 @@ Python 3.12, FastAPI, psycopg (`app/`). Своей базы и томов нет
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET` | ключ и бакет R2 (`audio-analytics`)                                 |
 | `ELEVENLABS_API_KEY`                                    | распознавание                                                       |
 | `ANTHROPIC_API_KEY`                                     | разбор                                                              |
+| `STAFF_PHOTO_BASE_URL`                                  | по умолчанию — публичный бакет `trainer-photos` портала             |
 | `PUBLIC_URL`, `CORS_ORIGINS`                            | по умолчанию `https://audio.base40.fit`, `https://admin.base40.fit` |
 | `LEGACY_DATABASE_URL`                                   | прежняя база, **только на время переноса истории**                  |
 

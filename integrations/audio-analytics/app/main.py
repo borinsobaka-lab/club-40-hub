@@ -11,6 +11,7 @@ import re
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date
+from urllib.parse import quote
 
 import psycopg
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Path, Request, Response, UploadFile
@@ -98,10 +99,25 @@ def locations(_: None = Depends(require_app), db: psycopg.Connection = Depends(g
 def employees(_: uuid.UUID = Depends(require_studio), db: psycopg.Connection = Depends(get_db)):
     """Администраторы всех клубов: сегодня человек на одной точке, завтра
     подменяет на другой."""
-    return db.execute(
-        """select id, studio_id as location_id, full_name, role, true as active
-             from public.audio_app_staff()"""
+    # photo_url — через jsonb: сервис и миграция выкатываются независимо, без
+    # колонки список отдаётся как раньше, просто без фото.
+    people = db.execute(
+        """select id, studio_id as location_id, full_name, role, true as active,
+                  to_jsonb(s) ->> 'photo_url' as photo_url
+             from public.audio_app_staff() s"""
     ).fetchall()
+    for p in people:
+        p["photo_url"] = photo_link(p["photo_url"])
+    return people
+
+
+def photo_link(value: str | None) -> str:
+    """В базе — путь в бакете или, у старых записей, полный адрес."""
+    if not value:
+        return ""
+    if value.startswith(("https://", "http://")):
+        return value
+    return f"{get_settings().staff_photo_base_url}/{quote(value)}"
 
 
 RECORDING = """select id, studio_id as location_id, trainer_id as employee_id, trainer_name as employee_name,

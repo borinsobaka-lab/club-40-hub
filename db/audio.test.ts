@@ -527,7 +527,9 @@ describe.skipIf(!url)("Аудиоаналитика (база)", () => {
       const names = (await tx`select * from audio_app_studios()`).map((r) => r.name);
       expect(names).toContain("Клуб А");
       expect(names).not.toContain("Клуб Б");
-      const staff = (await tx`select * from audio_app_staff()`).map((r) => r.full_name);
+      const people = await tx`select * from audio_app_staff()`;
+      expect(Object.keys(people[0])).toContain("photo_url");
+      const staff = people.map((r) => r.full_name);
       expect(staff).toEqual(expect.arrayContaining(["Анна", "Кето"]));
       expect(staff).not.toContain("Ушедшая");
       expect(staff).not.toContain("Тренер");
