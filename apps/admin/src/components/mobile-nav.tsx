@@ -14,10 +14,9 @@
  *   ui/sidebar.tsx): все разделы с раскрывающимися подразделами
  *   (`MobileSectionsMenu`).
  * - Нажатый раздел подсвечивается сразу (`setTappedSection`).
- * - Между ними — круглая «Рабочий день» (кому он открыт): под большим
- *   пальцем с любой страницы, красная — есть просроченные пункты, оранжевая —
- *   осталось меньше 15 минут (решение владельца 2026-12-28).
- * - Точка на «Меню» — новое в разделах вне панели.
+ * - Точка на «Меню» — новое в разделах вне панели или просроченные пункты
+ *   чек-листа: сам «Чек-лист» и выбор клуба — в меню под профилем (решение
+ *   владельца 2026-12-29: круглая кнопка в панели занимала много места).
  * - Панели нет с md (там рейка), в открытом диалоге CRM (`useHideBottomNav`)
  *   и пока открыта клавиатура (курсор в поле ввода на сенсорном экране).
  */
@@ -28,7 +27,6 @@ import { ChevronUp, X } from "lucide-react";
 import { railBadgeLabel, useRailEntries, type RailEntry } from "@/hooks/use-rail-entries";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useRootFlag } from "@/hooks/use-root-flag";
-import { WorkdayButton } from "@/components/workday/workday-button";
 import { CountBadge } from "@/components/ui/status-chip";
 import {
   setTappedSection,
@@ -36,6 +34,7 @@ import {
   useTappedSection,
 } from "@/lib/bottom-nav-store";
 import { bottomNavKeys, bottomNavTapAction, isTextEntry, moreNavKeys } from "@/lib/mobile-nav";
+import { useWorkdayGroups, useWorkdayStudio } from "@/lib/workday/data";
 import type { RailSection, RailSectionKey } from "@/lib/nav-sections";
 import { cn } from "@/lib/utils";
 
@@ -158,7 +157,15 @@ export function MobileTabBar() {
   const moreKeys = moreNavKeys([...byKey.keys()], barKeys);
   const more = moreKeys.map((k) => byKey.get(k)!);
   const moreActive = !barKeys.includes(activeKey) && moreKeys.includes(activeKey);
-  const moreBadge = more.some((e) => !!e.badge);
+  const { studio: workdayStudio } = useWorkdayStudio();
+  const { summary: workday } = useWorkdayGroups(workdayStudio?.id ?? null);
+  const workdayOverdue = !!workdayStudio && workday.overdue > 0;
+  const moreBadge = more.some((e) => !!e.badge) || workdayOverdue;
+  const menuLabel = workdayOverdue
+    ? "Меню, в чек-листе есть просроченное"
+    : moreBadge
+      ? "Меню, есть новое"
+      : "Меню";
 
   const openSectionMenu = () => setOpenMobile(true);
 
@@ -237,13 +244,12 @@ export function MobileTabBar() {
                     })}
                 </div>
               </div>
-              {entries && <WorkdayButton tabbar />}
               {entries && (
                 <button
                   type="button"
                   aria-haspopup="dialog"
                   aria-expanded={menuOpen}
-                  aria-label={moreBadge ? "Меню, есть новое" : "Меню"}
+                  aria-label={menuLabel}
                   className={cn(
                     "mobile-tabbar-surface pointer-events-auto relative inline-flex size-14 shrink-0 items-center justify-center rounded-full text-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [-webkit-tap-highlight-color:transparent]",
                     (menuOpen || moreActive) && "tabbar-glow",

@@ -613,7 +613,11 @@ export function AppSidebar() {
         <div className="relative flex min-w-0 flex-1 flex-col">
           {kbBaseId && !isMobile && <KbSidebarResize {...kbWidth} />}
           {isMobile ? (
-            <MobileSectionsMenu currentKey={railKey} renderMenu={renderMobileMenu} />
+            <MobileSectionsMenu
+              currentKey={railKey}
+              renderMenu={renderMobileMenu}
+              onClose={closeMobile}
+            />
           ) : (
             <>
               <SidebarHeader className="px-3 py-4">
@@ -669,25 +673,27 @@ export function AppSidebar() {
 
           {/*
         До lg выбор студии не помещается в шапку страницы рядом с заголовком
-        и действиями — он живёт здесь, внизу меню (на телефоне — в шторке).
+        и действиями — он живёт здесь, внизу меню (на телефоне — в шторке под профилем).
         На широком экране он в шапке, а этот блок скрыт. «Выход» — в рейке
         (RailAccount).
       */}
           {/* В базе знаний выбора клуба нет: базы общие для сети (решение владельца 2026-10-25). */}
-          <SidebarFooter
-            className={cn(
-              "gap-2 border-t border-white/10 p-3 lg:hidden",
-              (railKey === "kb" ||
-                railKey === "academy" ||
-                railKey === "analytics" ||
-                railKey === "crm" ||
-                railKey === "massage" ||
-                railKey === "audio") &&
-                "hidden",
-            )}
-          >
-            <StudioSwitcher triggerClassName="w-full border-white/15 bg-white/5 text-white focus-visible:bg-white/10 [&>svg]:text-white" />
-          </SidebarFooter>
+          {!isMobile && (
+            <SidebarFooter
+              className={cn(
+                "gap-2 border-t border-white/10 p-3 lg:hidden",
+                (railKey === "kb" ||
+                  railKey === "academy" ||
+                  railKey === "analytics" ||
+                  railKey === "crm" ||
+                  railKey === "massage" ||
+                  railKey === "audio") &&
+                  "hidden",
+              )}
+            >
+              <StudioSwitcher triggerClassName="w-full border-white/15 bg-white/5 text-white focus-visible:bg-white/10 [&>svg]:text-white" />
+            </SidebarFooter>
+          )}
         </div>
       </div>
     </Sidebar>

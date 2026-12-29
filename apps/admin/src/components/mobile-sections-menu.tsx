@@ -1,6 +1,7 @@
 /**
  * Меню админки на телефоне (решение владельца 2026-12-28, перенос из портала
- * LadyFitPro): сверху — кто вошёл (окно «Мой аккаунт»), ниже — все открытые разделы
+ * LadyFitPro): сверху — кто вошёл (окно «Мой аккаунт»), под ним выбор клуба
+ * и «Чек-лист» рабочего дня (решение владельца 2026-12-29), ниже — все открытые разделы
  * строками (иконка на плашке, название, счётчик, шеврон). Нажатие на раздел
  * раскрывает его подразделы прямо в списке — то же меню второго уровня, что
  * на компьютере справа от рейки (`renderMenu` из `AppSidebar`). Раздел, где
@@ -11,6 +12,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { CountBadge } from "@/components/ui/status-chip";
+import { StudioSwitcher } from "@/components/studio-switcher";
+import { WorkdayButton } from "@/components/workday/workday-button";
 import { AccountAvatar, useAccountDialog } from "@/components/rail-account";
 import { railBadgeLabel, useRailEntries } from "@/hooks/use-rail-entries";
 import type { RailSectionKey } from "@/lib/nav-sections";
@@ -21,9 +24,12 @@ import { cn } from "@/lib/utils";
 export function MobileSectionsMenu({
   currentKey,
   renderMenu,
+  onClose,
 }: {
   currentKey: RailSectionKey;
   renderMenu: (key: RailSectionKey) => ReactNode;
+  /** Закрыть меню: открывают окно чек-листа. */
+  onClose: () => void;
 }) {
   const { main, admin, hiddenCurrent } = useRailEntries();
   const { name, src, open: openAccount, dialog } = useAccountDialog();
@@ -47,7 +53,7 @@ export function MobileSectionsMenu({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Кто вошёл (окно «Мой аккаунт», там и выход); справа место под крестик шторки. */}
-      <div className="flex shrink-0 items-center gap-3 border-b border-white/10 pt-1 pr-13 pb-3 pl-4">
+      <div className="flex shrink-0 items-center gap-3 pt-1 pr-13 pb-3 pl-4">
         <button
           type="button"
           onClick={openAccount}
@@ -63,6 +69,11 @@ export function MobileSectionsMenu({
         </button>
       </div>
       {dialog}
+      {/* Клуб — на всю свободную ширину; «Чек-листа» нет, кому он не открыт. */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-4 pb-3 [&>div]:flex-1">
+        <StudioSwitcher triggerClassName="w-full max-md:h-11 border-white/15 bg-white/5 text-white focus-visible:bg-white/10 [&>svg]:text-white" />
+        <WorkdayButton menu onOpen={onClose} />
+      </div>
 
       <nav aria-label="Разделы" className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {!entries && <MenuSkeleton />}
