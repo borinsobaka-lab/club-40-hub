@@ -32,6 +32,7 @@ import {
   type RequestKind,
 } from "./requests";
 import { MyDiagnostics } from "./diagnostics/my-diagnostics";
+import { TrainerStack } from "./trainer-stack";
 import { PackWorkoutCard } from "./workout-card";
 
 /**
@@ -131,24 +132,27 @@ export function PersonalRequestTab() {
   return (
     <div className="space-y-4 p-4 pb-24">
       <Card className="rounded-2xl p-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/15">
-            <UserHeart className="h-7 w-7 text-primary" weight="BoldDuotone" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-xl font-semibold leading-tight">{t("Персональные тренировки")}</h2>
-            {/* Остаток на текущем абонементе — только если он есть. */}
-            {personalLeft > 0 && (
-              <div className="mt-0.5 text-sm font-medium text-primary">
-                {t("На балансе: {balance}", {
-                  balance: t.plural(
-                    personalLeft,
-                    "{n} персональная|{n} персональные|{n} персональных",
-                  ),
-                })}
-              </div>
-            )}
-          </div>
+        {/* Тренеры стопкой, каждый раз случайные (решение владельца 2026-12-29). */}
+        <TrainerStack
+          fallback={
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/15">
+              <UserHeart className="h-7 w-7 text-primary" weight="BoldDuotone" />
+            </div>
+          }
+        />
+        <div className="mt-3">
+          <h2 className="text-xl font-semibold leading-tight">{t("Персональные тренировки")}</h2>
+          {/* Остаток на текущем абонементе — только если он есть. */}
+          {personalLeft > 0 && (
+            <div className="mt-0.5 text-sm font-medium text-primary">
+              {t("На балансе: {balance}", {
+                balance: t.plural(
+                  personalLeft,
+                  "{n} персональная|{n} персональные|{n} персональных",
+                ),
+              })}
+            </div>
+          )}
         </div>
         <p className="mt-3 text-[15px] leading-relaxed text-foreground/90">
           {t(
