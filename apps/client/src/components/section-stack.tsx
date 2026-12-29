@@ -22,6 +22,7 @@ import {
 } from "react";
 
 import { SectionFallback } from "@/components/page-shell";
+import { hasOverlay } from "@/lib/open-overlay";
 
 /**
  * Разделы нижнего меню остаются собранными (решение владельца 2026-12-29:
@@ -39,7 +40,8 @@ import { SectionFallback } from "@/components/page-shell";
  *   (у скрытого раздела и до конца перехода она бросает ошибку);
  * - состояние раздела (вкладка, день, фильтр) живёт, пока открыто
  *   приложение. Начать заново нужно: наступил новый день, вошёл другой
- *   человек или из раздела ушли с открытой шторкой (вернулась бы открытой).
+ *   человек или из раздела ушли, пока шторка или меню на экране — открыты или
+ *   ещё закрываются (остались бы поверх следующего раздела).
  *   Сбросить своё при уходе — очистка `useEffect` (как TrainerStack).
  *
  * Остальные страницы (уведомления, «Пригласи подругу», анкета…) — обычные.
@@ -115,20 +117,18 @@ export function SectionStack({
   const pending = !target && committed !== undefined && isSection(committed);
   const active = target ?? (pending ? (current.current ?? committed) : null);
 
-  // Раздел, из которого ушли с открытой шторкой, собираем заново.
+  // Раздел, из которого ушли с шторкой или меню на экране, собираем заново.
   const [resets, setResets] = useState<Partial<Record<Section, number>>>({});
-  const dialogOnLeave = useRef(false);
+  const overlayOnLeave = useRef(false);
   useLayoutEffect(() => {
     const left = current.current;
     current.current = active;
     if (!left || left === active) return;
-    if (dialogOnLeave.current) setResets((r) => ({ ...r, [left]: (r[left] ?? 0) + 1 }));
-    dialogOnLeave.current = false;
+    if (overlayOnLeave.current) setResets((r) => ({ ...r, [left]: (r[left] ?? 0) + 1 }));
+    overlayOnLeave.current = false;
   }, [active]);
-  // Открыта ли шторка — смотрим при рендере перехода: в эффекте её уже нет в DOM.
-  if (current.current && current.current !== active && typeof document !== "undefined") {
-    dialogOnLeave.current ||= !!document.querySelector('[role="dialog"][data-state="open"]');
-  }
+  // Смотрим при рендере перехода: в эффекте открытой шторки уже нет в DOM.
+  if (current.current && current.current !== active) overlayOnLeave.current ||= hasOverlay();
 
   // Откуда въезжает экран: разделы — по порядку в меню, остальное — «глубже».
   const place = active ? SECTIONS.indexOf(active) : SECTIONS.length;
